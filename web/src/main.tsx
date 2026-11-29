@@ -263,14 +263,20 @@ function App() {
         />
       </Sidebar>
       <Content id="main-content" tabIndex={-1} className={frameLayout}>
-        {!mcpPage && !newChat && !conversation && !pullsPage && !chatsPage && !automationsPage && (
-          <header className="florets-topbar flex shrink-0 items-center gap-2 border-b px-3">
-            <span className="sidebar-toggle-space" aria-hidden="true" />
-            {path.startsWith("automations") && (
-              <div ref={setAutomationTopbar} className="flex min-w-0 flex-1 items-center gap-2" />
-            )}
-          </header>
-        )}
+        {!mcpPage &&
+          !newChat &&
+          !conversation &&
+          !pullsPage &&
+          !chatsPage &&
+          !automationsPage &&
+          path !== "settings" && (
+            <header className="florets-topbar flex shrink-0 items-center gap-2 border-b px-3">
+              <span className="sidebar-toggle-space" aria-hidden="true" />
+              {path.startsWith("automations") && (
+                <div ref={setAutomationTopbar} className="flex min-w-0 flex-1 items-center gap-2" />
+              )}
+            </header>
+          )}
         <div className={contentLayout}>
           {error !== "" && (
             <Alert variant="destructive" role="alert" className="mb-6">

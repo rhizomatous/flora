@@ -93,10 +93,7 @@ test("project repositories, validation, and keyboard focus", async ({ page, back
   await page.getByRole("button", { name: "Add repository", exact: true }).click();
   await page.getByLabel("GitHub repository", { exact: true }).nth(2).fill("fourth/tools");
   await page.getByRole("button", { name: "Validate and save", exact: true }).click();
-  await page
-    .getByRole("status")
-    .filter({ hasText: "Existing chats keep their original settings" })
-    .waitFor();
+  await page.getByRole("status").filter({ hasText: "Project saved." }).waitFor();
   await page.reload();
   await page.getByRole("heading", { name: "Collection", exact: true }).waitFor();
   assert.equal(

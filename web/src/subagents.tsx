@@ -1,12 +1,15 @@
 import { useState } from "react";
 
 import {
-  Button,
   DropdownMenuItem,
   DropdownMenuSeparator,
   HoverCard,
   HoverCardTrigger,
   HoverCardContent,
+  Item,
+  ItemContent,
+  ItemTitle,
+  ListGroup,
 } from "@flora/florets";
 
 import type { Part } from "./chat-schemas";
@@ -44,28 +47,37 @@ export function SubagentList() {
   if (agents.length === 0) return null;
   return (
     <section aria-label="Subagents" className="mt-4">
-      <h3 className="rounded-md bg-muted/30 px-3 py-2 text-sm">
-        Subagents <span className="text-muted-foreground">{agents.length}</span>
-      </h3>
-      {agents.map((agent) => (
-        <Button
-          key={agent.id}
-          variant="ghost"
-          className="h-auto w-full justify-start py-3 text-left"
-          onClick={() => {
-            open(agent.id);
-          }}
-        >
-          <span className="min-w-0">
-            <span className="block">
-              {subagentLabel(agent)} · {subagentStatus(agent)}
-            </span>
-            <span className="block truncate text-xs text-muted-foreground">
-              {agent.title || "Delegated task"}
-            </span>
-          </span>
-        </Button>
-      ))}
+      <ListGroup label="Subagents" count={agents.length} listLabel="Subagents">
+        {agents.map((agent) => {
+          const title = agent.title || "Delegated task";
+          const label = subagentLabel(agent);
+          const status = subagentStatus(agent);
+          return (
+            <li key={agent.id} className="min-w-0">
+              <Item
+                size="list"
+                className="min-w-0 justify-start text-left"
+                render={
+                  <button
+                    type="button"
+                    aria-label={`${title}; ${label}; ${status}`}
+                    onClick={() => {
+                      open(agent.id);
+                    }}
+                  />
+                }
+              >
+                <ItemContent className="w-full !flex-col !items-start !gap-0.5 text-left sm:!flex-col sm:!items-start sm:!gap-0.5">
+                  <ItemTitle title={title}>{title}</ItemTitle>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    {label} <span aria-hidden="true">·</span> {status}
+                  </span>
+                </ItemContent>
+              </Item>
+            </li>
+          );
+        })}
+      </ListGroup>
     </section>
   );
 }

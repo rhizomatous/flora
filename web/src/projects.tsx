@@ -149,13 +149,6 @@ function RepositoryFields({
           </Button>
         </Alert>
       )}
-      {!compact && (
-        <Text tone="muted">
-          Use owner/repository or an HTTPS GitHub URL. All repositories must be accessible to the
-          GitHub connection. Leave a base branch blank to use its default. Core repositories
-          download before setup; extra repositories are fetched on demand.
-        </Text>
-      )}
       {discoveryError && (
         <Alert variant="destructive">
           {discoveryError}
@@ -438,7 +431,7 @@ export function Projects({
       setRevision((value) => value + 1);
       if (creating && onCreated) await onCreated(saved);
       else if (creating) window.location.hash = `projects/${saved.id}`;
-      else setNotice("Project saved. Existing chats keep their original settings.");
+      else setNotice("Project saved.");
     } catch (e) {
       setError(errorMessage(e, "Could not save project. Try again."));
       if (isExpired(e)) onExpired();
@@ -571,11 +564,6 @@ export function Projects({
             void save(event);
           }}
         >
-          {!creating && (
-            <Text tone="muted">
-              Changes apply only to new chats. Existing chats keep their original settings.
-            </Text>
-          )}
           <FieldSet disabled={busy}>
             <legend className="sr-only">Project settings</legend>
             {!embedded && nameField}

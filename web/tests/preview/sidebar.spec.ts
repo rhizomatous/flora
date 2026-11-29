@@ -49,9 +49,11 @@ test("sidebar searches, collapses projects, and preserves navigation on narrow s
     .toBe(true);
 });
 
-test("sidebar and page topbars share vertical alignment", async ({ page }) => {
+test("sidebar and page topbars align while settings leave room for navigation", async ({
+  page,
+}) => {
   const base = process.env.FLORA_PREVIEW_URL ?? "http://127.0.0.1:5199";
-  for (const route of [`chats/${await publicChatID(page, "pagination")}`, "settings"]) {
+  for (const route of ["projects", `chats/${await publicChatID(page, "pagination")}`]) {
     await page.goto(`${base}/#${route}`);
     const header = await page.locator(".florets-topbar").boundingBox();
     const brand = await page.locator(".sidebar-brand-row").boundingBox();
@@ -65,6 +67,19 @@ test("sidebar and page topbars share vertical alignment", async ({ page }) => {
   const brand = await page.locator(".sidebar-brand-row").boundingBox();
   if (!header || !brand) throw new Error("Missing mobile topbar");
   expect(brand.y + brand.height / 2).toBe(header.y + header.height / 2);
+  await page.keyboard.press("Escape");
+
+  await page.goto(`${base}/#settings`);
+  const heading = page.getByRole("heading", { name: "Installation settings", exact: true });
+  await expect(heading).toBeVisible();
+  await expect(page.locator(".florets-topbar")).toHaveCount(0);
+  for (const width of [390, 700]) {
+    await page.setViewportSize({ width, height: 844 });
+    const title = await heading.boundingBox();
+    const toggle = await page.getByRole("button", { name: "Menu", exact: true }).boundingBox();
+    if (!title || !toggle) throw new Error("Missing settings navigation");
+    expect(title.y).toBeGreaterThanOrEqual(toggle.y + toggle.height);
+  }
 });
 
 test("selected sidebar links retain the hover foreground", async ({ page }) => {

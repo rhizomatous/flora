@@ -68,8 +68,9 @@ test("completion notifications, reconnects, and sound preferences", async ({ pag
   await page.keyboard.press("Enter");
   await page.getByText(/Allow sound or autoplay/).waitFor();
   await page.getByRole("link", { name: "New chat", exact: true }).click();
-  await page.getByRole("button", { name: /^Project:/ }).click();
-  await page.getByRole("menuitem", { name: "Browser project", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Project: Browser project", exact: true }),
+  ).toBeVisible();
   await page.getByLabel("Message", { exact: true }).fill("Complete after I switch conversations");
   await page.getByRole("button", { name: "Start chat", exact: true }).click();
   await page.waitForURL(/#chats\/(?!new)/);
@@ -138,9 +139,13 @@ test("completion notifications, reconnects, and sound preferences", async ({ pag
   await page.waitForTimeout(1200);
   assert.equal(await toast.getByRole("link").count(), 0, "reload replayed a toast");
   assert.equal(await tones(), 1);
-  await page.getByLabel("Play a sound when a chat finishes work").uncheck();
+  await page.keyboard.press("Escape");
+  await page
+    .getByRole("switch", { name: "Play a sound when a chat finishes work", exact: true })
+    .setChecked(false);
   await page.getByRole("button", { name: "Save preferences", exact: true }).click();
   await page.getByText("Settings saved. Credentials are not shown.", { exact: true }).waitFor();
+  await openWorkspaceMenu(page);
   assert.equal(await sound.count(), 0);
   await page.goto(chatURL);
   await page.getByLabel("Follow-up", { exact: true }).fill("Silent completion");
@@ -169,7 +174,9 @@ test("completion notifications, reconnects, and sound preferences", async ({ pag
   const realPage = await realAudio.newPage();
   await logIn(realPage, "enter");
   await openSettings(realPage);
-  await realPage.getByLabel("Play a sound when a chat finishes work").check();
+  await realPage
+    .getByRole("switch", { name: "Play a sound when a chat finishes work", exact: true })
+    .setChecked(true);
   await realPage.getByRole("button", { name: "Save preferences", exact: true }).click();
   await openWorkspaceMenu(realPage);
   await realPage.getByRole("menuitem", { name: "Enable notification sound", exact: true }).focus();

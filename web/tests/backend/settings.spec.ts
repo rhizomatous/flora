@@ -114,12 +114,14 @@ test("settings persistence, credential rotation, and completion sounds", async (
   await expect(page.getByRole("button", { name: "Update Anthropic key", exact: true })).toBeFocused();
   await openSettings(page);
   assert.equal(await page.getByLabel("CPUs per chat", { exact: true }).inputValue(), "2");
-  await page.getByText(/startup flag -max-running overrides the saved cap with 4/).waitFor();
+  await page.getByText("Active limit: 4", { exact: true }).waitFor();
   await page.getByLabel("CPUs per chat", { exact: true }).fill("3");
   await page.getByLabel("Maximum message text (UTF-8 bytes)", { exact: true }).fill("1024");
   await page.getByLabel("Git author name", { exact: true }).fill("Browser Author");
   await page.getByLabel("Git author email", { exact: true }).fill("browser@example.test");
-  await page.getByLabel("Play a sound when a chat finishes work", { exact: true }).uncheck();
+  await page
+    .getByRole("switch", { name: "Play a sound when a chat finishes work", exact: true })
+    .setChecked(false);
   await page.getByRole("button", { name: "Save preferences", exact: true }).click();
   await page.getByRole("status").filter({ hasText: "Settings saved" }).waitFor();
   await page.getByRole("button", { name: "Check dependencies", exact: true }).click();
@@ -147,7 +149,9 @@ test("settings persistence, credential rotation, and completion sounds", async (
     "Browser Author",
   );
   assert.equal(
-    await page.getByLabel("Play a sound when a chat finishes work", { exact: true }).isChecked(),
+    await page
+      .getByRole("switch", { name: "Play a sound when a chat finishes work", exact: true })
+      .isChecked(),
     false,
   );
   await assertFitsPhone(page);

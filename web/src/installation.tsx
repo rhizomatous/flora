@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-import { Button, Section, SectionStack, Heading, Text } from "@flora/florets";
+import { Button, Heading, Section, SectionStack, Text } from "@flora/florets";
 
 import { AccountSettings } from "./account-settings";
 import { EnvironmentEditor } from "./environment";
@@ -58,7 +58,7 @@ export function Installation({
   }
 
   return (
-    <section aria-labelledby="settings-heading">
+    <section aria-labelledby="settings-heading" className="pt-11 md:pt-0">
       <Heading level={1} ref={heading} tabIndex={-1} id="settings-heading">
         Installation settings
       </Heading>
@@ -104,12 +104,6 @@ export function Installation({
         <Heading level={2} id="diagnostics-heading">
           Dependency checks
         </Heading>
-        <Text tone="muted">
-          Checks storage, Docker, the agent image and credential metadata. No model generation,
-          image pull or GitHub write is performed. Provider keys reach only new containers; running
-          and restarted containers keep their original key. GitHub rotation applies to future broker
-          requests.
-        </Text>
         <Button type="button" disabled={busy} onClick={diagnose}>
           Check dependencies
         </Button>
