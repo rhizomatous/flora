@@ -65,7 +65,7 @@ export function PlaceholderMenu({
         }
       />
       <DropdownMenuContent
-        className="composer-menu w-[260px]! max-w-[calc(100vw-24px)]"
+        className="composer-menu w-60! max-w-[calc(100vw-24px)]"
         align="start"
         side={side}
       >
@@ -398,7 +398,7 @@ export function Composer({
             }
           />
           <DropdownMenuContent
-            className="composer-menu w-[260px]! max-w-[calc(100vw-24px)]"
+            className="composer-menu w-60! max-w-[calc(100vw-24px)]"
             align="start"
             side="top"
           >

@@ -6,7 +6,7 @@ function SectionStack({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
       data-slot="section-stack"
-      className={cn("flex min-w-0 flex-col gap-10 sm:gap-12", className)}
+      className={cn("flex min-w-0 flex-col gap-7 sm:gap-8", className)}
       {...props}
     />
   );
@@ -16,7 +16,7 @@ function Section({ className, ...props }: ComponentProps<"section">) {
   return (
     <section
       data-slot="section"
-      className={cn("flex min-w-0 flex-col gap-4", className)}
+      className={cn("flex min-w-0 flex-col gap-3", className)}
       {...props}
     />
   );
@@ -30,7 +30,7 @@ function SectionHeader({
   return (
     <div
       data-slot="section-header"
-      className={cn("flex min-w-0 flex-col gap-2", inset && "mx-px px-4", className)}
+      className={cn("flex min-w-0 flex-col gap-1", inset && "mx-px px-4", className)}
       {...props}
     />
   );

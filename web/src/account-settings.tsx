@@ -134,7 +134,7 @@ export function AccountSettings({ compact = false, busy, run }: Props) {
             )}
           </div>
         )}
-        <div className="space-y-4">
+        <div className="space-y-3">
           {data.passkeys.length > 0 && (
             <SettingsGroup>
               {data.passkeys.map((key) => (
@@ -147,7 +147,7 @@ export function AccountSettings({ compact = false, busy, run }: Props) {
                   }
                 >
                   <form
-                    className="flex min-w-0 flex-wrap gap-2"
+                    className="flex min-w-0 flex-wrap items-center gap-2"
                     onSubmit={(event) => {
                       event.preventDefault();
                       const name = text(new FormData(event.currentTarget), "name");
@@ -173,6 +173,7 @@ export function AccountSettings({ compact = false, busy, run }: Props) {
                     />
                     <Button
                       type="submit"
+                      size="sm"
                       disabled={busy || !data.recent}
                       aria-label={`Rename ${key.name}`}
                     >
@@ -180,6 +181,7 @@ export function AccountSettings({ compact = false, busy, run }: Props) {
                     </Button>
                     <Button
                       variant="destructive"
+                      size="sm"
                       type="button"
                       disabled={
                         busy ||
@@ -208,7 +210,7 @@ export function AccountSettings({ compact = false, busy, run }: Props) {
           )}
           {data.passkeys.length === 0 && <Text tone="muted">No passkeys</Text>}
           <form
-            className="space-y-4"
+            className="space-y-3"
             onSubmit={(event) => {
               event.preventDefault();
               const form = event.currentTarget;

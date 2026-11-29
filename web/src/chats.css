@@ -153,11 +153,11 @@ details[open] > .overview-section-heading .overview-section-caret {
   display: flex;
   width: 100%;
   min-width: 0;
-  min-height: 30px;
+  min-height: 25px;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   border-radius: 5px;
-  padding: 3px 8px 3px 0;
+  padding: 2px 8px 2px 0;
   text-align: start;
   font-size: 13px;
   color: var(--foreground);
@@ -197,7 +197,7 @@ details[open] > .overview-section-heading .overview-section-caret {
 }
 @media (max-width: 560px) {
   .workspace-tree-row {
-    min-height: 34px;
+    min-height: 30px;
   }
 }
 @media (max-width: 560px) {
@@ -216,8 +216,27 @@ details[open] > .overview-section-heading .overview-section-caret {
   }
 }
 
-.chat-message-body :is(h3, h4) {
-  font-size: 16px;
-  font-weight: 500;
+.chat-message-body h1 {
+  font-size: 17px;
+  font-weight: 600;
   line-height: 24px;
+  margin-top: 12px;
+  margin-bottom: 4px;
+}
+.chat-message-body h2 {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 22px;
+  margin-top: 12px;
+  margin-bottom: 4px;
+}
+.chat-message-body :is(h3, h4) {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  margin-top: 10px;
+  margin-bottom: 2px;
+}
+.chat-message-body :is(ul, ol) li {
+  padding-block: 1px;
 }

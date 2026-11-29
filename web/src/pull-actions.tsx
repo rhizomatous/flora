@@ -4,7 +4,7 @@ import type { Pull } from "./pull-schemas";
 
 export function PullActions({ pull }: { pull: Pull }) {
   return (
-    <div className="flex items-center justify-end px-5 py-3 sm:px-6">
+    <div className="flex items-center justify-end px-5 py-2 sm:px-6">
       <Button
         variant="secondary"
         size="compact"

@@ -70,9 +70,9 @@ function ConnectionStatus({ connection }: { connection: Connection }) {
 function GitHubMark({ large = false }: { large?: boolean }) {
   return (
     <span
-      className={`flex shrink-0 items-center justify-center rounded-lg border border-border bg-surface-panel text-foreground ${large ? "size-12" : "size-10"}`}
+      className={`flex shrink-0 items-center justify-center rounded-lg border border-border bg-surface-panel text-foreground ${large ? "size-10" : "size-8"}`}
     >
-      <GitHubLogoIcon aria-hidden="true" className={large ? "size-7" : "size-6"} />
+      <GitHubLogoIcon aria-hidden="true" className={large ? "size-5" : "size-4"} />
     </span>
   );
 }
@@ -260,33 +260,33 @@ export function ConnectionsPage({
     <section
       aria-labelledby={embedded ? undefined : "connections-heading"}
       aria-label={embedded ? "GitHub connection" : undefined}
-      className={embedded ? "" : "mx-auto w-full max-w-5xl px-4 py-8 sm:px-8 sm:py-10"}
+      className={embedded ? "" : "mx-auto w-full max-w-3xl px-4 py-5 sm:px-6 sm:py-7"}
     >
       {!embedded && (
-        <div className="mb-10 px-4">
+        <div className="mb-6 px-4">
           {detail && (
             <Link
               href="#connections"
-              className="mb-6 inline-flex items-center gap-1.5 text-sm text-muted-foreground"
+              className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted-foreground"
             >
-              <ChevronLeftIcon className="size-4" aria-hidden="true" />
+              <ChevronLeftIcon className="size-3.5" aria-hidden="true" />
               Connections
             </Link>
           )}
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3">
             {detail && <GitHubMark large />}
             <div className="min-w-0 flex-1">
               <Heading level={1} id="connections-heading" ref={heading} tabIndex={-1}>
                 {detail ? "GitHub" : "Connections"}
               </Heading>
-              <Text tone="muted" className="mt-2">
+              <Text tone="muted" className="mt-1">
                 {detail ? "Repository and pull request access" : "Connected accounts and services"}
               </Text>
             </div>
             {detail && (
               <Button
                 variant="ghost"
-                size="icon"
+                size="icon-sm"
                 aria-label="Refresh GitHub connection"
                 title="Refresh GitHub connection"
                 disabled={busy || repositoryBusy}
@@ -322,26 +322,26 @@ export function ConnectionsPage({
         <Card variant="flush">
           <Item
             size="list"
-            className="rounded-xl px-4 py-5! focus-visible:ring-inset sm:px-5"
+            className="rounded-xl px-4 py-3! focus-visible:ring-inset sm:px-4"
             render={<a ref={githubRow} href="#connections/github" aria-label="GitHub connection" />}
           >
             <GitHubMark />
-            <ItemContent className="sm:flex-col! sm:items-start! sm:gap-1!">
+            <ItemContent className="sm:flex-col! sm:items-start! sm:gap-0.5!">
               <ItemTitle className="text-foreground">GitHub</ItemTitle>
-              <Text tone="muted" className="hidden sm:block">
+              <Text size="xs" tone="muted" className="hidden sm:block">
                 Repositories and pull requests
               </Text>
-              <Text tone="muted" className="sm:hidden">
+              <Text size="xs" tone="muted" className="sm:hidden">
                 Repository access
               </Text>
             </ItemContent>
-            <ItemActions className="gap-3">
+            <ItemActions className="gap-2">
               {connection ? (
                 <ConnectionStatus connection={connection} />
               ) : (
                 <Text tone="muted">Loading…</Text>
               )}
-              <ChevronRightIcon aria-hidden="true" className="size-4 text-muted-foreground" />
+              <ChevronRightIcon aria-hidden="true" className="size-3.5 text-muted-foreground" />
             </ItemActions>
           </Item>
         </Card>
@@ -415,28 +415,29 @@ export function ConnectionsPage({
                     <div key={installation.id}>
                       <Item
                         size="list"
-                        className="flex-wrap rounded-none px-4 py-4! sm:flex-nowrap"
+                        className="flex-wrap rounded-none px-4 py-2.5! sm:flex-nowrap"
                       >
-                        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border text-muted-foreground">
-                          <GitHubLogoIcon className="size-5" aria-hidden="true" />
+                        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border text-muted-foreground">
+                          <GitHubLogoIcon className="size-4" aria-hidden="true" />
                         </span>
-                        <ItemContent className="sm:flex-col! sm:items-start! sm:gap-1!">
+                        <ItemContent className="sm:flex-col! sm:items-start! sm:gap-0.5!">
                           <ItemTitle className="line-clamp-none break-all whitespace-normal!">
                             {installation.account.login}
                           </ItemTitle>
                           {suspended ? (
                             <Badge variant="outline">Suspended</Badge>
                           ) : (
-                            <Text tone="muted">
+                            <Text size="xs" tone="muted">
                               {selected ? "Connected to Flora" : "Available to connect"}
                             </Text>
                           )}
                         </ItemContent>
-                        <ItemActions className="ml-12 w-full flex-wrap sm:ml-0 sm:w-auto">
+                        <ItemActions className="ml-11 w-full flex-wrap sm:ml-0 sm:w-auto">
                           {selected ? (
                             <>
                               <Button
                                 variant="ghost"
+                                size="sm"
                                 disabled={busy}
                                 onClick={() => {
                                   void action(async () => {
@@ -453,6 +454,7 @@ export function ConnectionsPage({
                               </Button>
                               <ButtonLink
                                 variant="ghost"
+                                size="sm"
                                 aria-label="Manage access on GitHub"
                                 href={manageURL}
                                 target="_blank"
@@ -466,6 +468,7 @@ export function ConnectionsPage({
                             <>
                               <Button
                                 variant="outline"
+                                size="sm"
                                 disabled={busy || suspended}
                                 aria-label={`Use ${installation.account.login} installation`}
                                 onClick={() => {
@@ -589,7 +592,7 @@ function RepositoryList({
 }) {
   return (
     <SettingsGroup>
-      <div className="px-4 py-3">
+      <div className="px-4 py-2.5">
         <Input
           type="search"
           aria-label="Search repositories"
@@ -601,7 +604,7 @@ function RepositoryList({
         />
       </div>
       {repositories.length === 0 && (
-        <Text tone="muted" className="px-4 py-6">
+        <Text tone="muted" className="px-4 py-4">
           {query
             ? "No matching repositories"
             : "No repositories selected. Choose repositories in Manage access"}
@@ -611,7 +614,7 @@ function RepositoryList({
         <Item
           key={repo.full_name}
           size="list"
-          className="rounded-none px-4 py-3!"
+          className="rounded-none px-4 py-2!"
           render={
             <a aria-label={repo.full_name} href={repo.html_url} target="_blank" rel="noreferrer" />
           }
@@ -622,7 +625,7 @@ function RepositoryList({
             </ItemTitle>
           </ItemContent>
           <ItemActions>
-            <ExternalLinkIcon aria-hidden="true" className="size-4 text-muted-foreground" />
+            <ExternalLinkIcon aria-hidden="true" className="size-3.5 text-muted-foreground" />
           </ItemActions>
         </Item>
       ))}

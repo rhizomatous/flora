@@ -40,14 +40,14 @@ export function WorkspaceMenu({
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger
         render={
-          <SidebarMenuButton size="lg" aria-label="Workspace menu">
-            <span className="flex size-7 shrink-0 items-center justify-center">
-              <FlowerMark className="text-2xl" />
+          <SidebarMenuButton aria-label="Workspace menu">
+            <span className="flex size-6 shrink-0 items-center justify-center">
+              <FlowerMark className="text-xl" />
             </span>
             <span className="min-w-0 flex-1 text-left">
               <span className="block">Flora</span>
             </span>
-            <ChevronUpIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+            <ChevronUpIcon aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
           </SidebarMenuButton>
         }
       />

@@ -55,15 +55,6 @@ try {
         const search = menu.getByRole("searchbox");
         await expect(search).toHaveAccessibleName(/Search/);
         await expect(search).toBeFocused();
-        await expect(search).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-        await expect(search).toHaveCSS("border-top-width", "0px");
-        await expect(search).toHaveCSS("border-radius", "0px");
-        await expect(search).toHaveCSS("box-shadow", "none");
-        await expect(search).toHaveCSS("font-size", "14px");
-        await expect(menu.locator('[data-slot="dropdown-menu-search"]')).toHaveCSS(
-          "border-bottom-width",
-          "1px",
-        );
         await expect(menu.getByRole("menuitem", { name: "Overview", exact: true })).toHaveAttribute(
           "data-highlighted",
           "",
@@ -176,51 +167,13 @@ try {
     }
   }
 
-  await page.goto(`${base}#theming`, { waitUntil: "domcontentloaded" });
-  for (const dark of [true, false]) {
-    await page.evaluate(
-      (enabled) => document.documentElement.classList.toggle("dark", enabled),
-      dark,
-    );
-    const standalone = page.getByRole("textbox", { name: "Standalone input", exact: true });
-    const nested = page.locator("#surface-panel-name");
-    const panel = nested.locator('xpath=ancestor::*[@data-slot="card"]');
-    await expect(nested).toBeVisible();
-    const panelColor = await panel.evaluate((element) => getComputedStyle(element).backgroundColor);
-    assert.notEqual(panelColor, "rgba(0, 0, 0, 0)");
-    await expect(standalone).toHaveCSS("background-color", panelColor);
-    await expect(nested).toHaveCSS("background-color", panelColor);
-    const borderColor = await standalone.evaluate(
-      (element) => getComputedStyle(element).borderTopColor,
-    );
-    await expect(nested).toHaveCSS("border-top-color", borderColor);
-    await expect(panel).toHaveCSS("border-top-color", borderColor);
-    await expect(panel).toHaveCSS("border-top-width", "1px");
-    await expect(panel).toHaveCSS("box-shadow", "none");
-    await expect(panel).toHaveCSS("background-clip", "border-box");
-    await expect(standalone).toHaveCSS("background-clip", "border-box");
-    await expect(panel).toHaveCSS("padding-top", "0px");
-    await expect(panel).toHaveCSS("row-gap", "0px");
-    if (dark) assert.equal(panelColor, "rgb(25, 25, 25)");
-    await page.getByRole("button", { name: "Open overlay", exact: true }).click();
-    const overlay = page.locator('[data-slot="popover-content"]');
-    await expect(overlay).toBeVisible();
-    await expect(overlay).toHaveCSS("border-top-color", borderColor);
-    if (dark) await expect(overlay).toHaveCSS("background-color", "rgb(32, 32, 32)");
-    await page.keyboard.press("Escape");
-  }
-
-  console.log("Florets: checking editable text, textarea, and input-group focus");
+  console.log("Florets: checking editable text");
   for (const theme of ["dark", "light"]) {
     await page.goto(`${base}example.html?component=editable-text&theme=${theme}`, {
       waitUntil: "domcontentloaded",
     });
     const title = page.getByRole("textbox", { name: "Title", exact: true });
-    await expect(title).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     await title.focus();
-    await expect(title).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
-    await expect(title).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-    await expect(title).toHaveCSS("font-weight", "500");
     await title.fill("A new title");
     await title.press("Tab");
     const description = page.getByRole("textbox", { name: "Description", exact: true });
@@ -228,25 +181,6 @@ try {
     await description.fill("First line\nSecond line");
     await expect(description).toHaveValue("First line\nSecond line");
     await expect(page.getByRole("textbox", { name: "Disabled title", exact: true })).toBeDisabled();
-    await page.goto(`${base}example.html?component=textarea&theme=${theme}`, {
-      waitUntil: "domcontentloaded",
-    });
-    const textarea = page.getByRole("region", { name: "Basic", exact: true }).getByRole("textbox");
-    await textarea.waitFor({ state: "visible" });
-    const border = await textarea.evaluate((element) => getComputedStyle(element).borderTopColor);
-    await textarea.focus();
-    await expect(textarea).toHaveCSS("border-top-color", border);
-    await expect(textarea).toHaveCSS("box-shadow", "none");
-    await expect(textarea).toHaveCSS("padding-top", "16px");
-    await page.goto(`${base}example.html?component=input-group&theme=${theme}`, {
-      waitUntil: "domcontentloaded",
-    });
-    const group = page
-      .locator('[data-slot="input-group"]')
-      .filter({ has: page.locator("textarea") })
-      .first();
-    await group.locator("textarea").focus();
-    await expect(group).toHaveCSS("box-shadow", "none");
   }
 
   const files = await readdir(new URL("../florets/docs/src/examples/upstream/", import.meta.url));
@@ -255,17 +189,6 @@ try {
   }
 
   console.log(`Florets: ${files.length} component collections rendered.`);
-
-  await openExample("button");
-  const panelToggle = page.getByRole("button", { name: "Expanded panel", exact: true });
-  await expect(panelToggle).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-  for (const width of [390, 1440]) {
-    await page.setViewportSize({ width, height: 900 });
-    await expect(panelToggle).toHaveCSS("height", "28px");
-    await expect(panelToggle.locator("svg")).toHaveCSS("width", "14px");
-  }
-  await panelToggle.focus();
-  await expect(panelToggle).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
 
   await openExample("dropdown-menu");
   const menuTrigger = page

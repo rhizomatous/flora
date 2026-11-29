@@ -128,7 +128,7 @@ function Breakdown({ report, metric }: { report: UsageReport; metric: Metric }) 
   const maximum = Math.max(1, ...rows.map((row) => amount(row, metric)));
   return (
     <section aria-labelledby="breakdown-heading" className="min-w-0">
-      <div className="mb-5 flex items-center justify-between gap-4">
+      <div className="mb-3 flex items-center justify-between gap-4">
         <Heading level={2} id="breakdown-heading" className="text-base">
           Breakdown
         </Heading>
@@ -151,10 +151,10 @@ function Breakdown({ report, metric }: { report: UsageReport; metric: Metric }) 
           </SelectContent>
         </Select>
       </div>
-      <ul className="space-y-5">
+      <ul className="space-y-3">
         {rows.map((row) => (
           <li key={row.id}>
-            <div className="mb-2 flex justify-between gap-4 text-sm">
+            <div className="mb-1.5 flex justify-between gap-4 text-sm">
               <span className="truncate" title={row.label}>
                 {row.label}
               </span>
@@ -184,8 +184,8 @@ function History({ rows }: { rows: UsageReport["chats"] }) {
         amount(a, sort === "tokens" ? "tokens" : "cost"),
   );
   return (
-    <section aria-labelledby="history-heading" className="mt-10">
-      <div className="mb-4 flex items-center justify-between">
+    <section aria-labelledby="history-heading" className="mt-7">
+      <div className="mb-3 flex items-center justify-between">
         <Heading level={2} id="history-heading" className="text-base">
           Chats
         </Heading>
@@ -213,7 +213,7 @@ function History({ rows }: { rows: UsageReport["chats"] }) {
       <Table>
         <TableHeader className="border-b text-xs text-muted-foreground">
           <TableRow>
-            <TableHead className="py-3 font-medium">Chat</TableHead>
+            <TableHead className="py-2 font-medium">Chat</TableHead>
             <TableHead className="px-4 font-medium">Project</TableHead>
             <TableHead className="px-4 text-right font-medium">Est. cost</TableHead>
             <TableHead className="px-4 text-right font-medium">Tokens</TableHead>
@@ -223,7 +223,7 @@ function History({ rows }: { rows: UsageReport["chats"] }) {
         <TableBody>
           {sorted.map((row) => (
             <TableRow key={row.id} className="border-b border-border">
-              <TableCell className="min-w-48 py-4">
+              <TableCell className="min-w-48 py-2.5">
                 <a
                   href={`#chats/${encodeURIComponent(row.publicChatID)}`}
                   className="rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-ring"
@@ -309,7 +309,7 @@ function UsageResults({
   }
   return (
     <>
-      <div className="mt-8 grid gap-8 lg:grid-cols-[2fr_1fr]">
+      <div className="mt-5 grid gap-5 lg:grid-cols-[2fr_1fr]">
         <Card role="region" aria-label="Usage over time" className="min-w-0">
           <CardContent>
             <div className="flex flex-wrap items-start justify-between gap-4">
@@ -399,7 +399,7 @@ export function UsagePage({ onExpired }: { onExpired: () => void }) {
           Refresh
         </Button>
       </div>
-      <div className="mt-6 flex flex-wrap items-center gap-2">
+      <div className="mt-4 flex flex-wrap items-center gap-2">
         <ToggleGroup
           aria-label="Date range"
           size="sm"

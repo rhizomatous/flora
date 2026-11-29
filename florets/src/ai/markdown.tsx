@@ -21,7 +21,7 @@ function MarkdownCodeBlock({ code, language }: { code: string; language: string 
   const lines = useHighlightedCode(code, language);
 
   return (
-    <CodeBlock>
+    <CodeBlock size="sm">
       <CodeBlockHeader>
         <CodeBlockTitle>{language || "text"}</CodeBlockTitle>
         <CodeBlockActions>

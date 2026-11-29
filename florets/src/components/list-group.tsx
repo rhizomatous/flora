@@ -30,13 +30,11 @@ export function ListGroup({
   }, [forceOpen]);
   return (
     <div className="relative">
-      {actions !== undefined && (
-        <div className="absolute end-1 top-2 z-10 sm:top-0.5">{actions}</div>
-      )}
+      {actions !== undefined && <div className="absolute end-1 top-1 z-10 sm:top-0">{actions}</div>}
       <details ref={details} open className="group/list-group" data-slot="list-group">
         <summary
           style={actions === undefined ? undefined : { paddingInlineEnd: "3rem" }}
-          className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg bg-muted/60 px-3 py-2 text-sm font-medium sm:min-h-8 sm:py-1.5 [&::-webkit-details-marker]:hidden"
+          className="flex min-h-9 cursor-pointer list-none items-center gap-2 rounded-lg bg-muted/60 px-3 py-1.5 text-[13px] font-medium sm:min-h-7 sm:py-1 [&::-webkit-details-marker]:hidden"
         >
           <ChevronDownIcon
             className="size-3.5 text-muted-foreground group-not-open/list-group:-rotate-90"

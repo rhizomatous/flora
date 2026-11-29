@@ -96,7 +96,7 @@ function Hunk({ rows, language }: { rows: DiffLine[]; language: string }) {
                 aria-label={row.text}
                 className="cursor-default p-0 font-sans text-muted-foreground"
               >
-                <div className="sticky left-0 flex w-[100cqw] items-center gap-3 px-3 py-1">
+                <div className="sticky left-0 flex w-[100cqw] items-center gap-3 px-3 py-0.5">
                   <span aria-hidden="true" className="h-px min-w-3 flex-1 bg-border" />
                   <span>{row.text}</span>
                   <span aria-hidden="true" className="h-px min-w-3 flex-1 bg-border" />
@@ -164,7 +164,7 @@ export function Diff({ patch, path }: { patch: string; path: string }) {
         tabIndex={0}
         role="region"
         aria-label={`Diff for ${path}`}
-        className="overflow-auto font-mono text-xs leading-5"
+        className="overflow-auto font-mono text-xs leading-[17px]"
       >
         <table className="w-full border-collapse whitespace-pre">
           <tbody>

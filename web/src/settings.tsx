@@ -13,7 +13,7 @@ export function PreferenceFields({
   override: number | undefined;
 }) {
   return (
-    <FieldSet disabled={busy} className="border-t border-border pt-6">
+    <FieldSet disabled={busy} className="border-t border-border pt-5">
       <FieldLegend className="mb-0">Defaults and limits</FieldLegend>
       <FieldDescription>
         CPU, memory, processes, setup timeout and Git author apply only to new chats. Existing chats
@@ -36,14 +36,14 @@ export function PreferenceFields({
           restart Flora to use the saved cap.
         </Text>
       )}
-      <div className="grid gap-6 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2">
         {preferenceFields.map((f) => (
           <div key={f.name}>
             <FieldLabel htmlFor={f.name}>{f.label}</FieldLabel>
             <Input
               id={f.name}
               key={String(value[f.name])}
-              className="mt-2"
+              className="mt-1.5"
               name={f.name}
               type="number"
               required
@@ -63,7 +63,7 @@ export function PreferenceFields({
         Git author name
         <Input
           key={value.authorName}
-          className="mt-2"
+          className="mt-1.5"
           name="authorName"
           required
           maxLength={200}
@@ -74,7 +74,7 @@ export function PreferenceFields({
         Git author email
         <Input
           key={value.authorEmail}
-          className="mt-2"
+          className="mt-1.5"
           name="authorEmail"
           type="email"
           required

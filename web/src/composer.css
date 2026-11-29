@@ -69,8 +69,8 @@
     padding-left: 10px;
   }
   .composer-textarea {
-    padding: 14px;
-    min-height: 106px;
+    padding: 12px 14px;
+    min-height: 80px;
   }
   .composer-bottom-bar {
     flex-wrap: nowrap;

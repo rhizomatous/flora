@@ -251,7 +251,7 @@ export function Sidebar({
             />
           </SidebarContent>
         </nav>
-        <SidebarFooter className="sidebar-account border-t border-border p-2">
+        <SidebarFooter className="sidebar-account border-t border-border p-1.5">
           {children}
         </SidebarFooter>
       </NavigationSidebar>

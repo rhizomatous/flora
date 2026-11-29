@@ -3,14 +3,15 @@ import "../file-icons";
 import manifest, { icons } from "virtual:flora-file-icons";
 
 import { fileIcon } from "../lib/file-icon";
+import { cn } from "../lib/utils";
 
-export function FileTypeIcon({ path }: { path: string }) {
+export function FileTypeIcon({ path, className }: { path: string; className?: string }) {
   const dark = icons[fileIcon(path, manifest)];
   const light = icons[fileIcon(path, manifest, true)];
   return (
-    <span aria-hidden="true" className="inline-flex size-4 shrink-0">
-      <img src={light} alt="" className="size-4 dark:hidden" loading="lazy" />
-      <img src={dark} alt="" className="hidden size-4 dark:block" loading="lazy" />
+    <span aria-hidden="true" className={cn("inline-flex size-3.5 shrink-0", className)}>
+      <img src={light} alt="" className="size-full dark:hidden" loading="lazy" />
+      <img src={dark} alt="" className="hidden size-full dark:block" loading="lazy" />
     </span>
   );
 }

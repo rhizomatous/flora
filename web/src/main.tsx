@@ -226,8 +226,9 @@ function App() {
   const automationsPage = path === "automations";
   const connectionsPage = path === "connections" || path === "connections/github";
   const modelsPage = path === "models";
+  const usagePage = path === "usage";
   const automationEditor = path.startsWith("automations/");
-  let contentLayout = "mx-auto w-full max-w-6xl p-4 sm:p-8";
+  let contentLayout = "mx-auto w-full max-w-3xl px-4 py-5 sm:px-6 sm:py-7";
   if (mcpPage || pullsPage || chatsPage || automationsPage) {
     contentLayout = "flex min-h-0 flex-1 flex-col";
   } else if (modelsPage || connectionsPage) {
@@ -235,6 +236,8 @@ function App() {
   } else if (automationEditor) {
     contentLayout = "min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-8";
   } else if (conversation) contentLayout = "flex min-h-0 flex-1 flex-col px-4 pb-2 sm:px-8";
+  else if (newChat) contentLayout = "mx-auto w-full max-w-6xl p-4 sm:p-8";
+  else if (usagePage) contentLayout = "mx-auto w-full max-w-5xl px-4 py-5 sm:px-6 sm:py-7";
   const frameLayout =
     mcpPage ||
     conversation ||

@@ -80,7 +80,7 @@ export function ConversationMessage({
   }
 
   return (
-    <div className="group min-w-0">
+    <div className="group relative min-w-0">
       <ChatMessage align={m.Role === "user" ? "end" : "start"}>
         <MessageContent>
           <span className="sr-only">
@@ -88,7 +88,7 @@ export function ConversationMessage({
           </span>
           {(parts.length > 0 || m.Text !== "") && (
             <Bubble variant={m.Role === "user" ? "muted" : "ghost"}>
-              <BubbleContent className="chat-message-body space-y-4 text-sm leading-6">
+              <BubbleContent className="chat-message-body space-y-2.5 text-sm leading-5">
                 {parts.length > 0 ? (
                   parts.map((part, index) => (
                     <MessagePart key={part.id ?? index} part={part} user={m.Role === "user"} />
@@ -121,15 +121,15 @@ export function ConversationMessage({
             <Button
               type="button"
               variant="ghost"
-              size="sm"
-              className="w-fit text-xs text-muted-foreground md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100"
+              size="xs"
+              className={`w-fit text-xs text-muted-foreground md:pointer-events-none md:absolute md:top-0 md:z-10 md:-translate-y-1/2 md:border md:border-border md:bg-surface-overlay md:opacity-0 md:shadow-xs md:group-focus-within:pointer-events-auto md:group-focus-within:opacity-100 md:group-hover:pointer-events-auto md:group-hover:opacity-100 ${m.Role === "user" ? "md:right-2" : "md:right-0"}`}
               onClick={() => {
                 void copy();
               }}
               aria-label="Copy message"
               title={copyStatus}
             >
-              <CopyIcon className="size-3.5" aria-hidden="true" />
+              <CopyIcon className="size-3" aria-hidden="true" />
               <span role="status" className={copyStatus === "Copy" ? "sr-only" : ""}>
                 {copyStatus}
               </span>
@@ -222,7 +222,7 @@ export function WorkSummary({
                 </TraceDescription>
               </TraceLine>
             </TraceCollapsibleTrigger>
-            <TraceCollapsibleContent className="space-y-3">
+            <TraceCollapsibleContent className="space-y-2">
               {history.map((step) => stepDetails(step))}
             </TraceCollapsibleContent>
           </TraceCollapsible>
@@ -351,7 +351,7 @@ function MessagePart({
               )}
             </TraceLine>
           </TraceCollapsibleTrigger>
-          <TraceCollapsibleContent className="space-y-3">
+          <TraceCollapsibleContent className="space-y-2">
             <ToolDetails part={p} />
           </TraceCollapsibleContent>
         </TraceCollapsible>

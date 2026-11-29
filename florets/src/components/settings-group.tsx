@@ -27,12 +27,12 @@ function SettingsRow({
     <Field
       orientation="horizontal"
       {...props}
-      className={cn("items-center! justify-between gap-4 px-4 py-3", className)}
+      className={cn("items-center! justify-between gap-4 px-4 py-2.5", className)}
     >
-      <FieldContent className="min-w-0 gap-1 leading-normal">
+      <FieldContent className="min-w-0 gap-0.5 leading-normal">
         <FieldLabel htmlFor={htmlFor}>{label}</FieldLabel>
         {description !== undefined && (
-          <p id={descriptionId} className="text-sm text-muted-foreground">
+          <p id={descriptionId} className="text-[13px] leading-[18px] text-muted-foreground">
             {description}
           </p>
         )}

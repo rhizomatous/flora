@@ -107,12 +107,12 @@ function DropdownMenuContent({
             <>
               <div
                 data-slot="dropdown-menu-search"
-                className="shrink-0 border-b border-border px-3"
+                className="shrink-0 border-b border-border px-2.5"
               >
                 <MenuPrimitive.Input
                   aria-label={search.label ?? "Search"}
                   placeholder={search.placeholder ?? "Search"}
-                  className="h-9 w-full rounded-none border-0 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+                  className="h-8 w-full rounded-none border-0 bg-transparent text-[13px] outline-none placeholder:text-muted-foreground"
                 />
               </div>
               <MenuPrimitive.List

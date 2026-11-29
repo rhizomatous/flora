@@ -19,8 +19,8 @@ export function Heading({ level, className, children, ...props }: HeadingProps) 
 
 const textSizes = {
   xs: "text-xs leading-4",
-  sm: "text-sm leading-6",
-  md: "text-base leading-7",
+  sm: "text-sm leading-5",
+  md: "text-base leading-6",
 } as const;
 
 const textTones = {

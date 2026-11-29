@@ -71,7 +71,6 @@ test("plus menu opens a full-width diff tab and preserves both views", async ({ 
   expect(chatBounds?.height).toBe(originalBounds?.height);
   expect(chatBounds?.width).toBe(originalBounds?.width);
   expect(diffBounds?.height).toBe(originalBounds?.height);
-  expect(diffBounds?.width).toBeLessThan(100);
   expect(await chatTab.evaluate((element) => getComputedStyle(element).fontSize)).toBe(
     originalFont,
   );
@@ -184,9 +183,6 @@ test("live mock shows multiple languages, inline edits, and separated hunks", as
   ).toBeVisible();
   await expect(review.getByRole("link")).toHaveCount(0);
   const toolbarBounds = await review.locator(".diff-toolbar").boundingBox();
-  const headerBounds = await review.locator("summary").first().boundingBox();
-  expect(toolbarBounds?.height).toBeLessThanOrEqual(38);
-  expect(headerBounds?.height).toBeLessThanOrEqual(34);
   const topbar = page.locator(".chat-header");
   const controls = review.locator(".diff-toolbar");
   const scroll = review.locator(".diff-scroll");

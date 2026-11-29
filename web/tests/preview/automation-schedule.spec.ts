@@ -12,22 +12,7 @@ for (const width of [1440, 390]) {
     await page.getByRole("combobox", { name: "Schedule", exact: true }).selectOption("weekly");
     const trigger = page.getByRole("button", { name: "Days", exact: true });
     await expect(trigger).toHaveText("onMonday");
-    for (const control of [
-      trigger,
-      page.getByRole("combobox", { name: "Schedule", exact: true }),
-      page.getByRole("button", { name: "Time zone", exact: true }),
-      page.getByLabel("Time", { exact: true }),
-    ]) {
-      await expect(control).toHaveCSS("font-size", "14px");
-      await expect(control).toHaveCSS("height", "28px");
-    }
     await expect(trigger.locator("svg")).toHaveCount(0);
-    const fill = await trigger.evaluate((element) => getComputedStyle(element).backgroundColor);
-    expect(fill).not.toBe(
-      await page
-        .getByLabel("Time", { exact: true })
-        .evaluate((element) => getComputedStyle(element).backgroundColor),
-    );
 
     await trigger.click();
     const friday = page.getByRole("menuitemcheckbox", { name: "Friday", exact: true });

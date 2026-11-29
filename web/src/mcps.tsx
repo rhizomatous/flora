@@ -202,27 +202,27 @@ export function MCPs({ path, onExpired }: { path: string; onExpired: () => void 
             const diagnostic = diagnostics[server.name];
             const pending = checking.includes(server.name);
             return (
-              <Item key={server.name} size="list" render={<li />} className="flex-wrap">
-                <ItemContent className="min-w-0 basis-full flex-col! items-start! gap-1! sm:basis-0">
-                  <ItemTitle>
-                    <a
-                      href={`#mcps/${server.name}`}
-                      className="rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-                    >
-                      {server.name}
-                    </a>
-                  </ItemTitle>
+              <Item key={server.name} size="list" render={<li />} className="flex-wrap py-2!">
+                <ItemContent className="min-w-0 basis-full flex-col! items-start! gap-0.5! sm:basis-0">
+                  <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                    <ItemTitle>
+                      <a
+                        href={`#mcps/${server.name}`}
+                        className="rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                      >
+                        {server.name}
+                      </a>
+                    </ItemTitle>
+                    <Text size="xs" tone="muted">
+                      {server.enabled ? "Enabled" : "Disabled"} · {server.timeout / 1000}s timeout
+                    </Text>
+                  </div>
                   <Text size="xs" tone="muted" className="break-all">
                     {server.url}
+                    {server.headerNames.length > 0 && (
+                      <span> · Headers: {server.headerNames.join(", ")}</span>
+                    )}
                   </Text>
-                  <Text size="xs" tone="muted">
-                    {server.enabled ? "Enabled" : "Disabled"} · {server.timeout / 1000}s timeout
-                  </Text>
-                  {server.headerNames.length > 0 && (
-                    <Text size="xs" tone="muted" className="break-all">
-                      Headers: {server.headerNames.join(", ")}
-                    </Text>
-                  )}
                   {diagnostic && (
                     <div role="status" className="mt-2 w-full">
                       <Text
@@ -373,7 +373,7 @@ function MCPEditor({
         >
           MCP servers
         </a>
-        <Button className="ml-auto" type="submit" form="mcp-server-form" disabled={busy}>
+        <Button className="ml-auto" size="sm" type="submit" form="mcp-server-form" disabled={busy}>
           {busy ? "Saving…" : "Save server"}
         </Button>
       </header>

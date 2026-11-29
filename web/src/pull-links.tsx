@@ -41,7 +41,7 @@ export function PullStatusIcon({ pull }: { pull: Pull }) {
       className={color}
       data-pr-tone={tone}
     >
-      <Icon className="size-4 shrink-0" aria-hidden="true" />
+      <Icon className="size-3.5 shrink-0" aria-hidden="true" />
     </span>
   );
 }
@@ -93,7 +93,7 @@ export function PullCount({ pulls }: { pulls: Pull[] }) {
               aria-describedby={`${id}-${key}`}
               title={description}
             >
-              <Icon className="size-3.5 shrink-0" aria-hidden="true" />
+              <Icon className="size-3 shrink-0" aria-hidden="true" />
               <span aria-hidden="true">{count}</span>
             </span>
             <span className="sr-only" id={`${id}-${key}`}>
@@ -126,7 +126,7 @@ export function PullList({
   return (
     <div className="max-h-[60dvh] min-w-0 overflow-y-auto text-xs">
       {pulls.length > 0 ? (
-        <ul aria-label="Linked pull requests" className="space-y-2">
+        <ul aria-label="Linked pull requests" className="space-y-1">
           {pulls.map((pull) => {
             const { Icon, color, label, description, tone } = appearance(pull, now);
             const repository = pull.repository ?? pull.url.split("/").slice(3, 5).join("/");
@@ -142,7 +142,7 @@ export function PullList({
                   title={`${repository} #${pull.number}, ${description}${(pull.title ?? "") === "" ? "" : `, ${pull.title}`}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="flex min-w-0 items-center gap-2 rounded-md p-2 hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+                  className="flex min-w-0 items-center gap-2 rounded-md px-2 py-1.5 hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
                   data-pr-state={label.toLowerCase()}
                   data-pr-tone={tone}
                 >

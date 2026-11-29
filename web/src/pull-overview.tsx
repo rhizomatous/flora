@@ -48,9 +48,9 @@ export function PullOverview({
       data-pull-overview={pull.url}
     >
       <PullActions pull={pull} />
-      <div className="mx-auto w-full max-w-3xl px-5 pt-4 pb-8 sm:px-6 sm:pt-5">
+      <div className="mx-auto w-full max-w-3xl px-5 pt-2 pb-6 sm:px-6 sm:pt-3">
         <PullHeader pull={pull} heading={heading} />
-        <dl className="mt-7 grid grid-cols-[88px_minmax(0,1fr)] items-start gap-x-3 gap-y-4 text-[13px] leading-[18px]">
+        <dl className="mt-5 grid grid-cols-[88px_minmax(0,1fr)] items-start gap-x-3 gap-y-3 text-[13px] leading-[18px]">
           {(pull.headRef ?? "") !== "" && (
             <>
               <dt className="flex items-center gap-2 text-muted-foreground">
@@ -186,7 +186,7 @@ export function PullOverview({
             )}
           </dd>
         </dl>
-        <div className="mt-8">
+        <div className="mt-6">
           <details open className="group">
             <summary className="mb-2 flex w-fit cursor-pointer list-none items-center gap-1.5 rounded-sm text-[13px] leading-5 text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring">
               Description{" "}
@@ -209,7 +209,7 @@ export function PullOverview({
             )}
           </details>
         </div>
-        <div className="mt-8 scroll-mt-4" id={checks}>
+        <div className="mt-6 scroll-mt-4" id={checks}>
           <PullChecksDetails pull={pull} error={error} />
         </div>
       </div>

@@ -489,7 +489,7 @@ export function Projects({
             {title}
           </Heading>
           {id === "" ? (
-            <ButtonLink href="#projects/new" className="shrink-0">
+            <ButtonLink href="#projects/new" size="sm" className="shrink-0">
               Connect project
             </ButtonLink>
           ) : (
@@ -500,58 +500,65 @@ export function Projects({
         </div>
       )}
       {id === "" && (
-        <Text tone="muted" className="mt-3">
+        <Text tone="muted" className="mt-2">
           Manage the GitHub repositories and setup command used by new chats in each project.
         </Text>
       )}
       {project && (
         <Link
-          className="mt-5 inline-block text-sm"
+          className="mt-4 inline-block text-sm"
           href={`#chats/new?project=${encodeURIComponent(project.id)}`}
         >
           Start chat
         </Link>
       )}
       {error !== "" && (
-        <Alert variant="destructive" role="alert" className="mt-6">
+        <Alert variant="destructive" role="alert" className="mt-5">
           {error}
         </Alert>
       )}
       {notice !== "" && (
-        <Alert role="status" className="mt-6">
+        <Alert role="status" className="mt-5">
           {notice}
         </Alert>
       )}
       {list &&
         (list.length > 0 ? (
-          <ul className="mt-8 divide-y divide-foreground/20">
-            {list.map((p) => (
-              <li key={p.id} className="py-5">
-                <Link className="font-medium" href={`#projects/${p.id}`}>
-                  {p.name}
-                </Link>
-                <ul className="mt-2 text-sm break-words text-muted-foreground">
-                  {p.configuration.repositories.map((repo) => (
-                    <li key={repo.name}>
-                      {repo.url.replace("https://github.com/", "")} · Branch: {repo.baseBranch} ·{" "}
-                      {repo.role === "core" ? "Available at startup" : "Fetched on demand"}
-                    </li>
-                  ))}
-                </ul>
-                <div className="mt-3 flex gap-4 text-sm">
-                  <Link href={`#chats/new?project=${encodeURIComponent(p.id)}`}>Start chat</Link>
-                  <Link href={`#projects/${p.id}`}>Edit settings</Link>
-                </div>
-              </li>
-            ))}
-          </ul>
+          <SettingsGroup className="mt-5">
+            <ul className="divide-y divide-border">
+              {list.map((p) => (
+                <li
+                  key={p.id}
+                  className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+                >
+                  <div className="min-w-0">
+                    <Link className="text-sm font-medium" href={`#projects/${p.id}`}>
+                      {p.name}
+                    </Link>
+                    <ul className="mt-0.5 space-y-0.5 text-xs break-words text-muted-foreground">
+                      {p.configuration.repositories.map((repo) => (
+                        <li key={repo.name}>
+                          {repo.url.replace("https://github.com/", "")} · Branch: {repo.baseBranch}{" "}
+                          · {repo.role === "core" ? "Available at startup" : "Fetched on demand"}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-3 text-xs">
+                    <Link href={`#chats/new?project=${encodeURIComponent(p.id)}`}>Start chat</Link>
+                    <Link href={`#projects/${p.id}`}>Edit settings</Link>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </SettingsGroup>
         ) : (
-          <Text tone="muted" className="mt-8">
+          <Text tone="muted" className="mt-6">
             No projects yet. Connect a GitHub repository to get started.
           </Text>
         ))}
       {!creating && !project && !list && error === "" && (
-        <Text tone="muted" role="status" className="mt-8">
+        <Text tone="muted" role="status" className="mt-6">
           Loading…
         </Text>
       )}
@@ -625,7 +632,7 @@ export function Projects({
         </form>
       )}
       {project && (
-        <div className="mt-10">
+        <div className="mt-7">
           <EnvironmentEditor
             key={project.id}
             path={`projects/${encodeURIComponent(project.id)}/environment`}

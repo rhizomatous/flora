@@ -75,7 +75,7 @@ export function ModelsPage({
     <section
       aria-labelledby={embedded ? undefined : "models-heading"}
       aria-label={embedded ? "Models" : undefined}
-      className={embedded ? "" : "mx-auto w-full max-w-5xl px-4 py-8 sm:px-8 sm:py-10"}
+      className={embedded ? "" : "mx-auto w-full max-w-3xl px-4 py-5 sm:px-6 sm:py-7"}
     >
       {!embedded && (
         <Heading
@@ -83,7 +83,7 @@ export function ModelsPage({
           id="models-heading"
           ref={heading}
           tabIndex={-1}
-          className="mx-px mb-10 px-4"
+          className="mx-px mb-6 px-4"
         >
           Models
         </Heading>

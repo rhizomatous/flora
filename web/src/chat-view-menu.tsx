@@ -203,7 +203,7 @@ export function ChatViewMenu({
           return selectedTab() ?? trigger.current;
         }}
         aria-label={label}
-        className="w-80! max-w-[calc(100vw-24px)]! overflow-hidden p-0!"
+        className="w-72! max-w-[calc(100vw-24px)]! overflow-hidden p-0!"
       >
         {[...new Set(destinations.map((view) => view.group))].map((group) => (
           <DropdownMenuGroup key={group} label={group === "Views" ? undefined : group}>

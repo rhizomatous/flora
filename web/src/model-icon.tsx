@@ -10,9 +10,11 @@ import openai from "./assets/model-icons/openai.svg";
 export function ModelIcon({
   provider,
   model,
+  className = "size-3.5",
 }: {
   provider: string | undefined;
   model: string | undefined;
+  className?: string;
 }) {
   let icon: string;
   if (provider === "anthropic") {
@@ -22,13 +24,13 @@ export function ModelIcon({
   } else if (provider === "openai") {
     icon = openai;
   } else {
-    return <SparklesIcon aria-hidden="true" className="size-4 shrink-0" />;
+    return <SparklesIcon aria-hidden="true" className={`shrink-0 ${className}`} />;
   }
   return (
     <span
       aria-hidden="true"
       data-slot="model-icon"
-      className="inline-block size-4 shrink-0 bg-current"
+      className={`inline-block shrink-0 bg-current ${className}`}
       style={{
         maskImage: `url("${icon}")`,
         maskPosition: "center",

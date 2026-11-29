@@ -58,7 +58,7 @@ export function ListPage({
           id={headingID}
           ref={heading}
           tabIndex={-1}
-          className="min-w-0 flex-1 text-base"
+          className="min-w-0 flex-1 text-sm"
         >
           {title}
         </Heading>
@@ -77,10 +77,10 @@ export function ListPage({
         </Button>
         {actions}
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+      <div className="min-h-0 flex-1 overflow-y-auto p-3">
         {filters}
         {searching && (
-          <div className="mb-4 flex items-center gap-2">
+          <div className="mb-3 flex items-center gap-2">
             <Input
               ref={search}
               aria-label={searchLabel}
@@ -123,7 +123,7 @@ export function ListFilters<T extends string>({
   children: ReactNode;
 }) {
   return (
-    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
       <ToggleGroup
         aria-label={label}
         size="sm"

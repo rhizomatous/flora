@@ -120,7 +120,7 @@ export function NewChatComposer({
           />
           <DropdownMenuContent
             align="start"
-            className="composer-menu composer-project-menu w-[260px]! max-w-[calc(100vw-24px)] gap-0 overflow-hidden p-0!"
+            className="composer-menu composer-project-menu w-60! max-w-[calc(100vw-24px)] gap-0 overflow-hidden p-0!"
             aria-label="Choose project"
           >
             <DropdownMenuGroup>
@@ -210,7 +210,7 @@ export function NewChatComposer({
             <DropdownMenuContent
               align="start"
               side="top"
-              className="composer-menu w-[260px]! max-w-[calc(100vw-24px)]"
+              className="composer-menu w-60! max-w-[calc(100vw-24px)]"
               finalFocus={() => {
                 const restore = !settingsNavigated.current;
                 settingsNavigated.current = false;

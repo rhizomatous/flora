@@ -202,7 +202,7 @@ export function ChatSidePanel({
           <TabsContent
             value="overview"
             keepMounted
-            className="chat-view-panel min-h-0 overflow-auto p-3"
+            className="chat-view-panel min-h-0 overflow-auto p-2.5"
           >
             <details
               open={state.pullsOpen}
@@ -212,7 +212,7 @@ export function ChatSidePanel({
                 }
               }}
             >
-              <summary className="overview-section-heading flex cursor-pointer items-center gap-2 rounded-md bg-muted/30 px-3 py-2 text-sm">
+              <summary className="overview-section-heading flex cursor-pointer items-center gap-2 rounded-md bg-muted/30 px-3 py-1.5 text-[13px]">
                 <span>Pull requests</span>
                 <span className="text-muted-foreground opacity-60">{pulls?.items.length ?? 0}</span>
                 <ChevronDownIcon

@@ -44,7 +44,7 @@ const itemVariants = cva(
         default: "gap-2.5 px-3 py-2.5",
         sm: "gap-2.5 px-3 py-2.5",
         xs: "gap-2 px-2.5 py-2 in-data-[slot=dropdown-menu-content]:p-0",
-        list: "min-h-11 min-w-0 flex-nowrap gap-3 rounded-md border-0 px-3 py-2 hover:bg-muted/40 sm:min-h-10 sm:py-1.5",
+        list: "min-h-10 min-w-0 flex-nowrap gap-3 rounded-md border-0 px-3 py-1.5 text-[13px] hover:bg-muted/40 sm:min-h-9 sm:py-1",
       },
     },
     defaultVariants: {
@@ -129,7 +129,7 @@ function ItemTitle({ className, ...props }: ComponentProps<"div">) {
     <div
       data-slot="item-title"
       className={cn(
-        "group-data-[size=list]/item:block group-data-[size=list]/item:min-w-0 group-data-[size=list]/item:flex-1 group-data-[size=list]/item:truncate line-clamp-1 flex w-fit items-center gap-2 text-sm leading-snug font-medium underline-offset-4",
+        "group-data-[size=list]/item:block group-data-[size=list]/item:min-w-0 group-data-[size=list]/item:flex-1 group-data-[size=list]/item:truncate group-data-[size=list]/item:text-[13px] line-clamp-1 flex w-fit items-center gap-2 text-sm leading-snug font-medium underline-offset-4",
         className,
       )}
       {...props}

@@ -19,7 +19,9 @@
   width: 26px;
   height: 26px;
 }
-.sidebar-section-heading svg {
+.sidebar-section-heading svg,
+.sidebar-brand-row svg,
+.sidebar-floating-toggle svg {
   width: 14px;
   height: 14px;
 }
@@ -32,7 +34,7 @@
   color: var(--foreground);
 }
 .sidebar-account [data-slot="sidebar-menu-button"] {
-  height: 44px;
+  height: 36px;
   gap: 8px;
   font-size: 13px;
 }
@@ -153,14 +155,14 @@
 }
 .sidebar-chats .florets-navigation-actions {
   right: 0;
-  top: 4px;
+  top: 2px;
 }
 
 /* Keep task names readable and reveal secondary actions without covering text. */
 .sidebar-chats .florets-navigation-link {
-  min-height: 34px;
-  padding-block: 7px;
-  gap: 10px;
+  min-height: 30px;
+  padding-block: 5px;
+  gap: 8px;
 }
 .sidebar-chats .florets-navigation-title {
   font-size: 13px;
@@ -170,17 +172,19 @@
   display: none !important;
 }
 .sidebar-chats .florets-navigation-meta {
-  font-size: 12px;
-  line-height: 18px;
+  font-size: 11px;
+  line-height: 16px;
 }
 .sidebar-chats .florets-navigation-age {
   min-width: 26px;
-  font-size: 12px;
+  font-size: 11px;
+  line-height: 18px;
   text-align: end;
 }
 .sidebar-chats .florets-navigation-row:is(:hover, :focus-within) .florets-navigation-age {
   visibility: hidden;
 }
 .flora-sidebar .sidebar-chats {
-  padding-top: 8px;
+  padding-top: 6px;
+  padding-bottom: 12px;
 }

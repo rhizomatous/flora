@@ -23,8 +23,12 @@ function SourceCode({ text, path }: { text: string; path: string }) {
   const language = name.includes(".") ? (name.split(".").at(-1) ?? "text") : name.toLowerCase();
   const lines = useHighlightedCode(text, language);
   return (
-    <CodeBlock className="workspace-code min-h-0 flex-1 rounded-none border-0 bg-surface-panel text-[13px]">
-      <CodeBlockContent lineNumbers aria-label="File contents" className="flex-1 py-2 leading-6">
+    <CodeBlock className="workspace-code min-h-0 flex-1 rounded-none border-0 bg-surface-panel text-xs">
+      <CodeBlockContent
+        lineNumbers
+        aria-label="File contents"
+        className="flex-1 py-1.5 leading-[17px]"
+      >
         {lines.map((line, index) => (
           // oxlint-disable-next-line react/no-array-index-key -- File lines keep their source positions, including empty and repeated lines.
           <CodeBlockLine key={index}>{line}</CodeBlockLine>
@@ -113,7 +117,7 @@ export function WorkspacePreview({
       aria-label={`${file.repository}/${file.path} preview`}
       className="flex h-full min-h-0 min-w-0 flex-col bg-surface-panel"
     >
-      <div className="workspace-file-toolbar flex min-h-11 shrink-0 items-center gap-2 border-b bg-surface-canvas px-3">
+      <div className="workspace-file-toolbar flex min-h-9 shrink-0 items-center gap-2 border-b bg-surface-canvas px-3">
         <Button
           ref={toolbar}
           variant="ghost"

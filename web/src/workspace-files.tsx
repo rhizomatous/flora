@@ -95,7 +95,7 @@ function DirectoryEntries({
                 {folder && <ChevronRightIcon className={expanded ? "rotate-90" : ""} />}
               </span>
               {folder ? (
-                <FolderIcon className="size-4 shrink-0 text-muted-foreground" />
+                <FolderIcon className="size-3.5 shrink-0 text-muted-foreground" />
               ) : (
                 <FileTypeIcon path={entry.name} />
               )}
@@ -222,14 +222,14 @@ export function WorkspaceFiles({
       aria-label="Workspace files"
       className="flex h-full min-h-0 min-w-0 flex-col bg-surface-canvas"
     >
-      <div className="workspace-search flex min-h-11 shrink-0 items-center gap-2 border-b px-4">
-        <SearchIcon className="size-4 shrink-0 text-muted-foreground" />
+      <div className="workspace-search flex min-h-9 shrink-0 items-center gap-2 border-b px-3">
+        <SearchIcon className="size-3.5 shrink-0 text-muted-foreground" />
         <Input
           ref={input}
           value={query}
           aria-label="Search workspace files"
           placeholder="Search files…"
-          className="h-10 rounded-none border-0 bg-transparent! px-0 text-sm shadow-none focus-visible:ring-0"
+          className="h-9 rounded-none border-0 bg-transparent! px-0 text-sm shadow-none focus-visible:ring-0"
           onChange={(event) => {
             setQuery(event.target.value);
           }}
@@ -270,9 +270,9 @@ export function WorkspaceFiles({
           <RefreshCwIcon />
         </Button>
       </div>
-      <div className="min-h-0 flex-1 overflow-auto px-4 py-3 sm:px-5">
-        <div className="mb-2 flex min-h-8 items-center gap-2 text-sm">
-          <CloudIcon className="size-4 text-muted-foreground" />
+      <div className="min-h-0 flex-1 overflow-auto px-3 py-2 sm:px-4">
+        <div className="mb-1.5 flex min-h-7 items-center gap-2 text-[13px]">
+          <CloudIcon className="size-3.5 text-muted-foreground" />
           <span className="min-w-0 flex-1 truncate">Workspace</span>
           <RuntimeMenu id={chatID} disabled={false} status active={active} />
         </div>
@@ -311,7 +311,7 @@ export function WorkspaceFiles({
                   <span className="workspace-tree-caret">
                     <ChevronRightIcon className={collapsed ? "" : "rotate-90"} />
                   </span>
-                  <FolderIcon className="size-4 shrink-0 text-muted-foreground" />
+                  <FolderIcon className="size-3.5 shrink-0 text-muted-foreground" />
                   <span className="truncate">{repository.name}</span>
                   {repository.role === "extra" && (
                     <span className="ml-1 text-xs text-muted-foreground">extra</span>

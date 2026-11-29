@@ -32,11 +32,11 @@ export function EnvironmentList({
   }, [focusOnMount]);
   return (
     <SettingsGroup className="overflow-hidden">
-      <div className="border-b border-border px-4 py-3 text-sm text-muted-foreground">
+      <div className="border-b border-border px-4 py-2 text-xs text-muted-foreground">
         {values.length} {values.length === 1 ? "variable" : "variables"}
       </div>
       {values.length === 0 ? (
-        <Text tone="muted" className="px-4 py-6">
+        <Text tone="muted" className="px-4 py-4">
           No environment variables
         </Text>
       ) : (
@@ -47,12 +47,12 @@ export function EnvironmentList({
                 ref={index === 0 ? firstRow : undefined}
                 type="button"
                 aria-label={`Edit ${value.name}`}
-                className="flex w-full min-w-0 items-center gap-4 px-4 py-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                className="flex w-full min-w-0 items-center gap-3 px-4 py-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
                 onClick={(event) => {
                   onEdit(value, event.currentTarget);
                 }}
               >
-                <ItemContent className="sm:flex-col! sm:items-start! sm:gap-1!">
+                <ItemContent className="sm:flex-col! sm:items-start! sm:gap-0.5!">
                   <ItemTitle className="w-full! font-mono">{value.name}</ItemTitle>
                   {value.description !== undefined && value.description !== "" && (
                     <span className="line-clamp-1 text-xs text-muted-foreground">
@@ -67,7 +67,7 @@ export function EnvironmentList({
                   >
                     {valueLabel(value)}
                   </span>
-                  <PencilIcon className="size-4 shrink-0 text-muted-foreground" />
+                  <PencilIcon className="size-3.5 shrink-0 text-muted-foreground" />
                 </ItemActions>
               </button>
             </Item>

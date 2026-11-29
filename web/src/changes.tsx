@@ -101,6 +101,17 @@ export function Changes({ chatID, onExpired }: { chatID: string; onExpired: () =
       {snapshot && (
         <>
           <div className="diff-toolbar relative z-10 flex min-h-9 shrink-0 items-center gap-1 border-b border-border bg-surface-canvas px-3 py-1 shadow-md">
+            <div
+              className="flex w-fit items-center gap-2.5 text-xs text-muted-foreground"
+              aria-label="Change summary"
+            >
+              <span>
+                {snapshot.files.length} {snapshot.files.length === 1 ? "file" : "files"}
+              </span>
+              {countsKnown && (
+                <ChangeCounts additions={totals.additions} deletions={totals.deletions} />
+              )}
+            </div>
             <span className="flex-1" />
             <DiffFiles
               files={snapshot.files}
@@ -132,18 +143,7 @@ export function Changes({ chatID, onExpired }: { chatID: string; onExpired: () =
               {anyExpanded ? <ChevronsDownUpIcon /> : <ChevronsUpDownIcon />}
             </Button>
           </div>
-          <div className="diff-scroll min-h-0 flex-1 overflow-auto px-3 pb-4">
-            <div
-              className="flex w-fit items-center gap-3 px-3 py-3 text-xs text-muted-foreground"
-              aria-label="Change summary"
-            >
-              <span>
-                {snapshot.files.length} {snapshot.files.length === 1 ? "file" : "files"}
-              </span>
-              {countsKnown && (
-                <ChangeCounts additions={totals.additions} deletions={totals.deletions} />
-              )}
-            </div>
+          <div className="diff-scroll min-h-0 flex-1 overflow-auto px-3 pt-2.5 pb-4">
             {(review.stale || error !== "") && (
               <Text role="status" size="xs" tone="muted" className="my-2">
                 Saved changes may be out of date.
@@ -174,7 +174,7 @@ export function Changes({ chatID, onExpired }: { chatID: string; onExpired: () =
                     }}
                     className="overflow-hidden rounded-md border border-border"
                   >
-                    <summary className="diff-file-heading flex cursor-pointer items-center gap-2 bg-muted/30 px-2.5 py-1.5 text-sm break-all">
+                    <summary className="diff-file-heading flex cursor-pointer items-center gap-2 bg-muted/30 px-2.5 py-1 text-[13px] break-all">
                       <ChevronRightIcon
                         aria-hidden="true"
                         className="diff-file-caret size-3 shrink-0 text-muted-foreground"

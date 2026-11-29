@@ -78,12 +78,12 @@ export function ModelCatalog({
           <Table className="table-fixed">
             <TableHeader>
               <TableRow className="hover:bg-transparent">
-                <TableHead className="w-[70%] pl-4 sm:w-[38%]">Model</TableHead>
-                <TableHead className="hidden text-right md:table-cell">Context</TableHead>
-                <TableHead className="hidden text-right sm:table-cell">Input / 1M</TableHead>
-                <TableHead className="hidden text-right sm:table-cell">Output / 1M</TableHead>
-                <TableHead className="hidden lg:table-cell">Reasoning</TableHead>
-                <TableHead className="w-20 pr-4">
+                <TableHead className="pl-4">Model</TableHead>
+                <TableHead className="hidden w-16 text-right md:table-cell">Context</TableHead>
+                <TableHead className="hidden w-22 text-right sm:table-cell">Input / 1M</TableHead>
+                <TableHead className="hidden w-24 text-right sm:table-cell">Output / 1M</TableHead>
+                <TableHead className="hidden w-24 lg:table-cell">Reasoning</TableHead>
+                <TableHead className="w-18 pr-4">
                   <span className="sr-only">Actions</span>
                 </TableHead>
               </TableRow>
@@ -94,27 +94,27 @@ export function ModelCatalog({
                   model.provider === settings.provider && model.id === settings.model;
                 return (
                   <TableRow key={`${model.provider}/${model.id}`}>
-                    <TableCell className="max-w-0 py-3.5 pl-4">
-                      <div className="flex min-w-0 items-center gap-3">
+                    <TableCell className="max-w-0 py-2 pl-4">
+                      <div className="flex min-w-0 items-center gap-2.5">
                         <ModelIcon provider={model.provider} model={model.id} />
                         <div className="min-w-0">
-                          <div className="truncate font-medium" title={model.name}>
+                          <div
+                            className="truncate font-medium"
+                            title={`${model.name} (${providerName(model.provider)})`}
+                          >
                             {model.name}
                           </div>
-                          <Text size="xs" tone="muted" className="mt-1">
+                          <Text size="xs" tone="muted" className="mt-0.5 sm:hidden">
                             {providerName(model.provider)}
                             {model.contextLimit > 0 && (
-                              <span className="md:hidden">
-                                {" "}
-                                · {amount(model.contextLimit)} context
-                              </span>
+                              <span> · {amount(model.contextLimit)} context</span>
                             )}
                           </Text>
                           {(model.inputPrice !== null || model.outputPrice !== null) && (
                             <Text
                               size="xs"
                               tone="muted"
-                              className="mt-1 whitespace-normal sm:hidden"
+                              className="mt-0.5 whitespace-normal sm:hidden"
                             >
                               Input {price(model.inputPrice)} · Output {price(model.outputPrice)} /
                               1M

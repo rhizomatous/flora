@@ -233,7 +233,7 @@ export function ChatComposerFooter({
   onControl: (action: "interrupt" | "stop") => void;
 }) {
   return (
-    <div className="composer-runtime flex items-center gap-1 px-2 pt-[3px] pb-1 text-muted-foreground">
+    <div className="composer-runtime flex items-center gap-1 px-2 py-0.5 text-muted-foreground">
       <RuntimeMenu
         key={id}
         id={id}

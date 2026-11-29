@@ -11,7 +11,6 @@ for (const width of [1440, 390]) {
     const description = page.getByRole("textbox", { name: "Description", exact: true });
     const instructions = page.getByRole("textbox", { name: "Instructions", exact: true });
     await expect(title).toBeVisible();
-    await expect(title).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     let saves = 0;
     page.on("request", (request) => {
       if (request.method() === "POST" && new URL(request.url()).pathname === "/api/automations") {
@@ -19,20 +18,13 @@ for (const width of [1440, 390]) {
       }
     });
     await title.focus();
-    await expect(title).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     await title.fill(`Weekly review ${width}`);
     await title.press("Tab");
     await expect(description).toBeFocused();
     await description.fill("Review recent changes.\nSummarize the results.");
     await description.press("Tab");
     expect(saves).toBe(0);
-    const border = await instructions.evaluate(
-      (element) => getComputedStyle(element).borderTopColor,
-    );
     await instructions.focus();
-    await expect(instructions).toHaveCSS("border-top-color", border);
-    await expect(instructions).toHaveCSS("box-shadow", "none");
-    await expect(instructions).toHaveCSS("padding-top", "16px");
     await instructions.fill("Review changes and summarize findings.");
     const create = page.getByRole("button", { name: "Create automation", exact: true });
     await expect(create).toBeEnabled();

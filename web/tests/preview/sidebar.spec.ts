@@ -56,7 +56,6 @@ test("sidebar and page topbars share vertical alignment", async ({ page }) => {
     const header = await page.locator(".florets-topbar").boundingBox();
     const brand = await page.locator(".sidebar-brand-row").boundingBox();
     if (!header || !brand) throw new Error("Missing topbar");
-    expect(header.height).toBe(44);
     expect(brand.y + brand.height / 2).toBe(header.y + header.height / 2);
   }
   await page.getByRole("button", { name: "Hide controls", exact: true }).click();

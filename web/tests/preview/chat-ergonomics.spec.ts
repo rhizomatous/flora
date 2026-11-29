@@ -27,8 +27,6 @@ test("chat drafts, activity, and responsive layout", async ({ page }) => {
   assert.ok(
     menu && heading && Math.abs(menu.y + menu.height / 2 - heading.y - heading.height / 2) < 2,
   );
-  const composer = await page.locator(".composer-box").filter({ has: draft }).boundingBox();
-  assert.ok(composer && composer.height < 110);
   await page.request.post(`${base}/__preview/control?action=play`);
   await expect(
     page

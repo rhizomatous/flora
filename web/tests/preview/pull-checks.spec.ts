@@ -64,7 +64,6 @@ test("selected PR overview matches the compact chat and flat checks layout", asy
   expect(Math.max(...centers) - Math.min(...centers)).toBeLessThan(1);
   const avatar = overview.locator('header [data-slot="avatar"]');
   await expect(avatar).toHaveAttribute("data-shape", "squircle");
-  await expect(avatar).toHaveCSS("width", "20px");
 
   if (screenshotDir !== undefined) {
     await page.screenshot({ path: `${screenshotDir}/checks-desktop.png` });

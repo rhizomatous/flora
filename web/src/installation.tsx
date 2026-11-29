@@ -62,7 +62,7 @@ export function Installation({
       <Heading level={1} ref={heading} tabIndex={-1} id="settings-heading">
         Installation settings
       </Heading>
-      <nav aria-label="Settings pages" className="mt-4 flex flex-wrap gap-4 text-sm">
+      <nav aria-label="Settings pages" className="mt-3 flex flex-wrap gap-4 text-sm">
         <a href="#connections" className="underline">
           Connections
         </a>
@@ -73,7 +73,7 @@ export function Installation({
           MCP servers
         </a>
       </nav>
-      <SectionStack className="mt-8">
+      <SectionStack className="mt-6">
         <AccountSettings busy={busy} run={run} />
         <Section>
           <form
@@ -94,11 +94,11 @@ export function Installation({
           </form>
         </Section>
       </SectionStack>
-      <div className="mt-10">
+      <div className="mt-7">
         <EnvironmentEditor path="settings/environment" />
       </div>
       <section
-        className="mt-10 space-y-4 border-t border-border pt-6"
+        className="mt-7 space-y-3 border-t border-border pt-5"
         aria-labelledby="diagnostics-heading"
       >
         <Heading level={2} id="diagnostics-heading">

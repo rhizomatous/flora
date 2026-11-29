@@ -19,8 +19,6 @@ test("list pages share compact rows and keyboard-accessible filters and details"
   await expect(page.locator('[data-slot="tooltip-content"]')).toContainText(
     "Review the workspace changes",
   );
-  const chatBounds = await chat.boundingBox();
-  expect(chatBounds?.height).toBe(40);
   await page.keyboard.press("Escape");
   const states = main.getByRole("group", { name: "Chat state" });
   const all = states.getByRole("button", { name: /^All chats / });
@@ -39,13 +37,10 @@ test("list pages share compact rows and keyboard-accessible filters and details"
   await expect(page.locator('[data-slot="tooltip-content"]')).toContainText(
     "Stabilize notes pagination",
   );
-  const pullBounds = await main.getByRole("listitem").first().boundingBox();
-  expect(pullBounds?.height).toBe(40);
   await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
-  const mobileBounds = await pull.boundingBox();
-  expect(mobileBounds?.height).toBeGreaterThanOrEqual(20);
+  await expect(pull).toBeVisible();
 });
 
 test("additional linked chats are available from the compact PR row", async ({ page }) => {

@@ -308,11 +308,11 @@ function AutomationForm({
                 </Link>
                 <Link
                   href="#automations"
-                  className="hidden text-base font-medium text-foreground no-underline sm:inline"
+                  className="hidden text-sm font-medium text-foreground no-underline sm:inline"
                 >
                   Automations
                 </Link>
-                <span className="hidden text-muted-foreground sm:inline" aria-hidden="true">
+                <span className="hidden text-sm text-muted-foreground sm:inline" aria-hidden="true">
                   ›
                 </span>
               </>
@@ -321,7 +321,7 @@ function AutomationForm({
               level={1}
               ref={heading}
               tabIndex={-1}
-              className="min-w-0 flex-1 truncate text-base"
+              className="min-w-0 flex-1 truncate text-sm"
             >
               {initial.id ? initial.name : "New automation"}
             </Heading>
@@ -466,6 +466,7 @@ function AutomationForm({
                 <NativeSelect
                   id="automation-project"
                   aria-describedby="project-help"
+                  size="sm"
                   width="content"
                   aria-label="Project"
                   value={value.projectID}
@@ -495,6 +496,7 @@ function AutomationForm({
               >
                 <NativeSelect
                   id="automation-mode"
+                  size="sm"
                   width="content"
                   aria-label="Runs in"
                   value={value.mode}
@@ -517,7 +519,7 @@ function AutomationForm({
                   When to run, in the selected time zone
                 </p>
               </SectionHeader>
-              <Card variant="flush" className="gap-3 p-4">
+              <Card variant="flush" className="gap-2.5 p-3">
                 <div
                   role="group"
                   aria-label="Run schedule"
@@ -549,11 +551,11 @@ function AutomationForm({
                     />
                   )}
                   <div className="flex items-center gap-2">
-                    <span className="text-sm text-muted-foreground" aria-hidden="true">
+                    <span className="text-[13px] text-muted-foreground" aria-hidden="true">
                       at
                     </span>
                     <Input
-                      className="field-sizing-content h-7 w-auto text-sm [&::-webkit-calendar-picker-indicator]:ml-1 [&::-webkit-calendar-picker-indicator]:p-0 [&::-webkit-datetime-edit]:p-0 [&::-webkit-datetime-edit-fields-wrapper]:p-0"
+                      className="field-sizing-content h-6 w-auto text-[13px] [&::-webkit-calendar-picker-indicator]:ml-1 [&::-webkit-calendar-picker-indicator]:p-0 [&::-webkit-datetime-edit]:p-0 [&::-webkit-datetime-edit-fields-wrapper]:p-0"
                       aria-label="Time"
                       type="time"
                       value={time}

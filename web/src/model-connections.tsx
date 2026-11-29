@@ -166,20 +166,21 @@ export function ModelConnections({
         {hostedProviders.map((provider) => {
           const configured = connected.some((item) => item.provider === provider.id);
           return (
-            <div key={provider.id} className="flex items-center gap-3 px-4 py-4 sm:py-5">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-panel">
-                <ModelIcon provider={provider.id} model={undefined} />
+            <div key={provider.id} className="flex items-center gap-3 px-4 py-3 sm:py-3.5">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-panel">
+                <ModelIcon provider={provider.id} model={undefined} className="size-4" />
               </span>
               <div className="min-w-0 flex-1">
                 <Text className="font-medium">{provider.name}</Text>
                 {configured && (
-                  <Text tone="muted" size="xs" className="mt-1">
+                  <Text tone="muted" size="xs" className="mt-0.5">
                     Connected
                   </Text>
                 )}
               </div>
               <Button
                 variant="outline"
+                size="sm"
                 disabled={busy}
                 aria-label={`${configured ? "Update" : "Connect"} ${provider.name}${configured ? " key" : ""}`}
                 onClick={(event) => {
@@ -236,9 +237,9 @@ export function ModelConnections({
       </SectionHeader>
       <SettingsGroup>
         {connected.length === 0 ? (
-          <div className="flex items-center gap-3 px-4 py-6">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted">
-              <KeyRoundIcon className="size-5 text-muted-foreground" />
+          <div className="flex items-center gap-3 px-4 py-4">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted">
+              <KeyRoundIcon className="size-4 text-muted-foreground" />
             </span>
             <Text tone="muted">No connections</Text>
           </div>
@@ -246,13 +247,16 @@ export function ModelConnections({
           connected.map((connection) => {
             const count = models.filter((model) => model.provider === connection.provider).length;
             return (
-              <div key={connection.provider} className="flex min-w-0 items-center gap-3 px-4 py-4">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-lg border bg-surface-panel">
-                  <ModelIcon provider={connection.provider} model={undefined} />
+              <div
+                key={connection.provider}
+                className="flex min-w-0 items-center gap-3 px-4 py-2.5"
+              >
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border bg-surface-panel">
+                  <ModelIcon provider={connection.provider} model={undefined} className="size-4" />
                 </span>
                 <div className="min-w-0 flex-1">
                   <Text className="font-medium">{providerName(connection.provider)}</Text>
-                  <Text size="xs" tone="muted" className="mt-1">
+                  <Text size="xs" tone="muted" className="mt-0.5">
                     {loading
                       ? "Discovering models…"
                       : `${count} ${count === 1 ? "model" : "models"}`}

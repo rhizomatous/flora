@@ -158,7 +158,7 @@ export function AutomationList({
                       }
                     >
                       <ClockIcon
-                        className="size-4 shrink-0 text-muted-foreground"
+                        className="size-3.5 shrink-0 text-muted-foreground"
                         aria-hidden="true"
                       />
                       <ItemContent>

@@ -4,7 +4,7 @@ import { cn } from "../lib/utils";
 import { Button } from "./button";
 
 const pickerStyles =
-  "h-7 w-fit min-w-0 gap-1.5 rounded-md border-transparent bg-madlib-background px-2 py-1 text-sm font-normal text-foreground hover:bg-madlib-hover focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50";
+  "h-6 w-fit min-w-0 gap-1.5 rounded-md border-transparent bg-madlib-background px-2 py-0.5 text-[13px] font-normal text-foreground hover:bg-madlib-hover focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50";
 
 /** A compact trigger for a choice embedded in a sentence. Supply a menu or popover separately. */
 function MadlibPicker({
