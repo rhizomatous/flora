@@ -114,6 +114,20 @@ details[open] > .diff-file-heading .diff-file-caret {
   transform: rotate(90deg);
 }
 
+/* Inset both divider segments while keeping the full-height resize target. */
+.chat-split-handle {
+  background-color: transparent;
+  background-image:
+    linear-gradient(var(--border), var(--border)), linear-gradient(var(--border), var(--border));
+  background-position:
+    center 8px,
+    center calc(var(--topbar-height) + 8px);
+  background-size:
+    1px calc(var(--topbar-height) - 16px),
+    1px calc(100% - var(--topbar-height) - 16px);
+  background-repeat: no-repeat;
+}
+
 .chat-split-open .chat-main-pane,
 .chat-split-open .chat-side-pane {
   min-width: 300px;
