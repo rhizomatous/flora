@@ -36,6 +36,7 @@ import {
   startSchema,
   type GitHubRepository,
 } from "./github-schemas";
+import { PageTopbar } from "./page-frame";
 import { errorMessage, isExpired, request } from "./request";
 import { settingsSchema, type Settings } from "./settings-schemas";
 
@@ -263,42 +264,48 @@ export function ConnectionsPage({
       className={embedded ? "" : "mx-auto w-full max-w-3xl px-4 py-5 sm:px-6 sm:py-7"}
     >
       {!embedded && (
-        <div className="mb-6 px-4">
+        <PageTopbar>
           {detail && (
             <Link
               href="#connections"
-              className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted-foreground"
+              aria-label="Connections"
+              className="inline-flex shrink-0 items-center gap-1.5 text-sm text-muted-foreground"
             >
               <ChevronLeftIcon className="size-3.5" aria-hidden="true" />
-              Connections
+              <span className="hidden sm:inline">Connections</span>
             </Link>
           )}
-          <div className="flex items-center gap-3">
-            {detail && <GitHubMark large />}
-            <div className="min-w-0 flex-1">
-              <Heading level={1} id="connections-heading" ref={heading} tabIndex={-1}>
-                {detail ? "GitHub" : "Connections"}
-              </Heading>
-              <Text tone="muted" className="mt-1">
-                {detail ? "Repository and pull request access" : "Connected accounts and services"}
-              </Text>
-            </div>
-            {detail && (
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Refresh GitHub connection"
-                title="Refresh GitHub connection"
-                disabled={busy || repositoryBusy}
-                onClick={() => {
-                  void action(load);
-                }}
-              >
-                <RefreshCwIcon aria-hidden="true" className={busy ? "animate-spin" : ""} />
-              </Button>
-            )}
-          </div>
-        </div>
+
+          {detail && <GitHubMark />}
+          <Heading
+            level={1}
+            id="connections-heading"
+            ref={heading}
+            tabIndex={-1}
+            className="min-w-0 flex-1 truncate text-sm"
+          >
+            {detail ? "GitHub" : "Connections"}
+          </Heading>
+          {detail && (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Refresh GitHub connection"
+              title="Refresh GitHub connection"
+              disabled={busy || repositoryBusy}
+              onClick={() => {
+                void action(load);
+              }}
+            >
+              <RefreshCwIcon aria-hidden="true" className={busy ? "animate-spin" : ""} />
+            </Button>
+          )}
+        </PageTopbar>
+      )}
+      {!embedded && (
+        <Text tone="muted" className="mb-6 px-4">
+          {detail ? "Repository and pull request access" : "Connected accounts and services"}
+        </Text>
       )}
       {error !== "" && (
         <Alert

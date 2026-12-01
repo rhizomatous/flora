@@ -1,3 +1,4 @@
+/* oxlint-disable import/max-dependencies -- The models page composes model settings with the shared page topbar. */
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -8,6 +9,7 @@ import { ModelCatalog } from "./model-catalog";
 import { ModelConnections } from "./model-connections";
 import { useModelDiscovery } from "./model-discovery";
 import type { ModelOption } from "./model-options";
+import { PageTopbar } from "./page-frame";
 import { errorMessage, isExpired, request } from "./request";
 import { settingsSchema, type Settings } from "./settings-schemas";
 
@@ -78,15 +80,17 @@ export function ModelsPage({
       className={embedded ? "" : "mx-auto w-full max-w-3xl px-4 py-5 sm:px-6 sm:py-7"}
     >
       {!embedded && (
-        <Heading
-          level={1}
-          id="models-heading"
-          ref={heading}
-          tabIndex={-1}
-          className="mx-px mb-6 px-4"
-        >
-          Models
-        </Heading>
+        <PageTopbar>
+          <Heading
+            level={1}
+            id="models-heading"
+            ref={heading}
+            tabIndex={-1}
+            className="min-w-0 flex-1 truncate text-sm"
+          >
+            Models
+          </Heading>
+        </PageTopbar>
       )}
       <SectionStack className={embedded ? "gap-6!" : undefined}>
         {embedded && connections}

@@ -30,6 +30,7 @@ import {
 
 import { EnvironmentEditor } from "./environment";
 import { connectionSchema, repositoryPageSchema, type GitHubRepository } from "./github-schemas";
+import { PageTopbar } from "./page-frame";
 import { ProjectRepositoryPicker } from "./project-repository-picker";
 import { projectSchema, type Project, type Repository } from "./project-schemas";
 import { errorMessage, isExpired, request } from "./request";
@@ -471,13 +472,13 @@ export function Projects({
       aria-label={embedded ? "Project" : undefined}
     >
       {!embedded && (
-        <div className="flex items-center justify-between gap-4">
+        <PageTopbar>
           <Heading
             level={1}
             id="projects-heading"
             ref={heading}
             tabIndex={-1}
-            className="min-w-0 break-words"
+            className="min-w-0 flex-1 truncate text-sm"
           >
             {title}
           </Heading>
@@ -490,7 +491,7 @@ export function Projects({
               All projects
             </Link>
           )}
-        </div>
+        </PageTopbar>
       )}
       {id === "" && (
         <Text tone="muted" className="mt-2">

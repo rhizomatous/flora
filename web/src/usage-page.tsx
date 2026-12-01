@@ -28,6 +28,7 @@ import {
   TooltipTrigger,
 } from "@flora/florets";
 
+import { PageTopbar } from "./page-frame";
 import { errorMessage, isExpired, request } from "./request";
 import { usageReportSchema, type UsageReport, type UsageGroup } from "./usage-schemas";
 
@@ -385,8 +386,14 @@ export function UsagePage({ onExpired }: { onExpired: () => void }) {
       new Date(to).getTime() - new Date(from).getTime() <= 366 * 86_400_000);
   return (
     <section aria-labelledby="usage-heading">
-      <div className="flex items-center justify-between gap-4">
-        <Heading level={1} id="usage-heading" ref={heading} tabIndex={-1}>
+      <PageTopbar>
+        <Heading
+          level={1}
+          id="usage-heading"
+          ref={heading}
+          tabIndex={-1}
+          className="min-w-0 flex-1 truncate text-sm"
+        >
           Usage
         </Heading>
         <Button
@@ -398,7 +405,7 @@ export function UsagePage({ onExpired }: { onExpired: () => void }) {
         >
           Refresh
         </Button>
-      </div>
+      </PageTopbar>
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <ToggleGroup
           aria-label="Date range"
