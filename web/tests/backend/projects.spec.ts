@@ -105,7 +105,7 @@ test("project repositories, validation, and keyboard focus", async ({ page, back
     "extra",
   );
   await assertFitsPhone(page);
-  await page.getByRole("link", { name: "All projects", exact: true }).click();
+  await page.getByRole("navigation", { name: "Page breadcrumb", exact: true }).getByRole("link", { name: "Projects", exact: true }).click();
   await page
     .getByText("first/app.git · Branch: main · Available at startup", { exact: true })
     .waitFor();

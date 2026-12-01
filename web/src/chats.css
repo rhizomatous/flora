@@ -51,6 +51,9 @@
   overflow-y: hidden;
   scrollbar-width: none;
 }
+.chat-header > [data-slot="breadcrumb"] {
+  flex: 0 1 auto;
+}
 .chat-view-tabs::-webkit-scrollbar {
   display: none;
 }

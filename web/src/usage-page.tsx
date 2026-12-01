@@ -28,7 +28,7 @@ import {
   TooltipTrigger,
 } from "@flora/florets";
 
-import { PageTopbar } from "./page-frame";
+import { PageTitle, PageTopbar } from "./page-frame";
 import { errorMessage, isExpired, request } from "./request";
 import { usageReportSchema, type UsageReport, type UsageGroup } from "./usage-schemas";
 
@@ -387,15 +387,9 @@ export function UsagePage({ onExpired }: { onExpired: () => void }) {
   return (
     <section aria-labelledby="usage-heading">
       <PageTopbar>
-        <Heading
-          level={1}
-          id="usage-heading"
-          ref={heading}
-          tabIndex={-1}
-          className="min-w-0 flex-1 truncate text-sm"
-        >
+        <PageTitle id="usage-heading" ref={heading} tabIndex={-1}>
           Usage
-        </Heading>
+        </PageTitle>
         <Button
           variant="ghost"
           size="sm"

@@ -13,7 +13,6 @@ import {
   PopoverContent,
   PopoverTitle,
   PopoverDescription,
-  CloudIcon,
   GitPullRequestIcon,
   ChevronDownIcon,
   PanelRightIcon,
@@ -47,9 +46,9 @@ export function ChatTitle({
   const [open, setOpen] = useState(false);
   const titleButton = (
     <Button
-      variant={active ? "secondary" : "ghost"}
-      size="compact"
-      className={`chat-title inline-flex max-w-full min-w-0 shrink items-center tracking-tight ${active ? "bg-secondary! text-secondary-foreground!" : ""}`}
+      variant={tabbed && active ? "secondary" : "ghost"}
+      size="sm"
+      className={`chat-title inline-flex max-w-full min-w-0 shrink items-center text-sm font-normal tracking-normal text-foreground! ${tabbed ? "px-2" : "px-0 hover:bg-transparent"}`}
       aria-label={title}
       onClick={() => {
         setOpen(true);
@@ -58,8 +57,7 @@ export function ChatTitle({
         setOpen(true);
       }}
     >
-      <CloudIcon />
-      <span className="florets-control-label truncate">{title}</span>
+      <span className="truncate">{title}</span>
     </Button>
   );
   return (

@@ -18,6 +18,8 @@ import {
   Input,
   Link,
   LoadingStatus,
+  MessageSquareIcon,
+  PlayIcon,
   NativeSelect,
   TextareaPanel,
   TextareaPanelInput,
@@ -29,7 +31,6 @@ import {
   Section,
   SectionHeader,
   Toaster,
-  ChevronLeftIcon,
 } from "@flora/florets";
 
 import { AutomationList } from "./automation-list";
@@ -42,7 +43,7 @@ import {
   type AutomationDetail,
 } from "./automation-schemas";
 import { ModelControls } from "./model-controls";
-import { PageTopbar } from "./page-frame";
+import { PageTitle, PageTopbar } from "./page-frame";
 import { projectSummarySchema, type ProjectSummary } from "./project-schemas";
 import { errorMessage, isExpired, request } from "./request";
 
@@ -293,40 +294,27 @@ function AutomationForm({
   return (
     <section className="mx-auto w-full max-w-3xl min-w-0 [&_input]:scroll-mt-20 [&_textarea]:scroll-mt-20">
       <PageTopbar>
-        {initial.id && (
-          <>
-            <Link
-              href="#automations"
-              aria-label="Back to automations"
-              className="inline-flex size-8 shrink-0 items-center justify-center sm:hidden"
-            >
-              <ChevronLeftIcon className="size-4" />
-            </Link>
-            <Link
-              href="#automations"
-              className="hidden text-sm font-medium text-foreground no-underline sm:inline"
-            >
-              Automations
-            </Link>
-            <span className="hidden text-sm text-muted-foreground sm:inline" aria-hidden="true">
-              ›
-            </span>
-          </>
-        )}
-        <Heading level={1} ref={heading} tabIndex={-1} className="min-w-0 flex-1 truncate text-sm">
+        <PageTitle
+          parents={[{ label: "Automations", href: "#automations" }]}
+          ref={heading}
+          tabIndex={-1}
+        >
           {initial.id ? initial.name : "New automation"}
-        </Heading>
+        </PageTitle>
         {initial.mode === "same" &&
           value.mode === "same" &&
           (initial.publicChatID ?? "") !== "" && (
             <Button
               variant="outline"
               size="sm"
+              className="max-sm:size-7 max-sm:p-0"
+              title="Open chat"
               nativeButton={false}
               role="link"
               render={<a href={`#chats/${initial.publicChatID}`} aria-label="Open chat" />}
             >
-              Open chat
+              <MessageSquareIcon className="sm:hidden" />
+              <span className="hidden sm:inline">Open chat</span>
             </Button>
           )}
         {initial.id ? (
@@ -334,13 +322,17 @@ function AutomationForm({
             type="button"
             variant="outline"
             size="sm"
+            className="max-sm:size-7 max-sm:p-0"
+            aria-label={runLabel}
+            title={runLabel}
             disabled={busy || !preview}
             onClick={() => {
               if (!dirty) runNow();
               else if (form.current?.reportValidity() === true) submit(true);
             }}
           >
-            {runLabel}
+            <PlayIcon className="sm:hidden" />
+            <span className="hidden sm:inline">{runLabel}</span>
           </Button>
         ) : (
           <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={cancel}>

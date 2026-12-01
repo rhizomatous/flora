@@ -19,7 +19,6 @@ import {
   TextareaPanelInput,
   FieldLabel,
   FieldSet,
-  Heading,
   Input,
   Link,
   NativeSelect,
@@ -30,7 +29,7 @@ import {
 
 import { EnvironmentEditor } from "./environment";
 import { connectionSchema, repositoryPageSchema, type GitHubRepository } from "./github-schemas";
-import { PageTopbar } from "./page-frame";
+import { PageTitle, PageTopbar } from "./page-frame";
 import { ProjectRepositoryPicker } from "./project-repository-picker";
 import { projectSchema, type Project, type Repository } from "./project-schemas";
 import { errorMessage, isExpired, request } from "./request";
@@ -473,23 +472,18 @@ export function Projects({
     >
       {!embedded && (
         <PageTopbar>
-          <Heading
-            level={1}
+          <PageTitle
+            parents={id === "" ? [] : [{ label: "Projects", href: "#projects" }]}
             id="projects-heading"
             ref={heading}
             tabIndex={-1}
-            className="min-w-0 flex-1 truncate text-sm"
           >
             {title}
-          </Heading>
-          {id === "" ? (
+          </PageTitle>
+          {id === "" && (
             <ButtonLink href="#projects/new" size="sm" className="shrink-0">
               Connect project
             </ButtonLink>
-          ) : (
-            <Link href="#projects" className="shrink-0 text-sm">
-              All projects
-            </Link>
           )}
         </PageTopbar>
       )}

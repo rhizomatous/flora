@@ -9,7 +9,6 @@ import {
   ButtonLink,
   Card,
   CheckIcon,
-  ChevronLeftIcon,
   ChevronRightIcon,
   ExternalLinkIcon,
   GitHubLogoIcon,
@@ -19,7 +18,6 @@ import {
   ItemActions,
   ItemContent,
   ItemTitle,
-  Link,
   LoadingStatus,
   RefreshCwIcon,
   Section,
@@ -36,7 +34,7 @@ import {
   startSchema,
   type GitHubRepository,
 } from "./github-schemas";
-import { PageTopbar } from "./page-frame";
+import { PageTitle, PageTopbar } from "./page-frame";
 import { errorMessage, isExpired, request } from "./request";
 import { settingsSchema, type Settings } from "./settings-schemas";
 
@@ -265,27 +263,17 @@ export function ConnectionsPage({
     >
       {!embedded && (
         <PageTopbar>
-          {detail && (
-            <Link
-              href="#connections"
-              aria-label="Connections"
-              className="inline-flex shrink-0 items-center gap-1.5 text-sm text-muted-foreground"
-            >
-              <ChevronLeftIcon className="size-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">Connections</span>
-            </Link>
-          )}
-
-          {detail && <GitHubMark />}
-          <Heading
-            level={1}
+          <PageTitle
+            parents={[
+              { label: "Settings", href: "#settings" },
+              ...(detail ? [{ label: "Connections", href: "#connections" }] : []),
+            ]}
             id="connections-heading"
             ref={heading}
             tabIndex={-1}
-            className="min-w-0 flex-1 truncate text-sm"
           >
             {detail ? "GitHub" : "Connections"}
-          </Heading>
+          </PageTitle>
           {detail && (
             <Button
               variant="ghost"

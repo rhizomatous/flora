@@ -42,6 +42,8 @@ for (const width of [1440, 390]) {
       ]) {
         await page.goto(`${base}/#${route}`);
         await expect(header.getByRole("heading", { level: 1 })).toBeVisible();
+        await expect(header.getByRole("heading", { level: 1 })).toHaveCSS("font-weight", "400");
+        await expect(header.getByRole("heading", { level: 1 })).toHaveCSS("font-size", "14px");
         await expect(canvas.getByRole("heading", { level: 1 })).toHaveCount(0);
         if (route === "projects/preview") {
           await expect(header.getByRole("heading", { level: 1 })).toHaveText(projectTitle);
