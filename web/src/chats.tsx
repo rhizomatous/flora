@@ -853,7 +853,12 @@ function ChatDetail({
                       </div>
                     ))}
                   {row.kind === "work" ? (
-                    <WorkSummary steps={row.steps} active={row.active} failed={row.failed} />
+                    <WorkSummary
+                      steps={row.steps}
+                      active={row.active}
+                      failed={row.failed}
+                      timing={row.timing}
+                    />
                   ) : (
                     <ConversationMessage
                       message={row.message}

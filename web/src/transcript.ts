@@ -1,10 +1,19 @@
 import type { Part, Message } from "./chat-schemas.ts";
 import { readTodos, type Todo } from "./todos.ts";
+import { isInternalPlumbingPart } from "./work-steps.ts";
 
+export type WorkTiming = { start: number; end?: number | undefined };
 export type WorkStep = { id: string; part: Part; todo?: { items: Todo[]; latest: boolean } };
 export type TranscriptRow =
   | { kind: "message"; id: string; message: Message }
-  | { kind: "work"; id: string; steps: WorkStep[]; active: boolean; failed: boolean };
+  | {
+      kind: "work";
+      id: string;
+      steps: WorkStep[];
+      active: boolean;
+      failed: boolean;
+      timing?: WorkTiming | undefined;
+    };
 
 /** Runtime bookkeeping stays in the saved payload but does not appear in the conversation. */
 export function isVisiblePart(part: Part) {
@@ -23,9 +32,38 @@ export function isFailedPart(part: Part) {
   return part.state?.status === "error" || (part.state?.error ?? "") !== "";
 }
 
-/** Groups saved work across runtime messages. Only visible prose, user messages, and message errors end a group. */
+function isEmptyReasoning(part: Part) {
+  return part.type === "reasoning" && (part.text ?? "").trim() === "";
+}
+
+function expandTimingWithHidden(
+  base: WorkTiming | undefined,
+  hiddenParts: Part[],
+  active: boolean,
+): WorkTiming | undefined {
+  if (base === undefined) return undefined;
+  let { start, end } = base;
+  for (const part of hiddenParts) {
+    const time = part.state?.time ?? part.time;
+    if (time === undefined || !Number.isFinite(time.start)) continue;
+    if (time.end !== undefined && (!Number.isFinite(time.end) || time.end < time.start)) continue;
+    start = Math.min(start, time.start);
+    if (!active && time.end !== undefined && end !== undefined) {
+      end = Math.max(end, time.end);
+    }
+  }
+  return { start, end };
+}
+
+/**
+ * Groups saved work across runtime messages. Only visible prose, user messages, and message errors end a group.
+ * Empty completed reasoning, superseded todo snapshots, and internal container metadata reads are omitted from
+ * visible steps while still contributing their timestamps to group duration and preserving group identity.
+ */
 export function buildTranscript(messages: Message[], status: string): TranscriptRow[] {
   const rows: TranscriptRow[] = [];
+  const hiddenByWork = new Map<string, Part[]>();
+  const liveStatus = status === "working" || status === "waiting";
   let work: Extract<TranscriptRow, { kind: "work" }> | undefined;
   let turnStart = 0;
   let latestTodo: WorkStep["todo"];
@@ -60,6 +98,16 @@ export function buildTranscript(messages: Message[], status: string): Transcript
         if (!work) {
           work = { kind: "work", id: `work:${id}`, steps: [], active: false, failed: false };
           rows.push(work);
+          hiddenByWork.set(work.id, []);
+        }
+        const hidden = hiddenByWork.get(work.id);
+        if (isEmptyReasoning(part) && !(liveStatus && isLivePart(part))) {
+          hidden?.push(part);
+          continue;
+        }
+        if (isInternalPlumbingPart(part)) {
+          hidden?.push(part);
+          continue;
         }
         const step: WorkStep = { id, part };
         const todos = readTodos(part);
@@ -80,9 +128,30 @@ export function buildTranscript(messages: Message[], status: string): Transcript
     }
   }
   if (latestTodo) latestTodo.latest = true;
-  const last = rows.at(-1);
-  if (status === "working" || status === "waiting") {
-    for (const row of rows.slice(turnStart)) {
+  for (const row of rows) {
+    if (row.kind !== "work") continue;
+    const hidden = hiddenByWork.get(row.id);
+    const kept: WorkStep[] = [];
+    for (const step of row.steps) {
+      if (step.todo !== undefined && !step.todo.latest) {
+        hidden?.push(step.part);
+      } else {
+        kept.push(step);
+      }
+    }
+    row.steps = kept;
+  }
+  const visibleRows: TranscriptRow[] = [];
+  let visibleTurnStart = 0;
+  for (const [index, row] of rows.entries()) {
+    if (index === turnStart) visibleTurnStart = visibleRows.length;
+    if (row.kind === "work" && row.steps.length === 0) continue;
+    visibleRows.push(row);
+  }
+  if (turnStart === rows.length) visibleTurnStart = visibleRows.length;
+  const last = visibleRows.at(-1);
+  if (liveStatus) {
+    for (const row of visibleRows.slice(visibleTurnStart)) {
       if (row.kind === "work") {
         row.active = row === last || row.steps.some((step) => isLivePart(step.part));
       }
@@ -90,16 +159,24 @@ export function buildTranscript(messages: Message[], status: string): Transcript
   }
   // A failed tool alone does not prove that the turn failed or that another tool recovered it.
   if (status === "failed") {
-    const lastWork = rows.slice(turnStart).findLast((row) => row.kind === "work");
+    const lastWork = visibleRows.slice(visibleTurnStart).findLast((row) => row.kind === "work");
     if (lastWork?.kind === "work") {
       lastWork.failed = lastWork.steps.some((step) => isFailedPart(step.part));
     }
   }
-  return rows;
+  for (const row of visibleRows) {
+    if (row.kind !== "work") continue;
+    row.timing = expandTimingWithHidden(
+      workTiming(row.steps, row.active),
+      hiddenByWork.get(row.id) ?? [],
+      row.active,
+    );
+  }
+  return visibleRows;
 }
 
 /** Returns wall-clock bounds only when every step has usable timing; missing data never becomes a zero-second duration. */
-export function workTiming(steps: WorkStep[], active: boolean) {
+export function workTiming(steps: WorkStep[], active: boolean): WorkTiming | undefined {
   const times = steps.map(({ part }) => part.state?.time ?? part.time);
   if (
     times.length === 0 ||

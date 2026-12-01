@@ -57,6 +57,7 @@ export const toolDisplayInputSchema = z
   .object({
     description: z.string().optional().catch(undefined),
     filePath: z.string().optional().catch(undefined),
+    path: z.string().optional().catch(undefined),
     command: z.string().optional().catch(undefined),
   })
   .catch({});

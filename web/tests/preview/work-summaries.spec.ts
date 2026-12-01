@@ -144,3 +144,114 @@ test("live work grouping, disclosure state, and focus", async ({ page }) => {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
   assert.deepEqual(errors, []);
 });
+
+test("empty reasoning, superseded todos, and container plumbing are filtered or grouped cleanly", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const base = process.env.FLORA_PREVIEW_URL ?? "http://127.0.0.1:5199";
+  const canonical = await publicChatID(page, "completed", base);
+  await page.route("**/api/chats/completed", (route) =>
+    route.fulfill({
+      json: {
+        chat: {
+          ID: "completed",
+          PublicID: canonical,
+          Title: "Cleaned work trace",
+          ProjectID: "preview",
+          Status: "idle",
+          StatusReason: "",
+          UpdatedAt: "",
+          ImageDigest: "",
+          HarnessVersion: "",
+          StartingCommits: {},
+        },
+        messages: [
+          message("user", [{ type: "text", text: "Update the site" }], "user"),
+          message("work", [
+            { id: "r0", type: "reasoning", text: "", time: { start: 0, end: 4000 } },
+            {
+              id: "meta",
+              type: "tool",
+              tool: "read",
+              state: {
+                status: "completed",
+                title: "../home/flora/.flora-repositories.json",
+                input: { filePath: "/home/flora/.flora-repositories.json" },
+                time: { start: 4000, end: 4100 },
+              },
+            },
+            {
+              id: "todo0",
+              type: "tool",
+              tool: "todowrite",
+              state: {
+                status: "completed",
+                input: { todos: [{ content: "Inspect", status: "in_progress" }] },
+                time: { start: 4100, end: 4200 },
+              },
+            },
+            {
+              id: "env1",
+              type: "tool",
+              tool: "read",
+              state: {
+                status: "completed",
+                title: "../home/flora/.bun",
+                input: { filePath: "/home/flora/.bun" },
+                time: { start: 4200, end: 4500 },
+              },
+            },
+            {
+              id: "env2",
+              type: "tool",
+              tool: "bash",
+              state: {
+                status: "completed",
+                title: "Installs Bun runtime",
+                input: { command: "curl -fsSL https://bun.sh/install | bash" },
+                time: { start: 4500, end: 6500 },
+              },
+            },
+            {
+              id: "shot",
+              type: "tool",
+              tool: "read",
+              state: {
+                status: "completed",
+                title: "../tmp/preview.png",
+                input: { filePath: "/tmp/preview.png" },
+                time: { start: 6500, end: 7000 },
+              },
+            },
+            {
+              id: "todo1",
+              type: "tool",
+              tool: "todowrite",
+              state: {
+                status: "completed",
+                input: { todos: [{ content: "Inspect", status: "completed" }] },
+                time: { start: 7000, end: 7100 },
+              },
+            },
+          ]),
+          message("final", [{ type: "text", text: "Done." }]),
+        ],
+      },
+    }),
+  );
+  await page.goto(`${base}/#chats/${canonical}`);
+  const summary = page.locator('[data-slot="work-summary"]');
+  const toggle = summary.getByRole("button", { name: /Worked for 7s.*2 steps/ });
+  await expect(toggle).toBeVisible();
+  await toggle.click();
+  await expect(summary).not.toContainText(".flora-repositories.json");
+  await expect(summary).not.toContainText("Reasoning");
+  await expect(summary).not.toContainText("0 of 1 done");
+  await expect(summary.getByRole("button", { name: /\/tmp\/preview\.png/ })).toBeVisible();
+  const envGroup = summary.getByRole("button", { name: /Environment setup.*2 steps/ });
+  await expect(envGroup).toBeVisible();
+  await envGroup.click();
+  await expect(summary.getByRole("button", { name: /~\/\.bun/ })).toBeVisible();
+  await expect(summary.getByRole("button", { name: /Installs Bun runtime/ })).toBeVisible();
+});
