@@ -132,7 +132,10 @@ test("organize chats across header, sidebar, search, archive, reload, and restor
   await expect(
     region.getByRole("link", { name: "Open chat: Release checklist", exact: true }),
   ).toBeVisible();
-  await region.getByRole("button", { name: "Search chats", exact: true }).click();
+  await page
+    .locator("#main-content > header")
+    .getByRole("button", { name: "Search chats", exact: true })
+    .click();
   await region.getByRole("textbox", { name: "Search chats", exact: true }).fill("Release");
   await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);

@@ -58,6 +58,7 @@ import { chatStatus } from "./chat-status";
 import { Composer } from "./composer";
 import { ConversationMessage, WorkSummary } from "./conversation";
 import { NewChatComposer } from "./new-chat-composer";
+import { PageCanvas } from "./page-frame";
 import { projectSummarySchema, type ProjectSummary } from "./project-schemas";
 import { pullEvents } from "./pull-events";
 import { QuestionForm } from "./question";
@@ -375,7 +376,13 @@ export function Chats({
 
   const [panelState, updatePanel] = useChatPanelState(id);
 
-  if (invalidReference) return <Alert role="alert">Chat not found.</Alert>;
+  if (invalidReference) {
+    return (
+      <PageCanvas className="p-4 sm:p-8">
+        <Alert role="alert">Chat not found.</Alert>
+      </PageCanvas>
+    );
+  }
 
   if (id === "") {
     return (
@@ -396,9 +403,8 @@ export function Chats({
     : undefined;
   const pulls = list?.find((chat) => chat.ID === id)?.pulls ?? detail?.chat.pulls;
   const existingChat = !isNew && id !== "" && (known !== undefined || detail?.chat.ID === id);
-  const headerLayout = existingChat
-    ? "florets-topbar chat-header [&_h1]:flex-[0_1_auto] max-[560px]:gap-0.5 max-[560px]:[&_h1]:flex-1 max-[560px]:[&>[aria-disabled=true]]:hidden -mx-4 flex shrink-0 items-center gap-1 border-b px-3 sm:-mx-8"
-    : "mx-auto flex w-full max-w-[880px] shrink-0 items-center justify-between gap-4 pb-3";
+  const headerLayout =
+    "florets-topbar chat-header [&_h1]:flex-[0_1_auto] max-[560px]:gap-0.5 max-[560px]:[&_h1]:flex-1 max-[560px]:[&>[aria-disabled=true]]:hidden flex shrink-0 items-center gap-1 px-3";
   const chatLayout = id === "" ? "mx-auto max-w-4xl min-w-0" : "flex min-h-0 flex-1 flex-col";
 
   function title() {
@@ -419,6 +425,8 @@ export function Chats({
     updatePanel({ mainView: view });
   }
 
+  const ChatCanvas = isNew ? "div" : PageCanvas;
+
   const content = (
     <SubagentsContext
       value={{ chatID: id, agents: detail?.chat.ID === id ? detail.subagents : [] }}
@@ -431,13 +439,13 @@ export function Chats({
           const width = (meta.requestedLayout ?? layout).review;
           if (sideOpen && meta.isUserInteraction && width !== undefined) updatePanel({ width });
         }}
-        className={`chat-split -mx-4 min-h-0 w-auto! flex-1 sm:-mx-8 ${sideOpen ? "chat-split-open" : ""}`}
+        className={`chat-split min-h-0 w-auto! flex-1 ${sideOpen ? "chat-split-open" : ""}`}
       >
         <ResizablePanel
           id="conversation"
           defaultSize={`${100 - panelState.width}%`}
           minSize="300px"
-          className="chat-main-pane flex min-w-0 flex-col px-4 sm:px-8"
+          className="chat-main-pane flex min-w-0 flex-col"
         >
           <Tabs
             value={panelState.mainView}
@@ -451,7 +459,7 @@ export function Chats({
               className={isNew ? "mx-auto my-12 w-full max-w-[720px] md:mt-[25svh]" : chatLayout}
             >
               <div className={isNew ? "sr-only" : headerLayout}>
-                {existingChat && <span className="sidebar-toggle-space" aria-hidden="true" />}
+                {!isNew && <span className="sidebar-toggle-space" aria-hidden="true" />}
                 <Heading
                   level={1}
                   id="chats-heading"
@@ -595,124 +603,129 @@ export function Chats({
                   />
                 )}
               </div>
-              {currentChat?.Archived === true && (
-                <div
-                  role="status"
-                  className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-3 py-2 text-xs text-muted-foreground"
-                >
-                  <span>Archived chat</span>
-                  <a href="#chats?view=archived" className="shrink-0 underline underline-offset-4">
-                    View archived chats
-                  </a>
-                </div>
-              )}
-              {(error !== "" || readError !== "") && (
-                <Alert role="alert" className="mt-6">
-                  {error || readError}
-                </Alert>
-              )}
-              {isNew && projects === undefined && error === "" && (
-                <Text role="status">Loading projects…</Text>
-              )}
-              {isNew && projects?.length === 0 && (
-                <div className="space-y-5">
-                  <Heading level={2}>Connect your first project</Heading>
-                  <Text tone="muted">Choose a GitHub repository so Flora can start working.</Text>
-                  <ButtonLink href="#projects/new">Connect a project</ButtonLink>
-                </div>
-              )}
-              {isNew && projects !== undefined && projects.length > 0 && (
-                <NewChatComposer
-                  key={selectedProject?.id ?? ""}
-                  projects={projects}
-                  selectedProject={selectedProject}
-                  onProjectChange={(selected) => {
-                    setSelectedProjectID(selected);
-                    setError("");
-                    try {
-                      sessionStorage.setItem("flora-new-chat-project", selected);
-                    } catch {
-                      // Draft selection remains available until this page closes.
-                    }
-                  }}
-                  onBranchesChange={() => {
-                    setError("");
-                  }}
-                  busy={busy}
-                  onSend={(event) => {
-                    void send(event);
-                  }}
-                />
-              )}
-              {id !== "" && !isNew && detail === undefined && error === "" && (
-                <Text size="md" role="status" className="mt-8">
-                  Loading…
-                </Text>
-              )}
-              {detail && (
-                <div className="chat-review-layout">
-                  <TabsContent
-                    value="chat"
-                    keepMounted
-                    className="chat-view-panel min-h-0 min-w-0 flex-1"
+              <ChatCanvas className={isNew ? "" : "px-4 pb-2 sm:px-8"}>
+                {currentChat?.Archived === true && (
+                  <div
+                    role="status"
+                    className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-3 py-2 text-xs text-muted-foreground"
                   >
-                    <div className="flex h-full min-h-0 min-w-0 flex-col">
-                      <ChatDetail
-                        runMessageID={new URLSearchParams(path.split("?")[1]).get("run") ?? ""}
-                        pulls={pulls}
-                        id={id}
-                        detail={detail}
-                        activity={activity}
-                        disconnected={disconnected}
-                        busy={busy}
-                        onControl={(action) => {
-                          void controlWork(action);
-                        }}
-                        onSend={(event) => {
-                          void send(event);
-                        }}
+                    <span>Archived chat</span>
+                    <a
+                      href="#chats?view=archived"
+                      className="shrink-0 underline underline-offset-4"
+                    >
+                      View archived chats
+                    </a>
+                  </div>
+                )}
+                {(error !== "" || readError !== "") && (
+                  <Alert role="alert" className="mt-6">
+                    {error || readError}
+                  </Alert>
+                )}
+                {isNew && projects === undefined && error === "" && (
+                  <Text role="status">Loading projects…</Text>
+                )}
+                {isNew && projects?.length === 0 && (
+                  <div className="space-y-5">
+                    <Heading level={2}>Connect your first project</Heading>
+                    <Text tone="muted">Choose a GitHub repository so Flora can start working.</Text>
+                    <ButtonLink href="#projects/new">Connect a project</ButtonLink>
+                  </div>
+                )}
+                {isNew && projects !== undefined && projects.length > 0 && (
+                  <NewChatComposer
+                    key={selectedProject?.id ?? ""}
+                    projects={projects}
+                    selectedProject={selectedProject}
+                    onProjectChange={(selected) => {
+                      setSelectedProjectID(selected);
+                      setError("");
+                      try {
+                        sessionStorage.setItem("flora-new-chat-project", selected);
+                      } catch {
+                        // Draft selection remains available until this page closes.
+                      }
+                    }}
+                    onBranchesChange={() => {
+                      setError("");
+                    }}
+                    busy={busy}
+                    onSend={(event) => {
+                      void send(event);
+                    }}
+                  />
+                )}
+                {id !== "" && !isNew && detail === undefined && error === "" && (
+                  <Text size="md" role="status" className="mt-8">
+                    Loading…
+                  </Text>
+                )}
+                {detail && (
+                  <div className="chat-review-layout">
+                    <TabsContent
+                      value="chat"
+                      keepMounted
+                      className="chat-view-panel min-h-0 min-w-0 flex-1"
+                    >
+                      <div className="flex h-full min-h-0 min-w-0 flex-col">
+                        <ChatDetail
+                          runMessageID={new URLSearchParams(path.split("?")[1]).get("run") ?? ""}
+                          pulls={pulls}
+                          id={id}
+                          detail={detail}
+                          activity={activity}
+                          disconnected={disconnected}
+                          busy={busy}
+                          onControl={(action) => {
+                            void controlWork(action);
+                          }}
+                          onSend={(event) => {
+                            void send(event);
+                          }}
+                        >
+                          {questionError !== "" && (
+                            <Text className="mt-6" role="status">
+                              {questionError}
+                            </Text>
+                          )}
+                          {questions.map((q) => (
+                            <QuestionForm
+                              key={q.id}
+                              question={q}
+                              chatID={id}
+                              onError={report}
+                              onAnswered={() => {
+                                setQuestions((rows) => rows.filter((row) => row.id !== q.id));
+                              }}
+                            />
+                          ))}
+                        </ChatDetail>
+                      </div>
+                    </TabsContent>
+                    <WorkspacePanels chatID={id} onExpired={onExpired} />
+                    {panelState.mainDiffOpen && (
+                      <TabsContent
+                        value="diffs"
+                        keepMounted
+                        className="chat-view-panel -mx-4 min-h-0 min-w-0 flex-1 sm:-mx-8"
                       >
-                        {questionError !== "" && (
-                          <Text className="mt-6" role="status">
-                            {questionError}
-                          </Text>
-                        )}
-                        {questions.map((q) => (
-                          <QuestionForm
-                            key={q.id}
-                            question={q}
-                            chatID={id}
-                            onError={report}
-                            onAnswered={() => {
-                              setQuestions((rows) => rows.filter((row) => row.id !== q.id));
-                            }}
-                          />
-                        ))}
-                      </ChatDetail>
-                    </div>
-                  </TabsContent>
-                  <WorkspacePanels chatID={id} onExpired={onExpired} />
-                  {panelState.mainDiffOpen && (
-                    <TabsContent
-                      value="diffs"
-                      keepMounted
-                      className="chat-view-panel -mx-4 min-h-0 min-w-0 flex-1 sm:-mx-8"
-                    >
-                      <Changes key={id} chatID={id} onExpired={onExpired} />
-                    </TabsContent>
-                  )}
-                  {mainAgents.map((agent) => (
-                    <TabsContent
-                      key={agent.id}
-                      value={`subagent:${agent.id}`}
-                      keepMounted
-                      className="chat-view-panel -mx-4 min-h-0 min-w-0 flex-1 sm:-mx-8"
-                    >
-                      <SubagentConversation agent={agent} onExpired={onExpired} />
-                    </TabsContent>
-                  ))}
-                </div>
-              )}
+                        <Changes key={id} chatID={id} onExpired={onExpired} />
+                      </TabsContent>
+                    )}
+                    {mainAgents.map((agent) => (
+                      <TabsContent
+                        key={agent.id}
+                        value={`subagent:${agent.id}`}
+                        keepMounted
+                        className="chat-view-panel -mx-4 min-h-0 min-w-0 flex-1 sm:-mx-8"
+                      >
+                        <SubagentConversation agent={agent} onExpired={onExpired} />
+                      </TabsContent>
+                    ))}
+                  </div>
+                )}
+              </ChatCanvas>
             </section>
           </Tabs>
         </ResizablePanel>

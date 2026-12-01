@@ -72,13 +72,14 @@ test("sidebar and page topbars align while settings leave room for navigation", 
   await page.goto(`${base}/#settings`);
   const heading = page.getByRole("heading", { name: "Installation settings", exact: true });
   await expect(heading).toBeVisible();
-  await expect(page.locator(".florets-topbar")).toHaveCount(0);
+  await expect(page.locator(".florets-topbar")).toHaveCount(1);
   for (const width of [390, 700]) {
     await page.setViewportSize({ width, height: 844 });
     const title = await heading.boundingBox();
     const toggle = await page.getByRole("button", { name: "Menu", exact: true }).boundingBox();
     if (!title || !toggle) throw new Error("Missing settings navigation");
-    expect(title.y).toBeGreaterThanOrEqual(toggle.y + toggle.height);
+    expect(title.x).toBeGreaterThanOrEqual(toggle.x + toggle.width);
+    expect(title.y + title.height / 2).toBe(toggle.y + toggle.height / 2);
   }
 });
 

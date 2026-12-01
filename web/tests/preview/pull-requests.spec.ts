@@ -32,7 +32,10 @@ test("pull requests page filters, searches, and links back to chats", async ({ p
   await states.getByRole("button", { name: /^All / }).click();
   await region.getByRole("combobox", { name: "Repository" }).selectOption("example/fieldnotes");
   await expect(region.getByRole("list")).toHaveCount(2);
-  await region.getByRole("button", { name: "Search pull requests", exact: true }).click();
+  await page
+    .locator("#main-content > header")
+    .getByRole("button", { name: "Search pull requests", exact: true })
+    .click();
   const search = region.getByRole("textbox", { name: "Search pull requests" });
   await expect(search).toBeFocused();
   await search.fill("#18");
@@ -43,7 +46,9 @@ test("pull requests page filters, searches, and links back to chats", async ({ p
   await expect(region.getByRole("list")).toHaveCount(4);
   await search.press("Escape");
   await expect(
-    region.getByRole("button", { name: "Search pull requests", exact: true }),
+    page
+      .locator("#main-content > header")
+      .getByRole("button", { name: "Search pull requests", exact: true }),
   ).toBeFocused();
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);

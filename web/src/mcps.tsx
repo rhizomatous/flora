@@ -25,6 +25,7 @@ import {
 
 import { ListPage, ListFilters, ListEmpty } from "./list-page";
 import { mcpSchema, mcpDiagnosticSchema, type MCPServer, type MCPDiagnostic } from "./mcp-schemas";
+import { PageTopbar } from "./page-frame";
 import { errorMessage, isExpired, request } from "./request";
 
 const ok = z.object({ ok: z.boolean() });
@@ -364,8 +365,7 @@ function MCPEditor({
   }
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="florets-topbar flex shrink-0 items-center gap-2 border-b px-3">
-        <span className="sidebar-toggle-space" aria-hidden="true" />
+      <PageTopbar>
         <a
           href="#mcps"
           aria-label="Back to MCP servers"
@@ -373,10 +373,13 @@ function MCPEditor({
         >
           MCP servers
         </a>
+        <Heading level={1} ref={heading} tabIndex={-1} className="min-w-0 flex-1 truncate text-sm">
+          {creating ? "Add MCP server" : server.name}
+        </Heading>
         <Button className="ml-auto" size="sm" type="submit" form="mcp-server-form" disabled={busy}>
           {busy ? "Saving…" : "Save server"}
         </Button>
-      </header>
+      </PageTopbar>
       <form
         id="mcp-server-form"
         onSubmit={(event) => {
@@ -386,9 +389,6 @@ function MCPEditor({
       >
         <SectionStack>
           <Section>
-            <Heading level={1} ref={heading} tabIndex={-1}>
-              {creating ? "Add MCP server" : server.name}
-            </Heading>
             <Text tone="muted">
               Streamable HTTP with optional secret headers. Local commands, legacy SSE and OAuth
               sign-in are unavailable.

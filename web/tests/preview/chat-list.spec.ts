@@ -9,7 +9,9 @@ test("chats can be filtered, searched, collapsed, and opened on a narrow screen"
   await page.goto(`${base}/#chats`);
   const region = page.locator("#main-content").getByRole("region", { name: "Chats", exact: true });
   const states = region.getByRole("group", { name: "Chat state" });
-  await expect(region.getByRole("heading", { name: "Chats", exact: true })).toBeFocused();
+  await expect(
+    page.locator("#main-content > header").getByRole("heading", { name: "Chats", exact: true }),
+  ).toBeFocused();
   await page.getByRole("button", { name: "Hide controls", exact: true }).click();
   await expect(region.getByRole("list", { name: "Flora chats", exact: true })).toBeVisible();
   await states.getByRole("button", { name: /^Needs you / }).click();
@@ -23,7 +25,10 @@ test("chats can be filtered, searched, collapsed, and opened on a narrow screen"
     region.getByRole("link", { name: "Open chat: Review the workspace changes", exact: true }),
   ).toHaveCount(0);
   await states.getByRole("button", { name: /^All chats / }).click();
-  await region.getByRole("button", { name: "Search chats", exact: true }).click();
+  await page
+    .locator("#main-content > header")
+    .getByRole("button", { name: "Search chats", exact: true })
+    .click();
   const search = region.getByRole("textbox", { name: "Search chats" });
   await expect(search).toBeFocused();
   await search.fill("Review the workspace changes");
@@ -32,7 +37,11 @@ test("chats can be filtered, searched, collapsed, and opened on a narrow screen"
   await expect(region.getByText("No chats match these filters.")).toBeVisible();
   await region.getByRole("button", { name: "Show all chats" }).click();
   await search.press("Escape");
-  await expect(region.getByRole("button", { name: "Search chats", exact: true })).toBeFocused();
+  await expect(
+    page
+      .locator("#main-content > header")
+      .getByRole("button", { name: "Search chats", exact: true }),
+  ).toBeFocused();
   const projects = region.getByRole("combobox", { name: "Project", exact: true });
   await projects.selectOption({ label: "Flora" });
   await expect(region.getByRole("list")).toHaveCount(1);

@@ -1,5 +1,4 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { toast } from "sonner";
 
 import {
@@ -43,6 +42,7 @@ import {
   type AutomationDetail,
 } from "./automation-schemas";
 import { ModelControls } from "./model-controls";
+import { PageTopbar } from "./page-frame";
 import { projectSummarySchema, type ProjectSummary } from "./project-schemas";
 import { errorMessage, isExpired, request } from "./request";
 
@@ -198,7 +198,6 @@ function TimeZonePicker({
 
 function AutomationForm({
   initial,
-  topbar,
   projects,
   busy,
   pending,
@@ -208,7 +207,6 @@ function AutomationForm({
   toggleActive,
 }: {
   initial: Automation;
-  topbar: HTMLDivElement | null;
   projects: ProjectSummary[];
   busy: boolean;
   pending: "save" | "run" | "active" | null;
@@ -223,8 +221,8 @@ function AutomationForm({
   const heading = useRef<HTMLHeadingElement>(null);
   const form = useRef<HTMLFormElement>(null);
   useEffect(() => {
-    if (topbar) heading.current?.focus();
-  }, [topbar]);
+    heading.current?.focus();
+  }, []);
   const { frequency, days, time, timeZone } = value;
   const dirty =
     (
@@ -294,81 +292,72 @@ function AutomationForm({
   }
   return (
     <section className="mx-auto w-full max-w-3xl min-w-0 [&_input]:scroll-mt-20 [&_textarea]:scroll-mt-20">
-      {topbar &&
-        createPortal(
+      <PageTopbar>
+        {initial.id && (
           <>
-            {initial.id && (
-              <>
-                <Link
-                  href="#automations"
-                  aria-label="Back to automations"
-                  className="inline-flex size-8 shrink-0 items-center justify-center sm:hidden"
-                >
-                  <ChevronLeftIcon className="size-4" />
-                </Link>
-                <Link
-                  href="#automations"
-                  className="hidden text-sm font-medium text-foreground no-underline sm:inline"
-                >
-                  Automations
-                </Link>
-                <span className="hidden text-sm text-muted-foreground sm:inline" aria-hidden="true">
-                  ›
-                </span>
-              </>
-            )}
-            <Heading
-              level={1}
-              ref={heading}
-              tabIndex={-1}
-              className="min-w-0 flex-1 truncate text-sm"
+            <Link
+              href="#automations"
+              aria-label="Back to automations"
+              className="inline-flex size-8 shrink-0 items-center justify-center sm:hidden"
             >
-              {initial.id ? initial.name : "New automation"}
-            </Heading>
-            {initial.mode === "same" &&
-              value.mode === "same" &&
-              (initial.publicChatID ?? "") !== "" && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  nativeButton={false}
-                  role="link"
-                  render={<a href={`#chats/${initial.publicChatID}`} aria-label="Open chat" />}
-                >
-                  Open chat
-                </Button>
-              )}
-            {initial.id ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={busy || !preview}
-                onClick={() => {
-                  if (!dirty) runNow();
-                  else if (form.current?.reportValidity() === true) submit(true);
-                }}
-              >
-                {runLabel}
-              </Button>
-            ) : (
-              <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={cancel}>
-                Cancel
-              </Button>
-            )}
-            <Button
-              type="submit"
-              form="automation-form"
-              size="sm"
-              disabled={busy || !preview || (initial.id !== "" && !dirty)}
-              aria-label={pending === "save" ? "Saving…" : saveLabel}
+              <ChevronLeftIcon className="size-4" />
+            </Link>
+            <Link
+              href="#automations"
+              className="hidden text-sm font-medium text-foreground no-underline sm:inline"
             >
-              <span className="hidden sm:inline">{pending === "save" ? "Saving…" : saveLabel}</span>
-              <span className="sm:hidden">{pending === "save" ? "Saving…" : compactSaveLabel}</span>
-            </Button>
-          </>,
-          topbar,
+              Automations
+            </Link>
+            <span className="hidden text-sm text-muted-foreground sm:inline" aria-hidden="true">
+              ›
+            </span>
+          </>
         )}
+        <Heading level={1} ref={heading} tabIndex={-1} className="min-w-0 flex-1 truncate text-sm">
+          {initial.id ? initial.name : "New automation"}
+        </Heading>
+        {initial.mode === "same" &&
+          value.mode === "same" &&
+          (initial.publicChatID ?? "") !== "" && (
+            <Button
+              variant="outline"
+              size="sm"
+              nativeButton={false}
+              role="link"
+              render={<a href={`#chats/${initial.publicChatID}`} aria-label="Open chat" />}
+            >
+              Open chat
+            </Button>
+          )}
+        {initial.id ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={busy || !preview}
+            onClick={() => {
+              if (!dirty) runNow();
+              else if (form.current?.reportValidity() === true) submit(true);
+            }}
+          >
+            {runLabel}
+          </Button>
+        ) : (
+          <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={cancel}>
+            Cancel
+          </Button>
+        )}
+        <Button
+          type="submit"
+          form="automation-form"
+          size="sm"
+          disabled={busy || !preview || (initial.id !== "" && !dirty)}
+          aria-label={pending === "save" ? "Saving…" : saveLabel}
+        >
+          <span className="hidden sm:inline">{pending === "save" ? "Saving…" : saveLabel}</span>
+          <span className="sm:hidden">{pending === "save" ? "Saving…" : compactSaveLabel}</span>
+        </Button>
+      </PageTopbar>
       <form
         ref={form}
         id="automation-form"
@@ -589,15 +578,7 @@ function AutomationForm({
   );
 }
 
-export function Automations({
-  path,
-  onExpired,
-  topbar,
-}: {
-  path: string;
-  onExpired: () => void;
-  topbar: HTMLDivElement | null;
-}) {
+export function Automations({ path, onExpired }: { path: string; onExpired: () => void }) {
   const [list, setList] = useState<Automation[]>();
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [detail, setDetail] = useState<AutomationDetail>();
@@ -719,7 +700,6 @@ export function Automations({
       <SectionStack className="mx-auto w-full max-w-3xl">
         {list !== undefined && (isNew || item !== undefined) && (
           <AutomationForm
-            topbar={topbar}
             initial={item ?? blank(projects[0]?.id ?? "")}
             projects={projects}
             busy={busy}

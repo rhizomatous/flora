@@ -24,6 +24,7 @@ import { ModelsPage } from "./models-page";
 import { useNotifications } from "./notifications";
 import { Onboarding } from "./onboarding";
 import { onboardingSchema, type OnboardingState } from "./onboarding-state";
+import { PageCanvas, PageFrame } from "./page-frame";
 import { Projects } from "./projects";
 import { PullRequests } from "./pull-requests-page";
 import { errorMessage, request } from "./request";
@@ -57,7 +58,6 @@ function App() {
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [path, setPath] = useState(currentPath);
-  const [automationTopbar, setAutomationTopbar] = useState<HTMLDivElement | null>(null);
   const ready =
     status?.authenticated === true && !status.recoveryAuthorized && settings !== undefined;
 
@@ -228,28 +228,23 @@ function App() {
   const modelsPage = path === "models";
   const usagePage = path === "usage";
   const automationEditor = path.startsWith("automations/");
-  let contentLayout = "mx-auto w-full max-w-3xl px-4 py-5 sm:px-6 sm:py-7";
+  let contentLayout =
+    "mx-auto min-h-0 w-full max-w-3xl flex-1 overflow-y-auto px-4 py-5 sm:px-6 sm:py-7";
   if (mcpPage || pullsPage || chatsPage || automationsPage) {
     contentLayout = "flex min-h-0 flex-1 flex-col";
   } else if (modelsPage || connectionsPage) {
     contentLayout = "min-h-0 flex-1 overflow-y-auto";
   } else if (automationEditor) {
     contentLayout = "min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-8";
-  } else if (conversation) contentLayout = "flex min-h-0 flex-1 flex-col px-4 pb-2 sm:px-8";
-  else if (newChat) contentLayout = "mx-auto w-full max-w-6xl p-4 sm:p-8";
-  else if (usagePage) contentLayout = "mx-auto w-full max-w-5xl px-4 py-5 sm:px-6 sm:py-7";
-  const frameLayout =
-    mcpPage ||
-    conversation ||
-    pullsPage ||
-    chatsPage ||
-    automationsPage ||
-    automationEditor ||
-    modelsPage ||
-    connectionsPage
-      ? "h-dvh min-h-0 min-w-0 overflow-hidden md:h-[calc(100dvh-1rem)]"
-      : "min-w-0";
-  const Content = SidebarInset;
+  } else if (conversation) {
+    contentLayout = "flex min-h-0 flex-1 flex-col";
+  } else if (newChat) {
+    contentLayout = "mx-auto min-h-0 w-full max-w-6xl flex-1 overflow-y-auto p-4 sm:p-8";
+  } else if (usagePage) {
+    contentLayout =
+      "mx-auto min-h-0 w-full max-w-5xl flex-1 overflow-y-auto px-4 py-5 sm:px-6 sm:py-7";
+  }
+  const ContentSurface = conversation ? "div" : PageCanvas;
 
   const layout = (
     <Layout className="min-h-svh">
@@ -262,76 +257,74 @@ function App() {
           onLogout={logout}
         />
       </Sidebar>
-      <Content id="main-content" tabIndex={-1} className={frameLayout}>
-        {!mcpPage &&
-          !newChat &&
-          !conversation &&
-          !pullsPage &&
-          !chatsPage &&
-          !automationsPage &&
-          path !== "settings" && (
-            <header className="florets-topbar flex shrink-0 items-center gap-2 border-b px-3">
-              <span className="sidebar-toggle-space" aria-hidden="true" />
-              {path.startsWith("automations") && (
-                <div ref={setAutomationTopbar} className="flex min-w-0 flex-1 items-center gap-2" />
+      <SidebarInset
+        id="main-content"
+        tabIndex={-1}
+        surface="shell"
+        className="h-dvh min-h-0 min-w-0 overflow-hidden md:h-[calc(100dvh-1rem)]"
+      >
+        <PageFrame topbar={!newChat && !conversation}>
+          <ContentSurface className="flex min-h-0 min-w-0 flex-1 flex-col">
+            <div className={contentLayout}>
+              {error !== "" && (
+                <Alert variant="destructive" role="alert" className="mb-6">
+                  {error}
+                </Alert>
               )}
-            </header>
-          )}
-        <div className={contentLayout}>
-          {error !== "" && (
-            <Alert variant="destructive" role="alert" className="mb-6">
-              {error}
-            </Alert>
-          )}
-          {notice !== "" && (
-            <Alert role="status" className="mb-6">
-              {notice}
-            </Alert>
-          )}
-          {notifications.error !== "" && (
-            <Alert role="status" className="mb-6">
-              {notifications.error}
-            </Alert>
-          )}
-          <CompletionToasts toasts={notifications.toasts} dismiss={notifications.dismiss} />
-          {mcpPage && <MCPs path={path} onExpired={onExpired} />}
-          {connectionsPage && (
-            <ConnectionsPage path={path} onSaved={setSettings} onExpired={onExpired} />
-          )}
-          {modelsPage && (
-            <ModelsPage settings={settings} onSaved={setSettings} onExpired={onExpired} />
-          )}
-          {path === "settings" && (
-            <Installation settings={settings} busy={busy} run={run} onSaved={saved} />
-          )}
-          {path.startsWith("automations") && (
-            <Automations key={path} path={path} onExpired={onExpired} topbar={automationTopbar} />
-          )}
-          {path === "usage" && <UsagePage onExpired={onExpired} />}
-          {pullsPage && (
-            <PullRequests chats={notifications.chats} disconnected={notifications.error !== ""} />
-          )}
-          {!path.startsWith("mcps") &&
-            !path.startsWith("automations") &&
-            path !== "models" &&
-            !connectionsPage &&
-            path !== "settings" &&
-            path !== "pulls" &&
-            path !== "usage" &&
-            (path.startsWith("chats") ? (
-              <Chats
-                key={path.startsWith("chats/new") ? path : path.split("?")[0]}
-                path={path}
-                list={notifications.chats}
-                listError={notifications.error}
-                messageBytes={settings.preferences.messageBytes}
-                onExpired={onExpired}
-              />
-            ) : (
-              <Projects key={path} path={path} onExpired={onExpired} />
-            ))}
-        </div>
-      </Content>
+              {notice !== "" && (
+                <Alert role="status" className="mb-6">
+                  {notice}
+                </Alert>
+              )}
+              {notifications.error !== "" && (
+                <Alert role="status" className="mb-6">
+                  {notifications.error}
+                </Alert>
+              )}
+              <CompletionToasts toasts={notifications.toasts} dismiss={notifications.dismiss} />
+              {mcpPage && <MCPs path={path} onExpired={onExpired} />}
+              {connectionsPage && (
+                <ConnectionsPage path={path} onSaved={setSettings} onExpired={onExpired} />
+              )}
+              {modelsPage && (
+                <ModelsPage settings={settings} onSaved={setSettings} onExpired={onExpired} />
+              )}
+              {path === "settings" && (
+                <Installation settings={settings} busy={busy} run={run} onSaved={saved} />
+              )}
+              {path.startsWith("automations") && (
+                <Automations key={path} path={path} onExpired={onExpired} />
+              )}
+              {path === "usage" && <UsagePage onExpired={onExpired} />}
+              {pullsPage && (
+                <PullRequests
+                  chats={notifications.chats}
+                  disconnected={notifications.error !== ""}
+                />
+              )}
+              {!path.startsWith("mcps") &&
+                !path.startsWith("automations") &&
+                path !== "models" &&
+                !connectionsPage &&
+                path !== "settings" &&
+                path !== "pulls" &&
+                path !== "usage" &&
+                (path.startsWith("chats") ? (
+                  <Chats
+                    key={path.startsWith("chats/new") ? path : path.split("?")[0]}
+                    path={path}
+                    list={notifications.chats}
+                    listError={notifications.error}
+                    messageBytes={settings.preferences.messageBytes}
+                    onExpired={onExpired}
+                  />
+                ) : (
+                  <Projects key={path} path={path} onExpired={onExpired} />
+                ))}
+            </div>
+          </ContentSurface>
+        </PageFrame>
+      </SidebarInset>
     </Layout>
   );
   return <FolderProvider enabled={ready}>{layout}</FolderProvider>;

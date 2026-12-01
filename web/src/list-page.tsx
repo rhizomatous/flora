@@ -11,6 +11,8 @@ import {
   ToggleGroupItem,
 } from "@flora/florets";
 
+import { PageTopbar } from "./page-frame";
+
 /** Owns page heading and search focus while callers own filtering and results. */
 export function ListPage({
   title,
@@ -51,8 +53,7 @@ export function ListPage({
   }
   return (
     <section aria-labelledby={headingID} className="flex min-h-0 flex-1 flex-col">
-      <header className="florets-topbar flex shrink-0 items-center gap-2 border-b px-3">
-        <span className="sidebar-toggle-space" aria-hidden="true" />
+      <PageTopbar>
         <Heading
           level={1}
           id={headingID}
@@ -76,7 +77,7 @@ export function ListPage({
           <SearchIcon />
         </Button>
         {actions}
-      </header>
+      </PageTopbar>
       <div className="min-h-0 flex-1 overflow-y-auto p-3">
         {filters}
         {searching && (

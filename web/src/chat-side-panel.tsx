@@ -1,3 +1,4 @@
+/* oxlint-disable import/max-dependencies -- The side panel composes chat views with their shared canvas. */
 import {
   ChevronDownIcon,
   Button,
@@ -13,6 +14,7 @@ import {
 import { Changes } from "./changes";
 import { ChatViewMenu, SidePanelToggle } from "./chat-controls";
 import { useChatPanelState } from "./chat-panel-state";
+import { PageCanvas } from "./page-frame";
 import { PullList, PullStatusIcon } from "./pull-links";
 import { PullOverview } from "./pull-overview";
 import type { PullSummary } from "./pull-schemas";
@@ -52,7 +54,7 @@ export function ChatSidePanel({
           }}
           className="min-h-0 flex-1 gap-0"
         >
-          <div className="florets-topbar flex shrink-0 items-center gap-1 border-b px-3">
+          <div className="florets-topbar flex shrink-0 items-center gap-1 px-3">
             <span className="sidebar-toggle-space min-[901px]:hidden" aria-hidden="true" />
             <TabsList
               aria-label="Side panel tabs"
@@ -199,65 +201,69 @@ export function ChatSidePanel({
             <span className="flex-1" />
             <SidePanelToggle open onClick={onClose} />
           </div>
-          <TabsContent
-            value="overview"
-            keepMounted
-            className="chat-view-panel min-h-0 overflow-auto p-2.5"
-          >
-            <details
-              open={state.pullsOpen}
-              onToggle={(event) => {
-                if (event.currentTarget.open !== state.pullsOpen) {
-                  update({ pullsOpen: event.currentTarget.open });
-                }
-              }}
+          <PageCanvas>
+            <TabsContent
+              value="overview"
+              keepMounted
+              className="chat-view-panel min-h-0 overflow-auto p-2.5"
             >
-              <summary className="overview-section-heading flex cursor-pointer items-center gap-2 rounded-md bg-muted/30 px-3 py-1.5 text-[13px]">
-                <span>Pull requests</span>
-                <span className="text-muted-foreground opacity-60">{pulls?.items.length ?? 0}</span>
-                <ChevronDownIcon
-                  aria-hidden="true"
-                  className="overview-section-caret size-3 text-muted-foreground opacity-60"
+              <details
+                open={state.pullsOpen}
+                onToggle={(event) => {
+                  if (event.currentTarget.open !== state.pullsOpen) {
+                    update({ pullsOpen: event.currentTarget.open });
+                  }
+                }}
+              >
+                <summary className="overview-section-heading flex cursor-pointer items-center gap-2 rounded-md bg-muted/30 px-3 py-1.5 text-[13px]">
+                  <span>Pull requests</span>
+                  <span className="text-muted-foreground opacity-60">
+                    {pulls?.items.length ?? 0}
+                  </span>
+                  <ChevronDownIcon
+                    aria-hidden="true"
+                    className="overview-section-caret size-3 text-muted-foreground opacity-60"
+                  />
+                </summary>
+                <PullList summary={pulls} />
+              </details>
+              <SubagentList />
+            </TabsContent>
+            {pullTabs.map((pull) => (
+              <TabsContent
+                key={pull.url}
+                value={`pull:${pull.url}`}
+                keepMounted
+                className="chat-view-panel flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+              >
+                <PullOverview
+                  pull={pull}
+                  chatID={chatID}
+                  chatTitle={chatTitle}
+                  error={pulls?.error ?? ""}
                 />
-              </summary>
-              <PullList summary={pulls} />
-            </details>
-            <SubagentList />
-          </TabsContent>
-          {pullTabs.map((pull) => (
-            <TabsContent
-              key={pull.url}
-              value={`pull:${pull.url}`}
-              keepMounted
-              className="chat-view-panel flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
-            >
-              <PullOverview
-                pull={pull}
-                chatID={chatID}
-                chatTitle={chatTitle}
-                error={pulls?.error ?? ""}
-              />
-            </TabsContent>
-          ))}
-          {diffOpen && (
-            <TabsContent
-              value="diffs"
-              keepMounted
-              className="chat-view-panel min-h-0 min-w-0 flex-1"
-            >
-              <Changes chatID={chatID} onExpired={onExpired} />
-            </TabsContent>
-          )}
-          {tabs.map((agent) => (
-            <TabsContent
-              key={agent.id}
-              value={`subagent:${agent.id}`}
-              keepMounted
-              className="chat-view-panel min-h-0 min-w-0 flex-1"
-            >
-              <SubagentConversation agent={agent} onExpired={onExpired} />
-            </TabsContent>
-          ))}
+              </TabsContent>
+            ))}
+            {diffOpen && (
+              <TabsContent
+                value="diffs"
+                keepMounted
+                className="chat-view-panel min-h-0 min-w-0 flex-1"
+              >
+                <Changes chatID={chatID} onExpired={onExpired} />
+              </TabsContent>
+            )}
+            {tabs.map((agent) => (
+              <TabsContent
+                key={agent.id}
+                value={`subagent:${agent.id}`}
+                keepMounted
+                className="chat-view-panel min-h-0 min-w-0 flex-1"
+              >
+                <SubagentConversation agent={agent} onExpired={onExpired} />
+              </TabsContent>
+            ))}
+          </PageCanvas>
         </Tabs>
       </aside>
     </SubagentPaneContext>
