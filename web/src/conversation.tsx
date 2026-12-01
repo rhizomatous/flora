@@ -38,7 +38,9 @@ import {
   isVisiblePart,
   workTiming,
   type WorkStep,
+  type WorkTiming,
 } from "./transcript";
+import { formatWorkspacePath, groupWorkHistory } from "./work-steps";
 
 const Markdown = lazy(async () => {
   const { ReplyMarkdown } = await import("./reply-markdown");
@@ -145,16 +147,19 @@ export function WorkSummary({
   steps,
   active,
   failed,
+  timing: recordedTiming,
 }: {
   steps: WorkStep[];
   active: boolean;
   failed: boolean;
+  timing?: WorkTiming | undefined;
 }) {
   const [open, setOpen] = useState(false);
   const [expandedSteps, setExpandedSteps] = useState<Map<string, boolean>>(() => new Map());
   const root = useRef<HTMLDivElement>(null);
   const latestTodo = steps.find((step) => step.todo?.latest === true);
   const history = steps.filter((step) => step !== latestTodo);
+  const groupedHistory = groupWorkHistory(history);
   function stepDetails(step: WorkStep) {
     const expansionKey = step.todo?.latest === true ? `latest:${step.id}` : step.id;
     const expanded =
@@ -189,7 +194,7 @@ export function WorkSummary({
       </div>
     );
   }
-  const timing = workTiming(steps, active);
+  const timing = recordedTiming ?? workTiming(steps, active);
   const now = useActivityClock(active && timing !== undefined);
   const failures = steps.filter((step) => isFailedPart(step.part)).length;
   const running = history.filter((step) => isLivePart(step.part));
@@ -200,14 +205,14 @@ export function WorkSummary({
   if (active) title = elapsed === undefined ? "Working" : `Working for ${elapsed}`;
   return (
     <div ref={root} data-slot="work-summary" className="space-y-2">
-      {history.length > 0 && (
+      {groupedHistory.length > 0 && (
         <Trace>
           <TraceCollapsible open={open} onOpenChange={setOpen}>
             <TraceCollapsibleTrigger>
               <TraceLine status={failed ? "error" : undefined}>
                 <TraceTitle>{title}</TraceTitle>
                 <TraceDescription>
-                  {history.length} {history.length === 1 ? "step" : "steps"}
+                  {groupedHistory.length} {groupedHistory.length === 1 ? "step" : "steps"}
                   {steps.some((step) => subagentSession(step.part) !== undefined) &&
                     " · Subagent activity"}
                   {failures > 0 && (
@@ -223,7 +228,36 @@ export function WorkSummary({
               </TraceLine>
             </TraceCollapsibleTrigger>
             <TraceCollapsibleContent className="space-y-2">
-              {history.map((step) => stepDetails(step))}
+              {groupedHistory.map((item) => {
+                if (item.kind === "step") return stepDetails(item.step);
+                const groupTiming = workTiming(item.steps, false);
+                const groupExpanded = expandedSteps.get(item.id) ?? false;
+                return (
+                  <div key={item.id} data-step-id={item.id}>
+                    <Trace>
+                      <TraceCollapsible
+                        open={groupExpanded}
+                        onOpenChange={(nextOpen) => {
+                          setExpandedSteps((current) => new Map(current).set(item.id, nextOpen));
+                        }}
+                      >
+                        <TraceCollapsibleTrigger>
+                          <TraceLine>
+                            <TraceTitle>Environment setup</TraceTitle>
+                            <TraceDescription>{item.steps.length} steps</TraceDescription>
+                            {groupTiming?.end !== undefined && (
+                              <ActivityDuration start={groupTiming.start} end={groupTiming.end} />
+                            )}
+                          </TraceLine>
+                        </TraceCollapsibleTrigger>
+                        <TraceCollapsibleContent className="space-y-2">
+                          {item.steps.map((step) => stepDetails(step))}
+                        </TraceCollapsibleContent>
+                      </TraceCollapsible>
+                    </Trace>
+                  </div>
+                );
+              })}
             </TraceCollapsibleContent>
           </TraceCollapsible>
         </Trace>
@@ -295,6 +329,19 @@ function MessagePart({
     );
   }
   if (p.type === "reasoning") {
+    const label = live && p.time?.end === undefined ? "Thinking" : "Reasoning";
+    if ((p.text ?? "").trim() === "") {
+      return (
+        <Trace>
+          <TraceLine status={live && p.time?.end === undefined ? "running" : undefined}>
+            <TraceTitle>{label}</TraceTitle>
+            {(live || p.time?.end !== undefined) && (
+              <ActivityDuration start={p.time?.start} end={p.time?.end} />
+            )}
+          </TraceLine>
+        </Trace>
+      );
+    }
     return (
       <Trace>
         <TraceCollapsible
@@ -303,9 +350,7 @@ function MessagePart({
         >
           <TraceCollapsibleTrigger>
             <TraceLine>
-              <TraceTitle>
-                {live && p.time?.end === undefined ? "Thinking" : "Reasoning"}
-              </TraceTitle>
+              <TraceTitle>{label}</TraceTitle>
               {(live || p.time?.end !== undefined) && (
                 <ActivityDuration start={p.time?.start} end={p.time?.end} />
               )}
@@ -408,7 +453,12 @@ function ToolDetails({ part }: { part: Part }) {
 }
 
 function toolTitle(part: Part) {
-  if (part.state?.title !== undefined && part.state.title !== "") return part.state.title;
+  if (part.state?.title !== undefined && part.state.title !== "") {
+    if (["read", "glob", "grep", "list"].includes(part.tool ?? "")) {
+      return formatWorkspacePath(part.state.title);
+    }
+    return part.state.title;
+  }
   const names: Record<string, string> = {
     bash: "Running command",
     read: "Reading file",
@@ -421,8 +471,11 @@ function toolTitle(part: Part) {
   };
   const input = toolDisplayInputSchema.parse(part.state?.input);
   if (input.description !== undefined && input.description !== "") return input.description;
-  if (input.filePath !== undefined) {
-    return `${names[part.tool ?? ""] ?? part.tool ?? "File"} ${input.filePath}`;
+  const path = input.filePath ?? input.path;
+  if (path !== undefined) {
+    const formatted = formatWorkspacePath(path);
+    if (part.tool === "read" && formatted === "workspace") return "Reading workspace";
+    return `${names[part.tool ?? ""] ?? part.tool ?? "File"} ${formatted}`;
   }
   return names[part.tool ?? ""] ?? part.tool ?? "Tool";
 }

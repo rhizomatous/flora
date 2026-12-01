@@ -143,16 +143,8 @@ test("todo snapshots stay readable through live updates, history, completion, an
   const progress = checklists.getByRole("button", { name: "Todos 2 of 4 done", exact: true });
   await expect(progress).toHaveAttribute("aria-expanded", "true");
   await expect(checklists).toHaveCount(1);
-  const history = page
-    .locator('[data-slot="work-summary"]')
-    .first()
-    .getByRole("button", { name: /Work details/ });
-  await history.click();
-  await expect(initial).toHaveAttribute("aria-expanded", "false");
-  await initial.click();
-  await expect(initial).toHaveAttribute("aria-expanded", "true");
-  await history.click();
-  await expect(checklists).toHaveCount(1);
+  await expect(page.locator('[data-slot="work-summary"]')).toHaveCount(1);
+  await expect(initial).toHaveCount(0);
   phase = 2;
   const complete = checklists.getByRole("button", { name: "Todos 4 of 4 done", exact: true });
   await expect(complete).toHaveAttribute("aria-expanded", "false");

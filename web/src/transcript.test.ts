@@ -13,7 +13,7 @@ function tool(id: string, [start, end]: [number, number], status = "completed"):
 }
 const user = message("user", [{ type: "text", text: "Please fix it" }], "user");
 
-test("only the latest saved todo list is promoted across work groups and user turns", () => {
+test("only the latest saved todo list stays visible across work groups and user turns", () => {
   const first: Part = {
     id: "todos",
     type: "tool",
@@ -33,15 +33,69 @@ test("only the latest saved todo list is promoted across work groups and user tu
     message("b", [cleared, { ...failed, id: "failed" }]),
   ];
   const before = structuredClone(messages);
-  const steps = buildTranscript(messages, "idle").flatMap((row) =>
-    row.kind === "work" ? row.steps : [],
+  const rows = buildTranscript(messages, "idle");
+  assert.deepEqual(
+    rows.map((row) => row.kind),
+    ["message", "message", "message", "work"],
   );
+  const steps = rows.flatMap((row) => (row.kind === "work" ? row.steps : []));
   assert.deepEqual(
     steps.map((step) => step.todo?.latest),
-    [false, true, undefined],
+    [true, undefined],
   );
-  assert.deepEqual(steps[1]?.todo?.items, []);
+  assert.deepEqual(steps[0]?.todo?.items, []);
   assert.deepEqual(messages, before);
+});
+
+test("empty reasoning and internal container reads are hidden while preserving duration and group identity", () => {
+  const liveStart = message("a", [{ id: "r0", type: "reasoning", text: "", time: { start: 0 } }]);
+  const liveRows = buildTranscript([user, liveStart], "working");
+  assert.ok(liveRows[1]?.kind === "work");
+  assert.equal(liveRows[1].steps.length, 1);
+
+  const finishedRows = buildTranscript(
+    [
+      user,
+      message("a", [
+        { id: "r0", type: "reasoning", text: "", time: { start: 0, end: 4000 } },
+        {
+          id: "meta",
+          type: "tool",
+          tool: "read",
+          state: {
+            status: "completed",
+            title: "../home/flora/.flora-repositories.json",
+            input: { filePath: "/home/flora/.flora-repositories.json" },
+            time: { start: 4000, end: 4200 },
+          },
+        },
+        { id: "r1", type: "reasoning", text: "  \n ", time: { start: 4200, end: 5000 } },
+        tool("check", [5000, 7000]),
+      ]),
+    ],
+    "idle",
+  );
+  const finishedWork = finishedRows[1];
+  assert.ok(finishedWork?.kind === "work");
+  assert.equal(finishedWork.id, liveRows[1].id);
+  assert.deepEqual(
+    finishedWork.steps.map((step) => step.id),
+    ["a:check"],
+  );
+  assert.deepEqual(finishedWork.timing, { start: 0, end: 7000 });
+
+  const onlyEmpty = buildTranscript(
+    [
+      user,
+      message("a", [{ id: "r0", type: "reasoning", text: "", time: { start: 0, end: 2000 } }]),
+      message("b", [{ type: "text", text: "Hello!" }]),
+    ],
+    "idle",
+  );
+  assert.deepEqual(
+    onlyEmpty.map((row) => row.kind),
+    ["message", "message"],
+  );
 });
 
 test("work spans runtime messages and ignores empty text and runtime bookkeeping", () => {

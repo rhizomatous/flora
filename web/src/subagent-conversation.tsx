@@ -81,7 +81,12 @@ export function SubagentConversation({
                 scrollAnchor={row.kind === "message" && row.message.Role === "user"}
               >
                 {row.kind === "work" ? (
-                  <WorkSummary steps={row.steps} active={row.active} failed={row.failed} />
+                  <WorkSummary
+                    steps={row.steps}
+                    active={row.active}
+                    failed={row.failed}
+                    timing={row.timing}
+                  />
                 ) : (
                   <ConversationMessage message={row.message} delegated />
                 )}
