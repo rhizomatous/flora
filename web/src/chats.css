@@ -118,6 +118,17 @@ details[open] > .diff-file-heading .diff-file-caret {
 .chat-split-open .chat-side-pane {
   min-width: 300px;
 }
+/* Clip only the outside corners of the shared canvas. */
+@media (min-width: 901px) {
+  .chat-split-open .chat-main-pane .chat-pane-content {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+  .chat-split-open .chat-side-pane .chat-pane-content {
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+  }
+}
 @media (max-width: 900px) {
   .chat-split-open [data-panel]:has(> .chat-main-pane),
   .chat-split-open .chat-split-handle {

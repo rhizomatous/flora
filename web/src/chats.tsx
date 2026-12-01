@@ -425,338 +425,353 @@ export function Chats({
     updatePanel({ mainView: view });
   }
 
-  const ChatCanvas = isNew ? "div" : PageCanvas;
-
   const content = (
     <SubagentsContext
       value={{ chatID: id, agents: detail?.chat.ID === id ? detail.subagents : [] }}
     >
-      <ResizablePanelGroup
-        key={id}
-        orientation="horizontal"
-        defaultLayout={{ conversation: 100 - panelState.width, review: panelState.width }}
-        onLayoutChanged={(layout, meta) => {
-          const width = (meta.requestedLayout ?? layout).review;
-          if (sideOpen && meta.isUserInteraction && width !== undefined) updatePanel({ width });
-        }}
-        className={`chat-split min-h-0 w-auto! flex-1 ${sideOpen ? "chat-split-open" : ""}`}
-      >
-        <ResizablePanel
-          id="conversation"
-          defaultSize={`${100 - panelState.width}%`}
-          minSize="300px"
-          className="chat-main-pane flex min-w-0 flex-col"
-        >
-          <Tabs
-            value={panelState.mainView}
-            onValueChange={(value) => {
-              selectMain(String(value));
-            }}
-            className="min-h-0 flex-1 gap-0"
-          >
-            <section
-              aria-labelledby="chats-heading"
-              className={isNew ? "mx-auto my-12 w-full max-w-[720px] md:mt-[25svh]" : chatLayout}
-            >
-              <div className={isNew ? "sr-only" : headerLayout}>
-                {!isNew && <span className="sidebar-toggle-space" aria-hidden="true" />}
-                <Heading
-                  level={1}
-                  id="chats-heading"
-                  aria-label={title()}
-                  ref={heading}
-                  tabIndex={-1}
-                  className={mainTabbed ? "sr-only" : "min-w-0 truncate text-base"}
-                >
-                  {existingChat && !mainTabbed ? (
-                    <ChatTitle title={title()} chat={currentChat} pulls={pulls} />
-                  ) : (
-                    title()
-                  )}
-                </Heading>
-                {mainTabbed && (
-                  <TabsList
-                    aria-label="Chat views"
-                    className={`chat-view-tabs h-auto! min-w-0 shrink justify-start gap-1 bg-transparent p-0 ${workspaceTabbed ? "[&_.chat-title]:max-w-56 [&_.chat-title]:shrink-0" : ""}`}
-                  >
-                    <ChatTitle
-                      title={title()}
-                      chat={currentChat}
-                      pulls={pulls}
-                      tabbed
-                      active={panelState.mainView === "chat"}
-                    />
-                    <WorkspaceTabs chatID={id} />
-                    {panelState.mainDiffOpen && (
-                      <div className="chat-diff-tab" data-active={activeDiff || undefined}>
-                        <TabsTrigger
-                          value="diffs"
-                          variant="control"
-                          render={
-                            <Button
-                              variant={activeDiff ? "secondary" : "ghost"}
-                              size="compact"
-                              className="chat-diff-tab-trigger tracking-tight"
-                            />
-                          }
-                        >
-                          <GitBranchIcon />
-                          <span className="florets-control-label">Diffs</span>
-                        </TabsTrigger>
-                        <Button
-                          variant="ghost"
-                          size="icon-compact"
-                          className="chat-diff-tab-close"
-                          aria-label="Close Diffs"
-                          title="Close Diffs"
-                          onClick={() => {
-                            updatePanel({
-                              mainDiffOpen: false,
-                              mainView: activeDiff ? "chat" : panelState.mainView,
-                            });
-                            document
-                              .querySelector<HTMLButtonElement>('button[aria-label="Chat views"]')
-                              ?.focus();
-                          }}
-                        >
-                          <XIcon />
-                        </Button>
-                      </div>
-                    )}
-                    {mainAgents.map((agent) => (
-                      <div
-                        key={agent.id}
-                        className="chat-diff-tab chat-subagent-tab"
-                        data-active={panelState.mainView === `subagent:${agent.id}` || undefined}
-                      >
-                        <TabsTrigger
-                          value={`subagent:${agent.id}`}
-                          variant="control"
-                          render={
-                            <Button
-                              variant="ghost"
-                              size="compact"
-                              className="chat-diff-tab-trigger"
-                            />
-                          }
-                        >
-                          <span className="florets-control-label">{subagentLabel(agent)}</span>
-                        </TabsTrigger>
-                        <Button
-                          variant="ghost"
-                          size="icon-compact"
-                          className="chat-diff-tab-close"
-                          aria-label={`Close ${subagentLabel(agent)}`}
-                          onClick={() => {
-                            updatePanel({
-                              mainSubagentTabs: panelState.mainSubagentTabs.filter(
-                                (value) => value !== agent.id,
-                              ),
-                              mainView:
-                                panelState.mainView === `subagent:${agent.id}`
-                                  ? "chat"
-                                  : panelState.mainView,
-                            });
-                            document
-                              .querySelector<HTMLButtonElement>('button[aria-label="Chat views"]')
-                              ?.focus();
-                          }}
-                        >
-                          <XIcon />
-                        </Button>
-                      </div>
-                    ))}
-                  </TabsList>
-                )}
-                {existingChat && (
-                  <ChatHeaderActions
-                    pulls={pulls}
-                    chat={currentChat}
-                    sideOpen={sideOpen}
-                    onSideToggle={() => {
-                      updatePanel({ open: !sideOpen });
-                    }}
-                    usage={detail?.usage}
-                    onFilesOpen={() => {
-                      updatePanel({
-                        open: panelState.open && !window.matchMedia("(max-width: 900px)").matches,
-                        filesOpen: true,
-                        mainView: "files",
-                      });
-                      requestAnimationFrame(() => {
-                        document
-                          .querySelector<HTMLButtonElement>(
-                            '.chat-main-pane [data-workspace-view="files"]',
-                          )
-                          ?.focus();
-                      });
-                    }}
-                    filesOpen={panelState.mainView === "files"}
-                    overviewActive={panelState.mainView === "chat"}
-                    diffsOpen={activeDiff}
-                    onDiffsChange={(open) => {
-                      updatePanel({
-                        mainDiffOpen: open || panelState.mainDiffOpen,
-                        mainView: open ? "diffs" : "chat",
-                      });
-                    }}
-                  />
-                )}
-              </div>
-              <ChatCanvas className={isNew ? "" : "px-4 pb-2 sm:px-8"}>
-                {currentChat?.Archived === true && (
-                  <div
-                    role="status"
-                    className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-3 py-2 text-xs text-muted-foreground"
-                  >
-                    <span>Archived chat</span>
-                    <a
-                      href="#chats?view=archived"
-                      className="shrink-0 underline underline-offset-4"
-                    >
-                      View archived chats
-                    </a>
-                  </div>
-                )}
-                {(error !== "" || readError !== "") && (
-                  <Alert role="alert" className="mt-6">
-                    {error || readError}
-                  </Alert>
-                )}
-                {isNew && projects === undefined && error === "" && (
-                  <Text role="status">Loading projects…</Text>
-                )}
-                {isNew && projects?.length === 0 && (
-                  <div className="space-y-5">
-                    <Heading level={2}>Connect your first project</Heading>
-                    <Text tone="muted">Choose a GitHub repository so Flora can start working.</Text>
-                    <ButtonLink href="#projects/new">Connect a project</ButtonLink>
-                  </div>
-                )}
-                {isNew && projects !== undefined && projects.length > 0 && (
-                  <NewChatComposer
-                    key={selectedProject?.id ?? ""}
-                    projects={projects}
-                    selectedProject={selectedProject}
-                    onProjectChange={(selected) => {
-                      setSelectedProjectID(selected);
-                      setError("");
-                      try {
-                        sessionStorage.setItem("flora-new-chat-project", selected);
-                      } catch {
-                        // Draft selection remains available until this page closes.
-                      }
-                    }}
-                    onBranchesChange={() => {
-                      setError("");
-                    }}
-                    busy={busy}
-                    onSend={(event) => {
-                      void send(event);
-                    }}
-                  />
-                )}
-                {id !== "" && !isNew && detail === undefined && error === "" && (
-                  <Text size="md" role="status" className="mt-8">
-                    Loading…
-                  </Text>
-                )}
-                {detail && (
-                  <div className="chat-review-layout">
-                    <TabsContent
-                      value="chat"
-                      keepMounted
-                      className="chat-view-panel min-h-0 min-w-0 flex-1"
-                    >
-                      <div className="flex h-full min-h-0 min-w-0 flex-col">
-                        <ChatDetail
-                          runMessageID={new URLSearchParams(path.split("?")[1]).get("run") ?? ""}
-                          pulls={pulls}
-                          id={id}
-                          detail={detail}
-                          activity={activity}
-                          disconnected={disconnected}
-                          busy={busy}
-                          onControl={(action) => {
-                            void controlWork(action);
-                          }}
-                          onSend={(event) => {
-                            void send(event);
-                          }}
-                        >
-                          {questionError !== "" && (
-                            <Text className="mt-6" role="status">
-                              {questionError}
-                            </Text>
-                          )}
-                          {questions.map((q) => (
-                            <QuestionForm
-                              key={q.id}
-                              question={q}
-                              chatID={id}
-                              onError={report}
-                              onAnswered={() => {
-                                setQuestions((rows) => rows.filter((row) => row.id !== q.id));
-                              }}
-                            />
-                          ))}
-                        </ChatDetail>
-                      </div>
-                    </TabsContent>
-                    <WorkspacePanels chatID={id} onExpired={onExpired} />
-                    {panelState.mainDiffOpen && (
-                      <TabsContent
-                        value="diffs"
-                        keepMounted
-                        className="chat-view-panel -mx-4 min-h-0 min-w-0 flex-1 sm:-mx-8"
-                      >
-                        <Changes key={id} chatID={id} onExpired={onExpired} />
-                      </TabsContent>
-                    )}
-                    {mainAgents.map((agent) => (
-                      <TabsContent
-                        key={agent.id}
-                        value={`subagent:${agent.id}`}
-                        keepMounted
-                        className="chat-view-panel -mx-4 min-h-0 min-w-0 flex-1 sm:-mx-8"
-                      >
-                        <SubagentConversation agent={agent} onExpired={onExpired} />
-                      </TabsContent>
-                    ))}
-                  </div>
-                )}
-              </ChatCanvas>
-            </section>
-          </Tabs>
-        </ResizablePanel>
-        {sideOpen && (
-          <>
-            <ResizableHandle aria-label="Resize side panel" className="chat-split-handle" />
-            <ResizablePanel
-              id="review"
-              defaultSize={`${panelState.width}%`}
-              minSize="300px"
-              className="chat-side-pane min-w-0"
-            >
-              <ChatSidePanel
-                key={id}
-                chatID={id}
-                chatTitle={title()}
-                pulls={pulls}
-                onExpired={onExpired}
-                onClose={() => {
-                  updatePanel({ open: false });
-                  requestAnimationFrame(() => {
-                    document
-                      .querySelector<HTMLButtonElement>('button[aria-label="Open side panel"]')
-                      ?.focus();
-                  });
-                }}
-              />
-            </ResizablePanel>
-          </>
+      <div className="relative isolate flex min-h-0 flex-1 flex-col">
+        {/* One canvas spans both bodies while headers follow their resizable columns. */}
+        {!isNew && (
+          <PageCanvas
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-(--topbar-height) bottom-0 -z-10"
+          />
         )}
-      </ResizablePanelGroup>
+        <ResizablePanelGroup
+          key={id}
+          orientation="horizontal"
+          defaultLayout={{ conversation: 100 - panelState.width, review: panelState.width }}
+          onLayoutChanged={(layout, meta) => {
+            const width = (meta.requestedLayout ?? layout).review;
+            if (sideOpen && meta.isUserInteraction && width !== undefined) updatePanel({ width });
+          }}
+          className={`chat-split min-h-0 w-auto! flex-1 ${sideOpen ? "chat-split-open" : ""}`}
+        >
+          <ResizablePanel
+            id="conversation"
+            defaultSize={`${100 - panelState.width}%`}
+            minSize="300px"
+            className="chat-main-pane flex min-w-0 flex-col"
+          >
+            <Tabs
+              value={panelState.mainView}
+              onValueChange={(value) => {
+                selectMain(String(value));
+              }}
+              className="min-h-0 flex-1 gap-0"
+            >
+              <section
+                aria-labelledby="chats-heading"
+                className={isNew ? "mx-auto my-12 w-full max-w-[720px] md:mt-[25svh]" : chatLayout}
+              >
+                <div className={isNew ? "sr-only" : headerLayout}>
+                  {!isNew && <span className="sidebar-toggle-space" aria-hidden="true" />}
+                  <Heading
+                    level={1}
+                    id="chats-heading"
+                    aria-label={title()}
+                    ref={heading}
+                    tabIndex={-1}
+                    className={mainTabbed ? "sr-only" : "min-w-0 truncate text-base"}
+                  >
+                    {existingChat && !mainTabbed ? (
+                      <ChatTitle title={title()} chat={currentChat} pulls={pulls} />
+                    ) : (
+                      title()
+                    )}
+                  </Heading>
+                  {mainTabbed && (
+                    <TabsList
+                      aria-label="Chat views"
+                      className={`chat-view-tabs h-auto! min-w-0 shrink justify-start gap-1 bg-transparent p-0 ${workspaceTabbed ? "[&_.chat-title]:max-w-56 [&_.chat-title]:shrink-0" : ""}`}
+                    >
+                      <ChatTitle
+                        title={title()}
+                        chat={currentChat}
+                        pulls={pulls}
+                        tabbed
+                        active={panelState.mainView === "chat"}
+                      />
+                      <WorkspaceTabs chatID={id} />
+                      {panelState.mainDiffOpen && (
+                        <div className="chat-diff-tab" data-active={activeDiff || undefined}>
+                          <TabsTrigger
+                            value="diffs"
+                            variant="control"
+                            render={
+                              <Button
+                                variant={activeDiff ? "secondary" : "ghost"}
+                                size="compact"
+                                className="chat-diff-tab-trigger tracking-tight"
+                              />
+                            }
+                          >
+                            <GitBranchIcon />
+                            <span className="florets-control-label">Diffs</span>
+                          </TabsTrigger>
+                          <Button
+                            variant="ghost"
+                            size="icon-compact"
+                            className="chat-diff-tab-close"
+                            aria-label="Close Diffs"
+                            title="Close Diffs"
+                            onClick={() => {
+                              updatePanel({
+                                mainDiffOpen: false,
+                                mainView: activeDiff ? "chat" : panelState.mainView,
+                              });
+                              document
+                                .querySelector<HTMLButtonElement>('button[aria-label="Chat views"]')
+                                ?.focus();
+                            }}
+                          >
+                            <XIcon />
+                          </Button>
+                        </div>
+                      )}
+                      {mainAgents.map((agent) => (
+                        <div
+                          key={agent.id}
+                          className="chat-diff-tab chat-subagent-tab"
+                          data-active={panelState.mainView === `subagent:${agent.id}` || undefined}
+                        >
+                          <TabsTrigger
+                            value={`subagent:${agent.id}`}
+                            variant="control"
+                            render={
+                              <Button
+                                variant="ghost"
+                                size="compact"
+                                className="chat-diff-tab-trigger"
+                              />
+                            }
+                          >
+                            <span className="florets-control-label">{subagentLabel(agent)}</span>
+                          </TabsTrigger>
+                          <Button
+                            variant="ghost"
+                            size="icon-compact"
+                            className="chat-diff-tab-close"
+                            aria-label={`Close ${subagentLabel(agent)}`}
+                            onClick={() => {
+                              updatePanel({
+                                mainSubagentTabs: panelState.mainSubagentTabs.filter(
+                                  (value) => value !== agent.id,
+                                ),
+                                mainView:
+                                  panelState.mainView === `subagent:${agent.id}`
+                                    ? "chat"
+                                    : panelState.mainView,
+                              });
+                              document
+                                .querySelector<HTMLButtonElement>('button[aria-label="Chat views"]')
+                                ?.focus();
+                            }}
+                          >
+                            <XIcon />
+                          </Button>
+                        </div>
+                      ))}
+                    </TabsList>
+                  )}
+                  {existingChat && (
+                    <ChatHeaderActions
+                      pulls={pulls}
+                      chat={currentChat}
+                      sideOpen={sideOpen}
+                      onSideToggle={() => {
+                        updatePanel({ open: !sideOpen });
+                      }}
+                      usage={detail?.usage}
+                      onFilesOpen={() => {
+                        updatePanel({
+                          open: panelState.open && !window.matchMedia("(max-width: 900px)").matches,
+                          filesOpen: true,
+                          mainView: "files",
+                        });
+                        requestAnimationFrame(() => {
+                          document
+                            .querySelector<HTMLButtonElement>(
+                              '.chat-main-pane [data-workspace-view="files"]',
+                            )
+                            ?.focus();
+                        });
+                      }}
+                      filesOpen={panelState.mainView === "files"}
+                      overviewActive={panelState.mainView === "chat"}
+                      diffsOpen={activeDiff}
+                      onDiffsChange={(open) => {
+                        updatePanel({
+                          mainDiffOpen: open || panelState.mainDiffOpen,
+                          mainView: open ? "diffs" : "chat",
+                        });
+                      }}
+                    />
+                  )}
+                </div>
+                <div
+                  className={
+                    isNew
+                      ? ""
+                      : "chat-pane-content flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl px-4 pb-2 sm:px-8"
+                  }
+                >
+                  {currentChat?.Archived === true && (
+                    <div
+                      role="status"
+                      className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-3 py-2 text-xs text-muted-foreground"
+                    >
+                      <span>Archived chat</span>
+                      <a
+                        href="#chats?view=archived"
+                        className="shrink-0 underline underline-offset-4"
+                      >
+                        View archived chats
+                      </a>
+                    </div>
+                  )}
+                  {(error !== "" || readError !== "") && (
+                    <Alert role="alert" className="mt-6">
+                      {error || readError}
+                    </Alert>
+                  )}
+                  {isNew && projects === undefined && error === "" && (
+                    <Text role="status">Loading projects…</Text>
+                  )}
+                  {isNew && projects?.length === 0 && (
+                    <div className="space-y-5">
+                      <Heading level={2}>Connect your first project</Heading>
+                      <Text tone="muted">
+                        Choose a GitHub repository so Flora can start working.
+                      </Text>
+                      <ButtonLink href="#projects/new">Connect a project</ButtonLink>
+                    </div>
+                  )}
+                  {isNew && projects !== undefined && projects.length > 0 && (
+                    <NewChatComposer
+                      key={selectedProject?.id ?? ""}
+                      projects={projects}
+                      selectedProject={selectedProject}
+                      onProjectChange={(selected) => {
+                        setSelectedProjectID(selected);
+                        setError("");
+                        try {
+                          sessionStorage.setItem("flora-new-chat-project", selected);
+                        } catch {
+                          // Draft selection remains available until this page closes.
+                        }
+                      }}
+                      onBranchesChange={() => {
+                        setError("");
+                      }}
+                      busy={busy}
+                      onSend={(event) => {
+                        void send(event);
+                      }}
+                    />
+                  )}
+                  {id !== "" && !isNew && detail === undefined && error === "" && (
+                    <Text size="md" role="status" className="mt-8">
+                      Loading…
+                    </Text>
+                  )}
+                  {detail && (
+                    <div className="chat-review-layout">
+                      <TabsContent
+                        value="chat"
+                        keepMounted
+                        className="chat-view-panel min-h-0 min-w-0 flex-1"
+                      >
+                        <div className="flex h-full min-h-0 min-w-0 flex-col">
+                          <ChatDetail
+                            runMessageID={new URLSearchParams(path.split("?")[1]).get("run") ?? ""}
+                            pulls={pulls}
+                            id={id}
+                            detail={detail}
+                            activity={activity}
+                            disconnected={disconnected}
+                            busy={busy}
+                            onControl={(action) => {
+                              void controlWork(action);
+                            }}
+                            onSend={(event) => {
+                              void send(event);
+                            }}
+                          >
+                            {questionError !== "" && (
+                              <Text className="mt-6" role="status">
+                                {questionError}
+                              </Text>
+                            )}
+                            {questions.map((q) => (
+                              <QuestionForm
+                                key={q.id}
+                                question={q}
+                                chatID={id}
+                                onError={report}
+                                onAnswered={() => {
+                                  setQuestions((rows) => rows.filter((row) => row.id !== q.id));
+                                }}
+                              />
+                            ))}
+                          </ChatDetail>
+                        </div>
+                      </TabsContent>
+                      <WorkspacePanels chatID={id} onExpired={onExpired} />
+                      {panelState.mainDiffOpen && (
+                        <TabsContent
+                          value="diffs"
+                          keepMounted
+                          className="chat-view-panel -mx-4 min-h-0 min-w-0 flex-1 sm:-mx-8"
+                        >
+                          <Changes key={id} chatID={id} onExpired={onExpired} />
+                        </TabsContent>
+                      )}
+                      {mainAgents.map((agent) => (
+                        <TabsContent
+                          key={agent.id}
+                          value={`subagent:${agent.id}`}
+                          keepMounted
+                          className="chat-view-panel -mx-4 min-h-0 min-w-0 flex-1 sm:-mx-8"
+                        >
+                          <SubagentConversation agent={agent} onExpired={onExpired} />
+                        </TabsContent>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </section>
+            </Tabs>
+          </ResizablePanel>
+          {sideOpen && (
+            <>
+              <ResizableHandle aria-label="Resize side panel" className="chat-split-handle" />
+              <ResizablePanel
+                id="review"
+                defaultSize={`${panelState.width}%`}
+                minSize="300px"
+                className="chat-side-pane min-w-0"
+              >
+                <ChatSidePanel
+                  key={id}
+                  chatID={id}
+                  chatTitle={title()}
+                  pulls={pulls}
+                  onExpired={onExpired}
+                  onClose={() => {
+                    updatePanel({ open: false });
+                    requestAnimationFrame(() => {
+                      document
+                        .querySelector<HTMLButtonElement>('button[aria-label="Open side panel"]')
+                        ?.focus();
+                    });
+                  }}
+                />
+              </ResizablePanel>
+            </>
+          )}
+        </ResizablePanelGroup>
+      </div>
     </SubagentsContext>
   );
   return (

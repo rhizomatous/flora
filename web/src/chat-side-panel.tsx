@@ -1,4 +1,3 @@
-/* oxlint-disable import/max-dependencies -- The side panel composes chat views with their shared canvas. */
 import {
   ChevronDownIcon,
   Button,
@@ -14,7 +13,6 @@ import {
 import { Changes } from "./changes";
 import { ChatViewMenu, SidePanelToggle } from "./chat-controls";
 import { useChatPanelState } from "./chat-panel-state";
-import { PageCanvas } from "./page-frame";
 import { PullList, PullStatusIcon } from "./pull-links";
 import { PullOverview } from "./pull-overview";
 import type { PullSummary } from "./pull-schemas";
@@ -201,7 +199,7 @@ export function ChatSidePanel({
             <span className="flex-1" />
             <SidePanelToggle open onClick={onClose} />
           </div>
-          <PageCanvas>
+          <div className="chat-pane-content flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl">
             <TabsContent
               value="overview"
               keepMounted
@@ -263,7 +261,7 @@ export function ChatSidePanel({
                 <SubagentConversation agent={agent} onExpired={onExpired} />
               </TabsContent>
             ))}
-          </PageCanvas>
+          </div>
         </Tabs>
       </aside>
     </SubagentPaneContext>

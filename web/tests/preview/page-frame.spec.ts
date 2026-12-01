@@ -59,15 +59,32 @@ for (const width of [1440, 390]) {
       }
       await page.goto(`${base}/#chats/${await publicChatID(page, "pagination")}`);
       const chatHeader = main.locator(".chat-header");
-      const chatCanvas = main.locator('.chat-main-pane [data-slot="page-canvas"]');
+      const chatCanvas = main.locator('[data-slot="page-canvas"]');
+      const conversation = main.locator(".chat-main-pane");
       await expect(chatHeader).toBeVisible();
       expect(
         await chatHeader.evaluate((element) => element.closest('[data-slot="page-canvas"]')),
       ).toBeNull();
-      await expect(chatCanvas.getByLabel("Follow-up", { exact: true })).toBeVisible();
+      await expect(chatCanvas).toHaveCount(1);
+      await expect(conversation.getByLabel("Follow-up", { exact: true })).toBeVisible();
       await page.getByRole("button", { name: "Open side panel", exact: true }).click();
       const side = page.getByRole("complementary", { name: "Side panel" });
-      await expect(side.locator('[data-slot="page-canvas"]')).toBeVisible();
+      await expect(chatCanvas).toHaveCount(1);
+      const surface = await chatCanvas.boundingBox();
+      const split = await main.locator(".chat-split").boundingBox();
+      const topbar = await side.locator(".florets-topbar").boundingBox();
+      if (!surface || !split || !topbar) throw new Error("Missing shared chat canvas");
+      expect(surface.x).toBe(split.x);
+      expect(surface.width).toBe(split.width);
+      expect(surface.y).toBe(topbar.y + topbar.height);
+      expect(surface.y + surface.height).toBe(split.y + split.height);
+      if (width > 900) {
+        await expect(conversation.locator(".chat-pane-content")).toHaveCSS(
+          "border-top-right-radius",
+          "0px",
+        );
+        await expect(side.locator(".chat-pane-content")).toHaveCSS("border-top-left-radius", "0px");
+      }
       expect(
         await side
           .getByRole("tab", { name: "Overview", exact: true })
