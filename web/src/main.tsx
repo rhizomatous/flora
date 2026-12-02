@@ -55,7 +55,6 @@ function App() {
   const [onboarding, setOnboarding] = useState<OnboardingState>();
   const [settings, setSettings] = useState<Settings>();
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [path, setPath] = useState(currentPath);
   const ready =
@@ -115,7 +114,6 @@ function App() {
       }
       setPath(currentPath());
       setError("");
-      setNotice("");
     };
     window.addEventListener("hashchange", changed);
     return () => {
@@ -133,7 +131,6 @@ function App() {
   async function run(task: () => Promise<void>, fallback: string) {
     setBusy(true);
     setError("");
-    setNotice("");
     try {
       await task();
     } catch (e) {
@@ -149,11 +146,6 @@ function App() {
       await request(authenticatedSchema, "auth/logout", { method: "POST" });
       await refresh();
     }, "Logout failed. Try again.");
-  }
-
-  function saved(next: Settings) {
-    setSettings(next);
-    setNotice("Settings saved. Credentials are not shown.");
   }
 
   async function saveOnboarding(next: OnboardingState) {
@@ -226,6 +218,7 @@ function App() {
   const automationsPage = path === "automations";
   const connectionsPage = path === "connections" || path === "connections/github";
   const modelsPage = path === "models";
+  const settingsPage = path === "settings" || path.startsWith("settings/");
   const usagePage = path === "usage";
   const automationEditor = path.startsWith("automations/");
   let contentLayout =
@@ -271,11 +264,6 @@ function App() {
                   {error}
                 </Alert>
               )}
-              {notice !== "" && (
-                <Alert role="status" className="mb-6">
-                  {notice}
-                </Alert>
-              )}
               {notifications.error !== "" && (
                 <Alert role="status" className="mb-6">
                   {notifications.error}
@@ -289,8 +277,16 @@ function App() {
               {modelsPage && (
                 <ModelsPage settings={settings} onSaved={setSettings} onExpired={onExpired} />
               )}
-              {path === "settings" && (
-                <Installation settings={settings} busy={busy} run={run} onSaved={saved} />
+              {settingsPage && (
+                <Installation
+                  key={path}
+                  path={path}
+                  settings={settings}
+                  busy={busy}
+                  run={run}
+                  onSaved={setSettings}
+                  onExpired={onExpired}
+                />
               )}
               {path.startsWith("automations") && (
                 <Automations key={path} path={path} onExpired={onExpired} />
@@ -306,7 +302,7 @@ function App() {
                 !path.startsWith("automations") &&
                 path !== "models" &&
                 !connectionsPage &&
-                path !== "settings" &&
+                !settingsPage &&
                 path !== "pulls" &&
                 path !== "usage" &&
                 (path.startsWith("chats") ? (

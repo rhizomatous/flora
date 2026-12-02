@@ -103,7 +103,11 @@ func (s *Service) Diagnose(ctx context.Context) []Diagnostic {
 		if connection.name == "GitHub" && (app.Enabled || (appErr != nil && !errors.Is(appErr, storage.ErrNotFound))) {
 			continue
 		}
-		d := Diagnostic{connection.name, false, "Configure " + connection.name + " in installation settings."}
+		destination := "Models"
+		if connection.name == "GitHub" {
+			destination = "Connections"
+		}
+		d := Diagnostic{connection.name, false, "Configure " + connection.name + " on the " + destination + " page."}
 		if connection.configured {
 			d = s.validate(ctx, connection.name, connection.credentials)
 		}

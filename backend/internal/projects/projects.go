@@ -84,7 +84,7 @@ func validBranch(branch string) bool {
 // A branch tip observed here is not the chat's starting commit; checkout records it.
 func (s *Service) Validate(ctx context.Context, in Input) (Input, error) {
 	if in.Configuration.Runtime != nil {
-		return in, invalid("Runtime defaults belong in installation settings, not project configuration.")
+		return in, invalid("Edit runtime defaults on Settings / Chat defaults.")
 	}
 	in.Name = strings.TrimSpace(in.Name)
 	if in.Name == "" || len(in.Name) > 200 {

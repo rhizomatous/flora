@@ -125,7 +125,7 @@ func (s *Service) StartAutomation(ctx context.Context, id, requestID string, at 
 	}
 	if err != nil {
 		r.Status = "failed"
-		r.Reason = "Could not start this run. Check the chat and installation settings before running again."
+		r.Reason = "Could not start this run. Check the chat and Settings / System before running again."
 		if errors.Is(err, storage.ErrActive) {
 			r.Status = "skipped"
 			r.Reason = "This chat is working or waiting for an answer."

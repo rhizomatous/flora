@@ -8,7 +8,13 @@ import { useEnvironment, type EnvironmentVariable } from "./environment-state";
 
 export type { EnvironmentChange } from "./environment-import";
 
-export function EnvironmentEditor({ path }: { path: string }) {
+export function EnvironmentEditor({
+  path,
+  title = "Environment variables",
+}: {
+  path: string;
+  title?: string;
+}) {
   const { values, setValues, error, refresh } = useEnvironment(path);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<EnvironmentVariable>();
@@ -18,7 +24,7 @@ export function EnvironmentEditor({ path }: { path: string }) {
   return (
     <Section>
       <SectionHeader inset className="flex-row items-center justify-between gap-4">
-        <Heading level={2}>Environment variables</Heading>
+        <Heading level={2}>{title}</Heading>
         <Button
           ref={add}
           type="button"

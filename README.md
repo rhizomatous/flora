@@ -77,13 +77,15 @@ logout immediately revokes that session on the server. All API data routes requi
 authentication, except health and account status. Login and setup require the
 configured same-origin HTTPS address.
 
-Passkeys are available during setup and under Installation settings. Flora derives
+Passkeys are available during setup and under **Settings → Security**. Flora derives
 its relying-party ID from the DNS hostname in `-public-url`, with the exact HTTPS
 origin (including a non-default port) used for verification. IP-address deployments
 can use passwords. Register multiple passkeys for spare access; the last passkey
 cannot be removed from a passkey-only account.
 
-If all sign-in methods are lost, run this command from an interactive host terminal:
+### Account recovery
+
+Open **Recover account** on the sign-in screen for recovery help. If all sign-in methods are lost, run this command from an interactive host terminal:
 
 ```sh
 sudo /opt/flora/flora -data-dir /var/lib/flora -public-url https://flora.example.com -recover-account
@@ -98,6 +100,8 @@ projects, chats, and settings. The link is consumed only on successful recovery.
 For an address change, restart Flora with the new `-public-url`, then issue a
 recovery link using that address and enroll a passkey there. Existing passwords
 still work after an address change.
+
+### Connections
 
 Open **Connections → GitHub** and choose **Connect GitHub** to create an App you own, then install it
 and select repositories on GitHub. Flora supplies the URLs and saves credentials
@@ -130,18 +134,21 @@ See [credential storage and recovery](INSTALL.md#credential-storage-and-recovery
 for rotation, backup and lost-key limits. Never mount the storage
 directory or encryption key into agents.
 
-Installation settings also control container capacity, CPU/memory/process limits,
-setup and continuous-activity timeouts, inline diff and message sizes, absolute
-session lifetime, notification sound, and Git author. CPU, memory, processes,
-setup timeout and Git author are saved with each new chat. Existing chat snapshots
-are unchanged, including on restart. Older chats keep the original defaults.
-Capacity applies to future starts without stopping running containers. An explicit
-`-max-running` flag overrides the saved cap until removed and Flora restarted.
-Activity timeout changes apply to all active work at the next check. Message and
-diff limits apply to future submissions and views; saved full diffs remain available.
-Session lifetime changes affect new logins, never existing expiry times.
+Open **Settings** for General, Security, Chat defaults, Environment variables, and
+System, alongside Connections, Models, MCP servers, and Projects.
 
-**Check dependencies** probes storage, Docker, the local agent image and credential
+**Chat defaults** controls CPU, memory, setup timeout, and Git author, with process
+limits under Advanced. These values are saved with each new chat. Existing chat
+snapshots are unchanged, including on restart. Older chats keep the original defaults.
+**System** controls container capacity and the continuous-work limit. Capacity
+applies to future starts without stopping running containers. An explicit
+`-max-running` flag overrides the saved cap until removed and Flora restarted.
+The continuous-work limit applies to all active work at the next check.
+**Security** controls passkeys and session duration; duration changes affect new
+logins, never existing expiry times. **General** controls notification sound.
+Message-size and inline-diff limits remain enforced by the backend.
+
+**Settings → System → Check dependencies** probes storage, Docker, the local agent image and credential
 metadata without generating model responses, pulling images or writing to GitHub.
 Successful metadata validation does not establish inference quota or repository
 write access. Setup and runtime failures remain visible in each chat's saved activity.

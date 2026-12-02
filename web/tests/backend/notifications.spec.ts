@@ -140,11 +140,13 @@ test("completion notifications, reconnects, and sound preferences", async ({ pag
   assert.equal(await toast.getByRole("link").count(), 0, "reload replayed a toast");
   assert.equal(await tones(), 1);
   await page.keyboard.press("Escape");
+  await page.getByRole("link", { name: "General", exact: true }).click();
   await page
     .getByRole("switch", { name: "Play a sound when a chat finishes work", exact: true })
     .setChecked(false);
-  await page.getByRole("button", { name: "Save preferences", exact: true }).click();
-  await page.getByText("Settings saved. Credentials are not shown.", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  await page.getByRole("button", { name: "Close toast", exact: true }).click();
   await openWorkspaceMenu(page);
   assert.equal(await sound.count(), 0);
   await page.goto(chatURL);
@@ -174,10 +176,13 @@ test("completion notifications, reconnects, and sound preferences", async ({ pag
   const realPage = await realAudio.newPage();
   await logIn(realPage, "enter");
   await openSettings(realPage);
+  await realPage.getByRole("link", { name: "General", exact: true }).click();
   await realPage
     .getByRole("switch", { name: "Play a sound when a chat finishes work", exact: true })
     .setChecked(true);
-  await realPage.getByRole("button", { name: "Save preferences", exact: true }).click();
+  await realPage.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(realPage.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  await realPage.getByRole("button", { name: "Close toast", exact: true }).click();
   await openWorkspaceMenu(realPage);
   await realPage.getByRole("menuitem", { name: "Enable notification sound", exact: true }).focus();
   await realPage.keyboard.press("Enter");

@@ -111,7 +111,7 @@ func (s *Service) requireConnections(ctx context.Context) error {
 		return err
 	}
 	if c.ProviderKey == "" || c.Model == "" {
-		return &ControlError{Reason: "Configure a model provider in installation settings before starting a chat."}
+		return &ControlError{Reason: "Configure a model provider on the Models page before starting a chat."}
 	}
 	configured, err := s.Store.GitHubConfigured(ctx)
 	if err != nil {
@@ -232,7 +232,7 @@ func (s *Service) run(ctx context.Context, chatID string, message storage.Messag
 		return
 	}
 	if credentials.ProviderKey == "" || credentials.Model == "" {
-		fail("Configure a model provider in installation settings before starting a chat.")
+		fail("Configure a model provider on the Models page before starting a chat.")
 		return
 	}
 	configured, connectionErr := s.Store.GitHubConfigured(ctx)
@@ -276,7 +276,7 @@ func (s *Service) run(ctx context.Context, chatID string, message storage.Messag
 		case errors.As(err, &setup):
 			fail(setup.Error() + ". No message was delivered.")
 		default:
-			fail("Environment unavailable. Check Docker socket permissions, host disk space, container resource limits, checkout and setup activity. Run dependency checks in installation settings. No message was delivered.")
+			fail("Environment unavailable. Check Docker socket permissions, host disk space, container resource limits, checkout and setup activity. Run dependency checks on Settings / System. No message was delivered.")
 		}
 		return
 	}
@@ -641,7 +641,7 @@ func (s *Service) run(ctx context.Context, chatID string, message storage.Messag
 				keepActivity = true
 				_ = s.transition(chatID, message.ID, storage.Waiting, "Runtime delivery or completion is uncertain. The accepted message will not be resent. Saved activity may be incomplete.")
 			} else if providerFailure || runtimeFailure.Load() {
-				fail("The model provider or runtime reported an error. Check the saved response, provider key, model access, account quota and billing in installation settings. A rotated provider key applies only to new containers.")
+				fail("The model provider or runtime reported an error. Check the saved response, provider key, model access, account quota and billing on the Models page. A rotated provider key applies only to new containers.")
 			} else {
 				_ = s.Store.CompleteTurn(s.ctx, chatID, message.ID, "Turn completed; ready for a follow-up")
 			}

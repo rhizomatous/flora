@@ -258,6 +258,23 @@ func (a *api) routes(mux *http.ServeMux) {
 		}
 		jsonResponse(w, 200, view)
 	})
+	mux.HandleFunc("PATCH /api/settings/preferences", func(w http.ResponseWriter, r *http.Request) {
+		var in settings.PreferencePatch
+		if !decode(w, r, &in) {
+			return
+		}
+		view, err := a.settings.PatchPreferences(r.Context(), in)
+		if err != nil {
+			var validation *settings.ValidationError
+			if errors.As(err, &validation) {
+				failure(w, 400, validation.Message)
+			} else {
+				failure(w, 500, "Could not save settings. Check storage permissions and free space.")
+			}
+			return
+		}
+		jsonResponse(w, 200, view)
+	})
 	mux.HandleFunc("PUT /api/settings", func(w http.ResponseWriter, r *http.Request) {
 		var in settings.Input
 		if !decode(w, r, &in) {
