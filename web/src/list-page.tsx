@@ -3,7 +3,6 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
   Button,
   Empty,
-  Heading,
   Input,
   SearchIcon,
   XIcon,
@@ -11,11 +10,12 @@ import {
   ToggleGroupItem,
 } from "@flora/florets";
 
-import { PageTopbar } from "./page-frame";
+import { PageTitle, PageTopbar } from "./page-frame";
 
 /** Owns page heading and search focus while callers own filtering and results. */
 export function ListPage({
   title,
+  parents,
   searchLabel,
   searchPlaceholder,
   closeSearchLabel,
@@ -26,6 +26,7 @@ export function ListPage({
   children,
 }: {
   title: string;
+  parents?: { label: string; href: string }[];
   searchLabel: string;
   searchPlaceholder: string;
   closeSearchLabel: string;
@@ -42,7 +43,8 @@ export function ListPage({
   const [searching, setSearching] = useState(false);
   useEffect(() => {
     heading.current?.focus();
-  }, []);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Reused collection views refocus their heading when navigation changes the title.
+  }, [title]);
   useEffect(() => {
     if (searching) search.current?.focus();
   }, [searching]);
@@ -54,15 +56,9 @@ export function ListPage({
   return (
     <section aria-labelledby={headingID} className="flex min-h-0 flex-1 flex-col">
       <PageTopbar>
-        <Heading
-          level={1}
-          id={headingID}
-          ref={heading}
-          tabIndex={-1}
-          className="min-w-0 flex-1 text-sm"
-        >
+        <PageTitle parents={parents} id={headingID} ref={heading} tabIndex={-1}>
           {title}
-        </Heading>
+        </PageTitle>
         <Button
           variant="ghost"
           size="icon-sm"

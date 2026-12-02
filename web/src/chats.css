@@ -51,6 +51,14 @@
   overflow-y: hidden;
   scrollbar-width: none;
 }
+.chat-view-tabs [role="tab"] {
+  font-size: var(--text-sm);
+  font-weight: 400;
+  letter-spacing: normal;
+}
+.chat-header > [data-slot="breadcrumb"] {
+  flex: 0 1 auto;
+}
 .chat-view-tabs::-webkit-scrollbar {
   display: none;
 }

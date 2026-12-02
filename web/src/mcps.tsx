@@ -25,7 +25,7 @@ import {
 
 import { ListPage, ListFilters, ListEmpty } from "./list-page";
 import { mcpSchema, mcpDiagnosticSchema, type MCPServer, type MCPDiagnostic } from "./mcp-schemas";
-import { PageTopbar } from "./page-frame";
+import { PageTitle, PageTopbar } from "./page-frame";
 import { errorMessage, isExpired, request } from "./request";
 
 const ok = z.object({ ok: z.boolean() });
@@ -148,6 +148,7 @@ export function MCPs({ path, onExpired }: { path: string; onExpired: () => void 
   );
   return (
     <ListPage
+      parents={[{ label: "Settings", href: "#settings" }]}
       title="MCP servers"
       query={query}
       onQueryChange={setQuery}
@@ -366,16 +367,16 @@ function MCPEditor({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <PageTopbar>
-        <a
-          href="#mcps"
-          aria-label="Back to MCP servers"
-          className={buttonVariants({ size: "sm", variant: "ghost" })}
+        <PageTitle
+          parents={[
+            { label: "Settings", href: "#settings" },
+            { label: "MCP servers", href: "#mcps" },
+          ]}
+          ref={heading}
+          tabIndex={-1}
         >
-          MCP servers
-        </a>
-        <Heading level={1} ref={heading} tabIndex={-1} className="min-w-0 flex-1 truncate text-sm">
           {creating ? "Add MCP server" : server.name}
-        </Heading>
+        </PageTitle>
         <Button className="ml-auto" size="sm" type="submit" form="mcp-server-form" disabled={busy}>
           {busy ? "Saving…" : "Save server"}
         </Button>

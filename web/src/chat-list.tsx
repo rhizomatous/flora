@@ -94,6 +94,7 @@ export function ChatList({
     .toSorted((a, b) => Date.parse(b.UpdatedAt) - Date.parse(a.UpdatedAt));
   return (
     <ListPage
+      parents={archived ? [{ label: "Chats", href: "#chats" }] : []}
       title={archived ? "Archived chats" : "Chats"}
       searchLabel="Search chats"
       searchPlaceholder="Search chats, projects, or folders"

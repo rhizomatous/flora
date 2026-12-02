@@ -2,14 +2,14 @@
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { Alert, Button, Heading, SectionStack } from "@flora/florets";
+import { Alert, Button, SectionStack } from "@flora/florets";
 
 import { DefaultModel } from "./default-model";
 import { ModelCatalog } from "./model-catalog";
 import { ModelConnections } from "./model-connections";
 import { useModelDiscovery } from "./model-discovery";
 import type { ModelOption } from "./model-options";
-import { PageTopbar } from "./page-frame";
+import { PageTitle, PageTopbar } from "./page-frame";
 import { errorMessage, isExpired, request } from "./request";
 import { settingsSchema, type Settings } from "./settings-schemas";
 
@@ -81,15 +81,14 @@ export function ModelsPage({
     >
       {!embedded && (
         <PageTopbar>
-          <Heading
-            level={1}
+          <PageTitle
+            parents={[{ label: "Settings", href: "#settings" }]}
             id="models-heading"
             ref={heading}
             tabIndex={-1}
-            className="min-w-0 flex-1 truncate text-sm"
           >
             Models
-          </Heading>
+          </PageTitle>
         </PageTopbar>
       )}
       <SectionStack className={embedded ? "gap-6!" : undefined}>

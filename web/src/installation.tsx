@@ -4,7 +4,7 @@ import { Button, Heading, Section, SectionStack, Text } from "@flora/florets";
 
 import { AccountSettings } from "./account-settings";
 import { EnvironmentEditor } from "./environment";
-import { PageTopbar } from "./page-frame";
+import { PageTitle, PageTopbar } from "./page-frame";
 import { readPreferences } from "./preferences";
 import { request } from "./request";
 import { PreferenceFields } from "./settings";
@@ -61,15 +61,9 @@ export function Installation({
   return (
     <section aria-labelledby="settings-heading">
       <PageTopbar>
-        <Heading
-          level={1}
-          ref={heading}
-          tabIndex={-1}
-          id="settings-heading"
-          className="min-w-0 flex-1 truncate text-sm"
-        >
+        <PageTitle ref={heading} tabIndex={-1} id="settings-heading">
           Installation settings
-        </Heading>
+        </PageTitle>
       </PageTopbar>
       <nav aria-label="Settings pages" className="mt-3 flex flex-wrap gap-4 text-sm">
         <a href="#connections" className="underline">
