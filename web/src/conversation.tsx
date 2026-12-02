@@ -40,7 +40,14 @@ import {
   type WorkStep,
   type WorkTiming,
 } from "./transcript";
-import { formatWorkspacePath, groupWorkHistory } from "./work-steps";
+import {
+  countEditedFiles,
+  editedFilesFromPart,
+  formatWorkspacePath,
+  groupWorkHistory,
+  parseReasoningSummary,
+  workGroupLabel,
+} from "./work-steps";
 
 const Markdown = lazy(async () => {
   const { ReplyMarkdown } = await import("./reply-markdown");
@@ -197,6 +204,11 @@ export function WorkSummary({
   const timing = recordedTiming ?? workTiming(steps, active);
   const now = useActivityClock(active && timing !== undefined);
   const failures = steps.filter((step) => isFailedPart(step.part)).length;
+  const editedFiles = countEditedFiles(history);
+  const actionCount = groupedHistory.filter(
+    (item) => item.kind === "group" || item.step.part.type !== "reasoning",
+  ).length;
+  const stepCount = actionCount > 0 ? actionCount : groupedHistory.length;
   const running = history.filter((step) => isLivePart(step.part));
   const elapsed = timing
     ? formatDuration(Math.max(0, (timing.end ?? now) - timing.start))
@@ -212,7 +224,9 @@ export function WorkSummary({
               <TraceLine status={failed ? "error" : undefined}>
                 <TraceTitle>{title}</TraceTitle>
                 <TraceDescription>
-                  {groupedHistory.length} {groupedHistory.length === 1 ? "step" : "steps"}
+                  {stepCount} {stepCount === 1 ? "step" : "steps"}
+                  {editedFiles > 0 &&
+                    ` · ${editedFiles} ${editedFiles === 1 ? "file" : "files"} edited`}
                   {steps.some((step) => subagentSession(step.part) !== undefined) &&
                     " · Subagent activity"}
                   {failures > 0 && (
@@ -228,10 +242,24 @@ export function WorkSummary({
               </TraceLine>
             </TraceCollapsibleTrigger>
             <TraceCollapsibleContent className="space-y-2">
-              {groupedHistory.map((item) => {
-                if (item.kind === "step") return stepDetails(item.step);
+              {groupedHistory.map((item, index) => {
+                if (item.kind === "step") {
+                  const isPhaseHeading =
+                    index > 0 &&
+                    item.step.part.type === "reasoning" &&
+                    parseReasoningSummary(item.step.part.text ?? "").headline !== undefined;
+                  return isPhaseHeading ? (
+                    <div key={item.step.id} className="pt-1.5">
+                      {stepDetails(item.step)}
+                    </div>
+                  ) : (
+                    stepDetails(item.step)
+                  );
+                }
                 const groupTiming = workTiming(item.steps, false);
                 const groupExpanded = expandedSteps.get(item.id) ?? false;
+                const label = workGroupLabel(item.groupKind, item.steps);
+                const showStepCount = item.groupKind === "environment" || item.groupKind === "git";
                 return (
                   <div key={item.id} data-step-id={item.id}>
                     <Trace>
@@ -243,8 +271,10 @@ export function WorkSummary({
                       >
                         <TraceCollapsibleTrigger>
                           <TraceLine>
-                            <TraceTitle>Environment setup</TraceTitle>
-                            <TraceDescription>{item.steps.length} steps</TraceDescription>
+                            <TraceTitle>{label}</TraceTitle>
+                            {showStepCount && (
+                              <TraceDescription>{item.steps.length} steps</TraceDescription>
+                            )}
                             {groupTiming?.end !== undefined && (
                               <ActivityDuration start={groupTiming.start} end={groupTiming.end} />
                             )}
@@ -329,12 +359,30 @@ function MessagePart({
     );
   }
   if (p.type === "reasoning") {
-    const label = live && p.time?.end === undefined ? "Thinking" : "Reasoning";
+    const defaultLabel = live && p.time?.end === undefined ? "Thinking" : "Reasoning";
     if ((p.text ?? "").trim() === "") {
       return (
         <Trace>
           <TraceLine status={live && p.time?.end === undefined ? "running" : undefined}>
-            <TraceTitle>{label}</TraceTitle>
+            <TraceTitle>{defaultLabel}</TraceTitle>
+            {(live || p.time?.end !== undefined) && (
+              <ActivityDuration start={p.time?.start} end={p.time?.end} />
+            )}
+          </TraceLine>
+        </Trace>
+      );
+    }
+    const { headline, body } = parseReasoningSummary(p.text ?? "");
+    const label = headline ?? defaultLabel;
+    if (body === "") {
+      return (
+        <Trace>
+          <TraceLine status={live && p.time?.end === undefined ? "running" : undefined}>
+            <TraceTitle
+              className={headline === undefined ? undefined : "font-medium text-foreground/85"}
+            >
+              {label}
+            </TraceTitle>
             {(live || p.time?.end !== undefined) && (
               <ActivityDuration start={p.time?.start} end={p.time?.end} />
             )}
@@ -350,14 +398,18 @@ function MessagePart({
         >
           <TraceCollapsibleTrigger>
             <TraceLine>
-              <TraceTitle>{label}</TraceTitle>
+              <TraceTitle
+                className={headline === undefined ? undefined : "font-medium text-foreground/85"}
+              >
+                {label}
+              </TraceTitle>
               {(live || p.time?.end !== undefined) && (
                 <ActivityDuration start={p.time?.start} end={p.time?.end} />
               )}
             </TraceLine>
           </TraceCollapsibleTrigger>
-          <TraceCollapsibleContent className="whitespace-pre-wrap">
-            {p.text}
+          <TraceCollapsibleContent className="chat-message-body space-y-2">
+            <ReplyText>{body}</ReplyText>
           </TraceCollapsibleContent>
         </TraceCollapsible>
       </Trace>
@@ -453,6 +505,11 @@ function ToolDetails({ part }: { part: Part }) {
 }
 
 function toolTitle(part: Part) {
+  if (part.tool === "apply_patch") {
+    const edited = editedFilesFromPart(part);
+    if (edited.length === 1 && edited[0] !== undefined) return `Edited ${edited[0]}`;
+    if (edited.length > 1) return `Edited ${edited.length} files`;
+  }
   if (part.state?.title !== undefined && part.state.title !== "") {
     if (["read", "glob", "grep", "list"].includes(part.tool ?? "")) {
       return formatWorkspacePath(part.state.title);
