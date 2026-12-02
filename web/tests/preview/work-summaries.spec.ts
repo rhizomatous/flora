@@ -98,7 +98,9 @@ test("live work grouping, disclosure state, and focus", async ({ page }) => {
     "aria-expanded",
     "true",
   );
-  await expect(page.getByText('"/workspace/config.ts"', { exact: false })).toBeVisible();
+  await expect(
+    groups.locator('[data-slot="code-block-title"]').filter({ hasText: "config.ts" }),
+  ).toBeVisible();
   await expect(groups.getByRole("button", { name: /Read configuration/ })).toBeFocused();
   phase = 1;
   await expect(groups.getByRole("button", { name: /Working.*2 steps.*1 failed/ })).toHaveAttribute(
@@ -205,6 +207,16 @@ test("empty reasoning, superseded todos, and container plumbing are filtered or 
                 status: "completed",
                 title: "css/tokens.css",
                 input: { filePath: "/workspace/css/tokens.css" },
+                output: [
+                  "<path>/workspace/css/tokens.css</path>",
+                  "<type>file</type>",
+                  "<content>1: :root {",
+                  "2:   --accent: #333;",
+                  "3: }",
+                  "",
+                  "(End of file - total 3 lines)",
+                  "</content>",
+                ].join("\n"),
                 time: { start: 4200, end: 4300 },
               },
             },
@@ -215,8 +227,35 @@ test("empty reasoning, superseded todos, and container plumbing are filtered or 
               state: {
                 status: "completed",
                 title: "app",
-                input: { path: "/workspace/app" },
+                input: { path: "/workspace/app", pattern: "**/*.css" },
+                metadata: { count: 2 },
+                output: "/workspace/app/globals.css\n/workspace/app/page.module.css",
                 time: { start: 4300, end: 4400 },
+              },
+            },
+            {
+              id: "task1",
+              type: "tool",
+              tool: "task",
+              state: {
+                status: "completed",
+                title: "Map website styling",
+                input: {
+                  description: "Map website styling",
+                  prompt: "Inspect styling tokens across /workspace.",
+                  subagent_type: "explore",
+                },
+                metadata: { sessionId: "sub-1" },
+                output: [
+                  "task_id: sub-1 (for resuming to continue this task if needed)",
+                  "",
+                  "<task_result>",
+                  "## Site map",
+                  "",
+                  "- **Tokens:** `css/tokens.css`",
+                  "</task_result>",
+                ].join("\n"),
+                time: { start: 4350, end: 4400 },
               },
             },
             {
@@ -226,7 +265,44 @@ test("empty reasoning, superseded todos, and container plumbing are filtered or 
               state: {
                 status: "completed",
                 title: "Success. Updated the following files:\nM css/tokens.css\nM app/layout.tsx",
-                input: {},
+                input: { patchText: "*** Begin Patch\n*** End Patch" },
+                metadata: {
+                  files: [
+                    {
+                      filePath: "/workspace/css/tokens.css",
+                      relativePath: "css/tokens.css",
+                      type: "update",
+                      additions: 1,
+                      deletions: 1,
+                      diff: [
+                        "Index: /workspace/css/tokens.css",
+                        "===================================================================",
+                        "--- /workspace/css/tokens.css",
+                        "+++ /workspace/css/tokens.css",
+                        "@@ -1,3 +1,3 @@",
+                        " :root {",
+                        "-  --accent: #333;",
+                        "+  --accent: #39745B;",
+                        " }",
+                      ].join("\n"),
+                    },
+                    {
+                      filePath: "/workspace/app/layout.tsx",
+                      relativePath: "app/layout.tsx",
+                      type: "update",
+                      additions: 1,
+                      deletions: 0,
+                      diff: [
+                        "--- /workspace/app/layout.tsx",
+                        "+++ /workspace/app/layout.tsx",
+                        "@@ -1,2 +1,3 @@",
+                        " export default function Layout() {",
+                        "+  // Green theme",
+                        " }",
+                      ].join("\n"),
+                    },
+                  ],
+                },
                 time: { start: 4400, end: 4600 },
               },
             },
@@ -303,7 +379,9 @@ test("empty reasoning, superseded todos, and container plumbing are filtered or 
   );
   await page.goto(`${base}/#chats/${canonical}`);
   const summary = page.locator('[data-slot="work-summary"]');
-  const toggle = summary.getByRole("button", { name: /Worked for 7s.*5 steps, 2 files edited/ });
+  const toggle = summary.getByRole("button", {
+    name: /Worked for 7s.*6 steps, 2 files edited, 1 subagent/,
+  });
   await expect(toggle).toBeVisible();
   await toggle.click();
   await expect(summary).not.toContainText(".flora-repositories.json");
@@ -315,10 +393,38 @@ test("empty reasoning, superseded todos, and container plumbing are filtered or 
   await thought.click();
   await expect(summary.locator("code").filter({ hasText: "tokens.css" })).toBeVisible();
 
-  await expect(
-    summary.getByRole("button", { name: /Read 1 file, listed 1 directory/ }),
-  ).toBeVisible();
-  await expect(summary.getByRole("button", { name: /Edited 2 files/ })).toBeVisible();
+  const exploreGroup = summary.getByRole("button", { name: /Read 1 file, listed 1 directory/ });
+  await expect(exploreGroup).toBeVisible();
+  await exploreGroup.click();
+  const readStep = summary.locator('[data-step-id="work:read1"]');
+  await readStep.getByRole("button", { name: /css\/tokens\.css/ }).click();
+  await expect(readStep.locator('[data-slot="code-block-line"]')).toHaveCount(3);
+  await expect(readStep).toContainText("--accent: #333;");
+  await expect(readStep).not.toContainText("<path>");
+  await expect(readStep).not.toContainText("<content>");
+  await expect(readStep).not.toContainText('"filePath"');
+
+  const globStep = summary.locator('[data-step-id="work:glob1"]');
+  await globStep.getByRole("button", { name: /app/ }).click();
+  await expect(globStep).toContainText("**/*.css in app");
+  await expect(globStep).toContainText("app/globals.css");
+  await expect(globStep).not.toContainText("/workspace/app/globals.css");
+
+  const taskStep = summary.locator('[data-step-id="work:task1"]');
+  await taskStep.getByRole("button", { name: /Map website styling/ }).click();
+  await expect(taskStep.getByRole("heading", { name: "Site map" })).toBeVisible();
+  await expect(taskStep).toContainText("Inspect styling tokens across /workspace.");
+  await expect(taskStep).not.toContainText("task_id:");
+  await expect(taskStep).not.toContainText("<task_result>");
+
+  const patchStep = summary.locator('[data-step-id="work:patch1"]');
+  await patchStep.getByRole("button", { name: /Edited 2 files/ }).click();
+  await expect(patchStep.getByRole("region", { name: "Diff for css/tokens.css" })).toBeVisible();
+  await expect(patchStep.getByRole("region", { name: "Diff for app/layout.tsx" })).toBeVisible();
+  await expect(patchStep).toContainText("--accent: #39745B;");
+  await expect(patchStep).not.toContainText("patchText");
+  await expect(patchStep).not.toContainText("Index:");
+
   await expect(summary.getByRole("button", { name: /Ran 2 checks/ })).toBeVisible();
   await expect(summary.getByRole("button", { name: /\/tmp\/preview\.png/ })).toBeVisible();
   const envGroup = summary.getByRole("button", { name: /Environment setup.*2 steps/ });
