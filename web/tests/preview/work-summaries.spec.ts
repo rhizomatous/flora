@@ -303,7 +303,7 @@ test("empty reasoning, superseded todos, and container plumbing are filtered or 
   );
   await page.goto(`${base}/#chats/${canonical}`);
   const summary = page.locator('[data-slot="work-summary"]');
-  const toggle = summary.getByRole("button", { name: /Worked for 7s.*5 steps · 2 files edited/ });
+  const toggle = summary.getByRole("button", { name: /Worked for 7s.*5 steps, 2 files edited/ });
   await expect(toggle).toBeVisible();
   await toggle.click();
   await expect(summary).not.toContainText(".flora-repositories.json");
