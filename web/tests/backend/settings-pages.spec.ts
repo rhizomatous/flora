@@ -96,10 +96,17 @@ test("focused settings pages fit both themes and viewport sizes", async ({ page 
 
 test("recovery help is available before signing in", async ({ page }, testInfo) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Recover account", exact: true }).click();
-  await expect(page.getByText("-recover-account", { exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Account recovery documentation", exact: true })).toHaveAttribute("href", "https://github.com/rhizomatous/flora#account-recovery");
-  await page.setViewportSize({ width: 375, height: 812 });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await page.screenshot({ animations: "disabled", path: testInfo.outputPath("recovery-help-phone.png") });
+  const recovery = page.getByRole("link", { name: "Recover account", exact: true });
+  await expect(recovery).toHaveAttribute("href", "https://github.com/rhizomatous/flora#account-recovery");
+  await expect(page.getByText("-recover-account", { exact: true })).toHaveCount(0);
+  for (const width of [1440, 375]) {
+    await page.setViewportSize({ width, height: 812 });
+    for (const theme of ["dark", "light"]) {
+      await page.evaluate((dark) => { document.documentElement.classList.toggle("dark", dark); }, theme === "dark");
+      await recovery.focus();
+      await expect(recovery).toBeFocused();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      await page.screenshot({ animations: "disabled", path: testInfo.outputPath(`recovery-link-${width}-${theme}.png`) });
+    }
+  }
 });

@@ -1,17 +1,6 @@
 import { useEffect, useRef } from "react";
 
-import {
-  Button,
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-  FieldLabel,
-  Heading,
-  FlowerMark,
-  KeyRoundIcon,
-  Input,
-  Text,
-} from "@flora/florets";
+import { Button, FieldLabel, Heading, FlowerMark, KeyRoundIcon, Input, Text } from "@flora/florets";
 
 import { authenticatedSchema, type Status } from "./auth-schemas";
 import { registerPasskey, signInWithPasskey } from "./passkeys";
@@ -153,28 +142,16 @@ export function Account({
         </form>
       )}
       {!enrolling && (
-        <Collapsible className="mt-6 text-center">
-          <CollapsibleTrigger render={<Button variant="link" className="p-0" />}>
+        <div className="mt-6 text-center">
+          <a
+            className="rounded-sm text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+            href="https://github.com/rhizomatous/flora#account-recovery"
+            target="_blank"
+            rel="noreferrer"
+          >
             Recover account
-          </CollapsibleTrigger>
-          <CollapsibleContent>
-            <Text tone="muted" className="mt-3">
-              Ask the host owner for a recovery link. If you manage the host, run the installed
-              Flora binary in an interactive terminal with <code>-recover-account</code>, using the
-              service’s <code>-data-dir</code>, <code>-public-url</code>, and credential key
-              options. Open the printed link to set a new password or register a replacement
-              passkey.
-            </Text>
-            <a
-              className="mt-3 inline-block text-sm underline underline-offset-4"
-              href="https://github.com/rhizomatous/flora#account-recovery"
-              target="_blank"
-              rel="noreferrer"
-            >
-              Account recovery documentation
-            </a>
-          </CollapsibleContent>
-        </Collapsible>
+          </a>
+        </div>
       )}
     </section>
   );
