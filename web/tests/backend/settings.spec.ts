@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 
+import { settingsSchema } from "../../src/settings-schemas";
+
 import { test, expect, savedSettingsURL } from "../fixtures.ts";
 
 import { openWorkspaceMenu, openSettings, assertFitsPhone, logIn, pageErrors } from "../helpers.ts";
@@ -89,10 +91,10 @@ test("settings persistence, credential rotation, and completion sounds", async (
   const chatURL = page.url();
   await openSettings(page);
   await expect(
-    page.getByRole("heading", { name: "Installation settings", exact: true }),
+    page.getByRole("heading", { name: "Settings", exact: true }),
   ).toBeFocused();
   await page
-    .getByRole("heading", { name: "Installation settings", exact: true })
+    .getByRole("heading", { name: "Settings", exact: true })
     .waitFor()
     .catch(async (error: unknown) => {
       console.error(page.url(), errors, await page.locator("body").innerText());
@@ -113,17 +115,22 @@ test("settings persistence, credential rotation, and completion sounds", async (
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Update Anthropic key", exact: true })).toBeFocused();
   await openSettings(page);
+  await page.getByRole("link", { name: "Chat defaults", exact: true }).click();
   assert.equal(await page.getByLabel("CPUs per chat", { exact: true }).inputValue(), "2");
-  await page.getByText("Active limit: 4", { exact: true }).waitFor();
+  const initial = await page.request.get("/api/settings");
+  const initialSettings = settingsSchema.parse(await initial.json());
+  await page.request.put("/api/settings", { headers: { Origin: backend.url }, data: { preferences: { ...initialSettings.preferences, messageBytes: 1024 } } });
   await page.getByLabel("CPUs per chat", { exact: true }).fill("3");
-  await page.getByLabel("Maximum message text (UTF-8 bytes)", { exact: true }).fill("1024");
   await page.getByLabel("Git author name", { exact: true }).fill("Browser Author");
   await page.getByLabel("Git author email", { exact: true }).fill("browser@example.test");
-  await page
-    .getByRole("switch", { name: "Play a sound when a chat finishes work", exact: true })
-    .setChecked(false);
-  await page.getByRole("button", { name: "Save preferences", exact: true }).click();
-  await page.getByRole("status").filter({ hasText: "Settings saved" }).waitFor();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  await page.goto("/#settings/general");
+  await page.getByRole("switch", { name: "Play a sound when a chat finishes work", exact: true }).setChecked(false);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  await page.goto("/#settings/system");
+  await expect(page.getByText("Set by host", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Check dependencies", exact: true }).click();
   await page.getByText(/Cannot reach Docker/).waitFor();
   await page.getByText(/Image pull failed/).waitFor();
@@ -141,13 +148,15 @@ test("settings persistence, credential rotation, and completion sounds", async (
   await page.waitForTimeout(1200);
   assert.equal(await page.evaluate(() => window.tones), 1);
   await openSettings(page);
+  await page.getByRole("link", { name: "Chat defaults", exact: true }).click();
   await page.reload();
-  await page.getByRole("heading", { name: "Installation settings", exact: true }).waitFor();
+  await page.getByRole("heading", { name: "Chat defaults", exact: true }).waitFor();
   assert.equal(await page.getByLabel("CPUs per chat", { exact: true }).inputValue(), "3");
   assert.equal(
     await page.getByLabel("Git author name", { exact: true }).inputValue(),
     "Browser Author",
   );
+  await page.goto("/#settings/general");
   assert.equal(
     await page
       .getByRole("switch", { name: "Play a sound when a chat finishes work", exact: true })
@@ -165,7 +174,7 @@ test("settings persistence, credential rotation, and completion sounds", async (
   await openSettings(page);
   await expect(page.getByRole("dialog", { name: "Sidebar", exact: true })).toHaveCount(0);
   await expect(
-    page.getByRole("heading", { name: "Installation settings", exact: true }),
+    page.getByRole("heading", { name: "Settings", exact: true }),
   ).toBeFocused();
   assert.deepEqual(errors, []);
   const saved = await request.get(savedSettingsURL(backend));

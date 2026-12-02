@@ -119,6 +119,7 @@ test("chat overrides, project scope, imports and frozen secrets",async({page,req
 test("compact saved list, secret actions, descriptions and focus restoration",async({page})=>{
   await page.setViewportSize({width:1440,height:1000});
   await logIn(page);await openSettings(page);
+  await page.getByRole("link",{name:"Environment variables",exact:true}).click();
   await page.getByRole("button",{name:"Add variable",exact:true}).click();
   let dialog=page.getByRole("dialog");
   await expect(dialog.getByLabel("Key",{exact:true})).toBeFocused();
@@ -160,6 +161,7 @@ test("compact saved list, secret actions, descriptions and focus restoration",as
 
 test("dotenv paste reviews imports, preserves drafts and supports empty ordinary values",async({page})=>{
   await logIn(page);await openSettings(page);
+  await page.getByRole("link",{name:"Environment variables",exact:true}).click();
   await page.getByRole("button",{name:"Add variable",exact:true}).click();
   let dialog=page.getByRole("dialog");
   await dialog.getByRole("button",{name:"Paste .env",exact:true}).click();

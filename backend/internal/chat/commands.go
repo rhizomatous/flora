@@ -53,7 +53,7 @@ func (s *Service) Commands(ctx context.Context, chatID string) ([]CommandOption,
 			return nil, err
 		}
 		if credentials.ProviderKey == "" || credentials.Model == "" {
-			return nil, &ControlError{Reason: "Configure a model provider in installation settings."}
+			return nil, &ControlError{Reason: "Configure a model provider on the Models page."}
 		}
 		raw, err = s.provisioner.CommandMetadata(ctx, credentials)
 		if err != nil {

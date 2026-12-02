@@ -159,8 +159,20 @@ export function Account({
           </CollapsibleTrigger>
           <CollapsibleContent>
             <Text tone="muted" className="mt-3">
-              Ask the host owner for a recovery link
+              Ask the host owner for a recovery link. If you manage the host, run the installed
+              Flora binary in an interactive terminal with <code>-recover-account</code>, using the
+              service’s <code>-data-dir</code>, <code>-public-url</code>, and credential key
+              options. Open the printed link to set a new password or register a replacement
+              passkey.
             </Text>
+            <a
+              className="mt-3 inline-block text-sm underline underline-offset-4"
+              href="https://github.com/rhizomatous/flora#account-recovery"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Account recovery documentation
+            </a>
           </CollapsibleContent>
         </Collapsible>
       )}

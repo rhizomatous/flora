@@ -16,6 +16,7 @@ import {
 } from "@flora/florets";
 
 import { authenticatedSchema } from "./auth-schemas";
+import { PasskeySettings } from "./passkey-settings";
 import { passkeysSchema, registerPasskey, signInWithPasskey, type Passkeys } from "./passkeys";
 import { request } from "./request";
 import { text } from "./ui";
@@ -83,14 +84,9 @@ export function AccountSettings({ compact = false, busy, run }: Props) {
       <Section>
         <SectionHeader inset>
           <Heading level={2}>Passkeys</Heading>
-          {!compact && (
-            <Text tone="muted" className="break-all">
-              {data.origin}
-            </Text>
-          )}
         </SectionHeader>
         {!data.recent && (
-          <div className="mb-4 space-y-4">
+          <div className="mx-px space-y-4 px-4">
             <Text>Sign in again to change passkeys</Text>
             {data.available && (
               <Button
@@ -134,124 +130,116 @@ export function AccountSettings({ compact = false, busy, run }: Props) {
             )}
           </div>
         )}
-        <div className="space-y-3">
-          {data.passkeys.length > 0 && (
-            <SettingsGroup>
-              {data.passkeys.map((key) => (
-                <SettingsRow
-                  key={key.id}
-                  label={<span className="wrap-anywhere">{key.name}</span>}
-                  htmlFor={`passkey-${key.id}`}
-                  description={
-                    key.origin === data.origin ? undefined : "Registered at another address"
-                  }
-                >
-                  <form
-                    className="flex min-w-0 flex-wrap items-center gap-2"
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      const name = text(new FormData(event.currentTarget), "name");
-                      act(async () => {
-                        await request(
-                          z.object({ saved: z.boolean() }),
-                          `auth/passkeys/${encodeURIComponent(key.id)}`,
-                          { method: "PATCH", body: { name } },
-                        );
-                      });
-                    }}
+        {compact ? (
+          <div className="space-y-3">
+            {data.passkeys.length > 0 && (
+              <SettingsGroup>
+                {data.passkeys.map((key) => (
+                  <SettingsRow
+                    key={key.id}
+                    label={<span className="wrap-anywhere">{key.name}</span>}
+                    htmlFor={`passkey-${key.id}`}
+                    description={
+                      key.origin === data.origin ? undefined : "Registered at another address"
+                    }
                   >
-                    <Input
-                      id={`passkey-${key.id}`}
-                      name="name"
-                      aria-label={`Name for ${key.name}`}
-                      key={key.name}
-                      defaultValue={key.name}
-                      required
-                      maxLength={100}
-                      disabled={busy || !data.recent}
-                      className="min-w-0"
-                    />
-                    <Button
-                      type="submit"
-                      size="sm"
-                      disabled={busy || !data.recent}
-                      aria-label={`Rename ${key.name}`}
-                    >
-                      Rename
-                    </Button>
-                    <Button
-                      variant="destructive"
-                      size="sm"
-                      type="button"
-                      disabled={
-                        busy ||
-                        !data.recent ||
-                        (!data.passwordAvailable &&
-                          key.origin === data.origin &&
-                          data.passkeys.filter((entry) => entry.origin === data.origin).length <= 1)
-                      }
-                      aria-label={`Remove ${key.name}`}
-                      onClick={() => {
+                    <form
+                      className="flex min-w-0 flex-wrap items-center gap-2"
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        const name = text(new FormData(event.currentTarget), "name");
                         act(async () => {
                           await request(
                             z.object({ saved: z.boolean() }),
                             `auth/passkeys/${encodeURIComponent(key.id)}`,
-                            { method: "DELETE" },
+                            { method: "PATCH", body: { name } },
                           );
                         });
                       }}
                     >
-                      Remove
-                    </Button>
-                  </form>
+                      <Input
+                        id={`passkey-${key.id}`}
+                        name="name"
+                        aria-label={`Name for ${key.name}`}
+                        key={key.name}
+                        defaultValue={key.name}
+                        required
+                        maxLength={100}
+                        disabled={busy || !data.recent}
+                        className="min-w-0"
+                      />
+                      <Button
+                        type="submit"
+                        size="sm"
+                        disabled={busy || !data.recent}
+                        aria-label={`Rename ${key.name}`}
+                      >
+                        Rename
+                      </Button>
+                      <Button
+                        variant="destructive"
+                        size="sm"
+                        type="button"
+                        disabled={
+                          busy ||
+                          !data.recent ||
+                          (!data.passwordAvailable &&
+                            key.origin === data.origin &&
+                            data.passkeys.filter((entry) => entry.origin === data.origin).length <=
+                              1)
+                        }
+                        aria-label={`Remove ${key.name}`}
+                        onClick={() => {
+                          act(async () => {
+                            await request(
+                              z.object({ saved: z.boolean() }),
+                              `auth/passkeys/${encodeURIComponent(key.id)}`,
+                              { method: "DELETE" },
+                            );
+                          });
+                        }}
+                      >
+                        Remove
+                      </Button>
+                    </form>
+                  </SettingsRow>
+                ))}
+              </SettingsGroup>
+            )}
+            {data.passkeys.length === 0 && <Text tone="muted">No passkeys</Text>}
+            <form
+              className="space-y-3"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const form = event.currentTarget;
+                const name = text(new FormData(form), "name");
+                act(async () => {
+                  await registerPasskey("session", name);
+                  form.reset();
+                });
+              }}
+            >
+              <SettingsGroup>
+                <SettingsRow label="Passkey name" htmlFor="new-passkey-name">
+                  <Input
+                    id="new-passkey-name"
+                    name="name"
+                    autoComplete="off"
+                    required
+                    maxLength={100}
+                    disabled={busy || !data.recent || !data.available}
+                  />
                 </SettingsRow>
-              ))}
-            </SettingsGroup>
-          )}
-          {data.passkeys.length === 0 && <Text tone="muted">No passkeys</Text>}
-          <form
-            className="space-y-3"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const form = event.currentTarget;
-              const name = text(new FormData(form), "name");
-              act(async () => {
-                await registerPasskey("session", name);
-                form.reset();
-              });
-            }}
-          >
-            <SettingsGroup>
-              <SettingsRow label="Passkey name" htmlFor="new-passkey-name">
-                <Input
-                  id="new-passkey-name"
-                  name="name"
-                  autoComplete="off"
-                  required
-                  maxLength={100}
-                  disabled={busy || !data.recent || !data.available}
-                />
-              </SettingsRow>
-            </SettingsGroup>
-            <Button type="submit" disabled={busy || !data.recent || !data.available}>
-              Add passkey
-            </Button>
-          </form>
-        </div>
+              </SettingsGroup>
+              <Button type="submit" disabled={busy || !data.recent || !data.available}>
+                Add passkey
+              </Button>
+            </form>
+          </div>
+        ) : (
+          <PasskeySettings data={data} busy={busy} act={act} />
+        )}
       </Section>
-      {!compact && (
-        <Section>
-          <SectionHeader inset>
-            <Heading level={2}>Account recovery</Heading>
-            <Text tone="muted">
-              If you lose access or change Flora&apos;s address, run the installed Flora binary on
-              the host with <code>-recover-account</code> and the service&apos;s{" "}
-              <code>-data-dir</code> and <code>-public-url</code>. Open the recovery link to replace
-              your sign-in methods.
-            </Text>
-          </SectionHeader>
-        </Section>
-      )}
     </SectionStack>
   );
 }

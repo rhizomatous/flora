@@ -70,7 +70,7 @@ test("sidebar and page topbars align while settings leave room for navigation", 
   await page.keyboard.press("Escape");
 
   await page.goto(`${base}/#settings`);
-  const heading = page.getByRole("heading", { name: "Installation settings", exact: true });
+  const heading = page.getByRole("heading", { name: "Settings", exact: true });
   await expect(heading).toBeVisible();
   await expect(page.locator(".florets-topbar")).toHaveCount(1);
   for (const width of [390, 700]) {

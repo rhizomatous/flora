@@ -80,7 +80,7 @@ type runtimeProviders struct {
 func (s *Service) Models(ctx context.Context, chatIDs ...string) ModelOptions {
 	credentials, err := s.Store.Credentials(ctx)
 	if err != nil || credentials.ProviderKey == "" || credentials.Model == "" {
-		return ModelOptions{Models: []ModelOption{}, Error: "Configure a model provider in installation settings."}
+		return ModelOptions{Models: []ModelOption{}, Error: "Configure a model provider on the Models page."}
 	}
 	if len(chatIDs) > 0 && chatIDs[0] != "" {
 		c, err := s.Store.Chat(ctx, chatIDs[0])
@@ -89,7 +89,7 @@ func (s *Service) Models(ctx context.Context, chatIDs ...string) ModelOptions {
 		}
 		credentials, err = s.Store.ProviderCredentials(ctx, c.Execution)
 		if err != nil {
-			return ModelOptions{Models: []ModelOption{}, Error: "Configure this chat's model provider in installation settings."}
+			return ModelOptions{Models: []ModelOption{}, Error: "Configure this chat's model provider on the Models page."}
 		}
 		return s.modelsForProvider(ctx, credentials, chatIDs...)
 	}
@@ -240,7 +240,7 @@ func (s *Service) SetChatModel(ctx context.Context, chatID string, selected stor
 func (s *Service) validateExecution(ctx context.Context, selected storage.Execution, attachments []string, chatIDs ...string) error {
 	credentials, err := s.Store.ProviderCredentials(ctx, selected)
 	if err != nil || credentials.ProviderKey == "" || credentials.Model == "" {
-		return &ControlError{Reason: "Configure this model provider in installation settings."}
+		return &ControlError{Reason: "Configure this model provider on the Models page."}
 	}
 	if !selected.Valid() {
 		return &ControlError{Reason: "Choose an available model."}

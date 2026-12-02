@@ -147,3 +147,77 @@ test("long passkey names fit wide and narrow settings with keyboard focus", asyn
     }
   }
 });
+
+test("Security manages passkeys in dialogs and restores keyboard focus", async ({ page, backend }, testInfo) => {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("WebAuthn.enable");
+  const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", { options: {
+    protocol: "ctap2", transport: "internal", hasResidentKey: true,
+    hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true,
+  } });
+  // Account management does not depend on connecting repositories or a provider.
+  await page.route("**/api/onboarding", (route) => route.fulfill({
+    contentType: "application/json", body: JSON.stringify({ started: true, completed: true, step: "project", projectID: "" }),
+  }));
+  await page.goto(`${backend.url}/#setup/fixture-installer-setup-secret-000000000000`);
+  await page.getByLabel("Passkey name", { exact: true }).fill("Original key");
+  await page.getByRole("button", { name: "Create administrator with passkey", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Workspace menu", exact: true })).toBeVisible();
+  await page.goto("/#settings/security");
+  await expect(page.getByRole("heading", { name: "Security", exact: true })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Remove Original key", exact: true })).toBeDisabled();
+  await expect(page.getByLabel("Passkey name", { exact: true })).toHaveCount(0);
+  const add = page.getByRole("region", { name: "Security", exact: true }).getByRole("button", { name: "Add passkey", exact: true });
+  await add.click();
+  let dialog = page.getByRole("dialog", { name: "Add passkey", exact: true });
+  await expect(dialog.getByLabel("Passkey name", { exact: true })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(add).toBeFocused();
+  await add.click();
+  const name = "Phone".repeat(20);
+  await dialog.getByLabel("Passkey name", { exact: true }).fill(name);
+  await dialog.getByRole("button", { name: "Add passkey", exact: true }).click();
+  await expect(dialog.getByRole("alert")).toContainText("already registered");
+  await expect(dialog.getByLabel("Passkey name", { exact: true })).toHaveValue(name);
+  await cdp.send("WebAuthn.clearCredentials", { authenticatorId });
+  await dialog.getByRole("button", { name: "Add passkey", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(add).toBeFocused();
+  const rename = page.getByRole("button", { name: `Rename ${name}`, exact: true });
+  for (const width of [1440, 375]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const theme of ["dark", "light"]) {
+      await page.evaluate((dark) => { document.documentElement.classList.toggle("dark", dark); }, theme === "dark");
+      await expect(rename).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      for (const row of await page.getByRole("list", { name: "Passkeys", exact: true }).getByRole("listitem").all()) {
+        expect(await row.evaluate((node) => {
+          const title = node.querySelector('[data-slot="item-title"]');
+          const actions = node.querySelector('[data-slot="item-actions"]');
+          if (!title || !actions) return false;
+          const a = title.getBoundingClientRect(), b = actions.getBoundingClientRect();
+          return title.scrollWidth <= title.clientWidth && (a.right <= b.left || a.bottom <= b.top);
+        })).toBe(true);
+      }
+      await page.screenshot({ animations: "disabled", path: testInfo.outputPath(`security-${width}-${theme}.png`) });
+    }
+  }
+  await rename.click();
+  dialog = page.getByRole("dialog", { name: "Rename passkey", exact: true });
+  await dialog.getByLabel("Passkey name", { exact: true }).fill("Travel key");
+  await page.route("**/api/auth/passkeys/*", async (route) => {
+    if (route.request().method() === "PATCH") await route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "Could not rename passkey." }) });
+    else await route.continue();
+  });
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Could not rename");
+  await expect(dialog.getByLabel("Passkey name", { exact: true })).toHaveValue("Travel key");
+  await page.unroute("**/api/auth/passkeys/*");
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Rename Travel key", exact: true })).toBeFocused();
+  await page.getByRole("button", { name: "Remove Travel key", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Rename Travel key", exact: true })).toHaveCount(0);
+  await expect(add).toBeFocused();
+  await expect(page.getByRole("button", { name: "Remove Original key", exact: true })).toBeDisabled();
+});

@@ -1,12 +1,23 @@
 import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 
-import { Button, Heading, Section, SectionStack, Text } from "@flora/florets";
+import {
+  Alert,
+  Button,
+  ChevronRightIcon,
+  Heading,
+  Section,
+  SectionHeader,
+  SectionStack,
+  SettingsGroup,
+  Text,
+} from "@flora/florets";
 
 import { AccountSettings } from "./account-settings";
 import { EnvironmentEditor } from "./environment";
 import { PageTitle, PageTopbar } from "./page-frame";
-import { readPreferences } from "./preferences";
-import { request } from "./request";
+import type { EditablePreferences } from "./preferences";
+import { errorMessage, isExpired, request } from "./request";
 import { PreferenceFields } from "./settings";
 import {
   settingsSchema,
@@ -15,116 +26,223 @@ import {
   type Diagnostic,
 } from "./settings-schemas";
 
-/** Edits account settings and installation preferences. */
-export function Installation({
-  settings,
-  busy,
-  run,
-  onSaved,
-}: {
-  settings: Settings;
-  busy: boolean;
-  run: (task: () => Promise<void>, fallback: string) => Promise<void>;
-  onSaved: (settings: Settings) => void;
-}) {
+const pages = [
+  {
+    label: "Preferences",
+    entries: [
+      { title: "General", path: "settings/general" },
+      { title: "Security", path: "settings/security" },
+    ],
+  },
+  {
+    label: "Workspace",
+    entries: [
+      { title: "Chat defaults", path: "settings/chats" },
+      { title: "Environment variables", path: "settings/environment" },
+      { title: "Connections", path: "connections" },
+      { title: "Models", path: "models" },
+      { title: "MCP servers", path: "mcps" },
+      { title: "Projects", path: "projects" },
+    ],
+  },
+  { label: "Administration", entries: [{ title: "System", path: "settings/system" }] },
+];
+
+function SettingsDirectory() {
+  return (
+    <nav aria-label="Settings pages">
+      <SectionStack>
+        {pages.map((group) => (
+          <Section key={group.label}>
+            <SectionHeader inset>
+              <Heading level={2}>{group.label}</Heading>
+            </SectionHeader>
+            <SettingsGroup>
+              {group.entries.map((entry) => (
+                <a
+                  key={entry.path}
+                  href={`#${entry.path}`}
+                  className="flex min-h-12 items-center justify-between gap-4 px-4 py-3 text-sm hover:bg-control-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                >
+                  {entry.title}
+                  <ChevronRightIcon aria-hidden="true" className="size-4 text-muted-foreground" />
+                </a>
+              ))}
+            </SettingsGroup>
+          </Section>
+        ))}
+      </SectionStack>
+    </nav>
+  );
+}
+
+function Diagnostics({ onExpired }: { onExpired: () => void }) {
   const [diagnostics, setDiagnostics] = useState<Diagnostic[]>();
-  const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
-    heading.current?.focus();
-  }, []);
-
-  function save(event: React.SubmitEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const fields = new FormData(event.currentTarget);
-    void run(async () => {
-      onSaved(
-        await request(settingsSchema, "settings", {
-          method: "PUT",
-          body: { preferences: readPreferences(fields) },
-        }),
-      );
-      setDiagnostics(undefined);
-    }, "Could not save preferences.");
-  }
-
-  function diagnose() {
-    void run(async () => {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function diagnose() {
+    setBusy(true);
+    setError("");
+    try {
       setDiagnostics(
         await request(diagnosticSchema.array(), "settings/diagnostics", {
           method: "POST",
           body: {},
         }),
       );
-    }, "Dependency check failed.");
+    } catch (cause) {
+      setError(errorMessage(cause, "Could not check dependencies."));
+      if (isExpired(cause)) onExpired();
+    } finally {
+      setBusy(false);
+    }
   }
+  return (
+    <Section>
+      <SectionHeader inset className="flex-row flex-wrap items-center justify-between gap-3">
+        <Heading level={2}>Dependency checks</Heading>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={busy}
+          onClick={() => {
+            void diagnose();
+          }}
+        >
+          {busy ? "Checking…" : "Check dependencies"}
+        </Button>
+      </SectionHeader>
+      {error && (
+        <Alert role="alert" variant="destructive">
+          {error}
+        </Alert>
+      )}
+      <div aria-live="polite" aria-busy={busy}>
+        {diagnostics && (
+          <SettingsGroup>
+            {diagnostics.map((item) => (
+              <div key={item.name} className="space-y-1 px-4 py-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                  <span className="font-medium">{item.name}</span>
+                  <span className={item.ok ? "text-muted-foreground" : "text-destructive"}>
+                    {item.ok ? "OK" : "Needs attention"}
+                  </span>
+                </div>
+                {!item.ok && <Text tone="muted">{item.message}</Text>}
+              </div>
+            ))}
+          </SettingsGroup>
+        )}
+      </div>
+    </Section>
+  );
+}
 
+export function Installation({
+  path,
+  settings,
+  busy,
+  run,
+  onSaved,
+  onExpired,
+}: {
+  path: string;
+  settings: Settings;
+  busy: boolean;
+  run: (task: () => Promise<void>, fallback: string) => Promise<void>;
+  onSaved: (settings: Settings) => void;
+  onExpired: () => void;
+}) {
+  const entry = pages.flatMap((group) => group.entries).find((item) => item.path === path);
+  const title = entry?.title ?? "Settings";
+  const heading = useRef<HTMLHeadingElement>(null);
+  const [draft, setDraft] = useState<{
+    [K in keyof EditablePreferences]?: EditablePreferences[K] | undefined;
+  }>({});
+  const [baseline, setBaseline] = useState(settings.preferences);
+  const [revision, setRevision] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const page = path.slice("settings/".length);
+  const editable =
+    page === "general" || page === "security" || page === "chats" || page === "system";
+  useEffect(() => {
+    heading.current?.focus();
+  }, []);
+  function change<K extends keyof EditablePreferences>(name: K, value: EditablePreferences[K]) {
+    setDraft((previous) => ({ ...previous, [name]: value === baseline[name] ? undefined : value }));
+  }
+  const dirty = Object.values(draft).some((value) => value !== undefined);
+
+  async function save() {
+    setSaving(true);
+    setError("");
+    try {
+      const next = await request(settingsSchema, "settings/preferences", {
+        method: "PATCH",
+        body: draft,
+      });
+      onSaved(next);
+      setBaseline(next.preferences);
+      setDraft({});
+      setRevision((value) => value + 1);
+      toast.success("Settings saved", { toasterId: "chat-organization" });
+    } catch (cause) {
+      setError(errorMessage(cause, "Could not save settings."));
+      if (isExpired(cause)) onExpired();
+    } finally {
+      setSaving(false);
+    }
+  }
   return (
     <section aria-labelledby="settings-heading">
       <PageTopbar>
-        <PageTitle ref={heading} tabIndex={-1} id="settings-heading">
-          Installation settings
+        <PageTitle
+          ref={heading}
+          tabIndex={-1}
+          id="settings-heading"
+          parents={entry ? [{ label: "Settings", href: "#settings" }] : []}
+        >
+          {title}
         </PageTitle>
+        {editable && (
+          <Button type="submit" form="settings-form" size="sm" disabled={saving || busy || !dirty}>
+            {saving ? "Saving…" : "Save"}
+          </Button>
+        )}
       </PageTopbar>
-      <nav aria-label="Settings pages" className="mt-3 flex flex-wrap gap-4 text-sm">
-        <a href="#connections" className="underline">
-          Connections
-        </a>
-        <a href="#models" className="underline">
-          Models
-        </a>
-        <a href="#mcps" className="underline">
-          MCP servers
-        </a>
-      </nav>
-      <SectionStack className="mt-6">
-        <AccountSettings busy={busy} run={run} />
-        <Section>
+      <SectionStack>
+        {!entry && <SettingsDirectory />}
+        {page === "security" && <AccountSettings busy={busy} run={run} />}
+        {editable && (
           <form
-            aria-label="Installation preferences"
-            className="space-y-4"
+            id="settings-form"
+            aria-label={`${title} settings`}
             onSubmit={(event) => {
-              save(event);
+              event.preventDefault();
+              if (!saving && dirty) void save();
             }}
           >
+            {error && (
+              <Alert role="alert" variant="destructive" className="mb-4">
+                {error}
+              </Alert>
+            )}
             <PreferenceFields
-              value={settings.preferences}
-              busy={busy}
+              key={revision}
+              page={page}
+              value={baseline}
+              busy={busy || saving}
               override={settings.maxRunningOverride}
+              onChange={change}
             />
-            <Button type="submit" disabled={busy}>
-              Save preferences
-            </Button>
           </form>
-        </Section>
-      </SectionStack>
-      <div className="mt-7">
-        <EnvironmentEditor path="settings/environment" />
-      </div>
-      <section
-        className="mt-7 space-y-3 border-t border-border pt-5"
-        aria-labelledby="diagnostics-heading"
-      >
-        <Heading level={2} id="diagnostics-heading">
-          Dependency checks
-        </Heading>
-        <Button type="button" disabled={busy} onClick={diagnose}>
-          Check dependencies
-        </Button>
-        {diagnostics !== undefined && (
-          <ul aria-live="polite" className="space-y-3 text-sm">
-            {diagnostics.map((d) => (
-              <li key={d.name}>
-                <strong>
-                  {d.name}: {d.ok ? "OK" : "Needs attention"}
-                </strong>
-                <Text tone="muted" className="mt-1">
-                  {d.message}
-                </Text>
-              </li>
-            ))}
-          </ul>
         )}
-      </section>
+        {page === "environment" && (
+          <EnvironmentEditor path="settings/environment" title="Variables" />
+        )}
+        {page === "system" && <Diagnostics onExpired={onExpired} />}
+      </SectionStack>
     </section>
   );
 }
