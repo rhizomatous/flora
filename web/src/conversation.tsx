@@ -205,6 +205,11 @@ export function WorkSummary({
   const now = useActivityClock(active && timing !== undefined);
   const failures = steps.filter((step) => isFailedPart(step.part)).length;
   const editedFiles = countEditedFiles(history);
+  const subagentCount = new Set(
+    steps
+      .map((step) => subagentSession(step.part))
+      .filter((id): id is string => id !== undefined && id !== ""),
+  ).size;
   const actionCount = groupedHistory.filter(
     (item) => item.kind === "group" || item.step.part.type !== "reasoning",
   ).length;
@@ -227,8 +232,8 @@ export function WorkSummary({
                   {stepCount} {stepCount === 1 ? "step" : "steps"}
                   {editedFiles > 0 &&
                     ` · ${editedFiles} ${editedFiles === 1 ? "file" : "files"} edited`}
-                  {steps.some((step) => subagentSession(step.part) !== undefined) &&
-                    " · Subagent activity"}
+                  {subagentCount > 0 &&
+                    ` · ${subagentCount} ${subagentCount === 1 ? "subagent" : "subagents"}`}
                   {failures > 0 && (
                     <>
                       {" · "}
