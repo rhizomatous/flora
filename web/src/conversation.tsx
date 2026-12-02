@@ -231,12 +231,12 @@ export function WorkSummary({
                 <TraceDescription>
                   {stepCount} {stepCount === 1 ? "step" : "steps"}
                   {editedFiles > 0 &&
-                    ` · ${editedFiles} ${editedFiles === 1 ? "file" : "files"} edited`}
+                    `, ${editedFiles} ${editedFiles === 1 ? "file" : "files"} edited`}
                   {subagentCount > 0 &&
-                    ` · ${subagentCount} ${subagentCount === 1 ? "subagent" : "subagents"}`}
+                    `, ${subagentCount} ${subagentCount === 1 ? "subagent" : "subagents"}`}
                   {failures > 0 && (
                     <>
-                      {" · "}
+                      {", "}
                       <span className="inline-flex items-center gap-1 text-destructive">
                         {failures} failed
                         <CrossCircledIcon aria-hidden="true" className="size-3.5 shrink-0" />
