@@ -44,6 +44,22 @@ const versionTools = new Set([
   "wget",
 ]);
 
+const packageRunners = new Set(["bun", "npm", "pnpm", "yarn"]);
+const packageExecRunners = new Set(["bunx", "npx"]);
+const checkRunners = new Set([
+  "vitest",
+  "jest",
+  "pytest",
+  "oxlint",
+  "eslint",
+  "stylelint",
+  "tsc",
+  "oxfmt",
+  "prettier",
+]);
+const checkScriptPattern = /^(?:lint|typecheck|test|format(?::check)?|check|build)(?::\S+)?$/u;
+const readOnlyGitSubcommands = new Set(["status", "diff", "log", "rev-parse", "branch", "show"]);
+
 /** Resolves workspace-relative `../` paths emitted by the runtime back into absolute container paths. */
 export function resolveContainerPath(raw: string): string {
   const trimmed = raw.trim();
@@ -71,6 +87,50 @@ export function formatWorkspacePath(raw: string): string {
   if (resolved === "/home/flora") return "~";
   if (resolved.startsWith("/home/flora/")) return `~/${resolved.slice("/home/flora/".length)}`;
   return resolved;
+}
+
+/**
+ * Extracts a leading bold headline (`**Heading**`) from reasoning summaries so the row trigger
+ * displays the phase title instead of a generic label and the body does not repeat it.
+ */
+export function parseReasoningSummary(text: string): { headline?: string; body: string } {
+  const trimmed = text.trim();
+  const match = /^\*\*([^\n*]+?)\*\*(?:\s*\n+([\s\S]*))?$/u.exec(trimmed);
+  if (match?.[1] === undefined) return { body: trimmed };
+  const headline = match[1].trim();
+  if (headline === "") return { body: trimmed };
+  return { headline, body: (match[2] ?? "").trim() };
+}
+
+/** Extracts edited workspace-relative paths from `apply_patch`, `edit`, and `write` tool parts. */
+export function editedFilesFromPart(part: Part): string[] {
+  if (part.type !== "tool") return [];
+  if (part.tool === "apply_patch") {
+    const source = `${part.state?.title ?? ""}\n${part.state?.output ?? ""}`;
+    const files: string[] = [];
+    for (const line of source.split("\n")) {
+      const match = /^[AMDR]\s+(\S.*)$/u.exec(line.trim());
+      if (match?.[1] !== undefined) files.push(formatWorkspacePath(match[1].trim()));
+    }
+    if (files.length > 0) return [...new Set(files)];
+  }
+  if (part.tool === "edit" || part.tool === "write") {
+    const { filePath } = toolDisplayInputSchema.parse(part.state?.input);
+    if (filePath !== undefined && filePath.trim() !== "") {
+      return [formatWorkspacePath(filePath)];
+    }
+  }
+  return [];
+}
+
+/** Counts unique edited files across all completed edit steps in a work group. */
+export function countEditedFiles(steps: readonly { part: Part }[]): number {
+  const files = new Set<string>();
+  for (const { part } of steps) {
+    if (!isCompletedWithoutError(part)) continue;
+    for (const file of editedFilesFromPart(part)) files.add(file);
+  }
+  return files.size;
 }
 
 function fileToolPath(part: Part): string | undefined {
@@ -121,13 +181,31 @@ function stripLeadingShellWrappers(segment: string): string {
   return rest.replaceAll(/\s+\d*>&\d+|\s+\d*>>?\s*\S+/gu, "").trim();
 }
 
+function splitBinaryAndArgs(segment: string): { binary: string; args: string } | undefined {
+  const match = /^(\S+)(?:\s+([\s\S]*))?$/u.exec(segment);
+  if (match?.[1] === undefined) return undefined;
+  const binary = match[1].split("/").at(-1) ?? "";
+  return { binary, args: (match[2] ?? "").trim() };
+}
+
+function isNeutralSegment(segment: string): boolean {
+  return segment === "" || /^(?:cd(?:\s+\S+)?|export\s+|set\s+|true|:)$/u.test(segment);
+}
+
+function splitShellSegments(command: string): string[] {
+  return command
+    .trim()
+    .split(/\s*(?:&&|\|\||;|\n)\s*/u)
+    .map((part) => part.trim())
+    .filter((part) => part !== "");
+}
+
 function isEnvironmentShellSegment(rawSegment: string): boolean {
   const segment = stripLeadingShellWrappers(rawSegment);
-  if (segment === "" || segment === "true" || segment === ":") return true;
+  if (isNeutralSegment(segment)) return true;
   if (/(?<!\|)\|(?!\|)/u.test(segment)) {
     return /^curl\b.*bun\.sh\/install\b.*\|\s*(?:ba)?sh\b/u.test(segment);
   }
-  if (/^cd(?:\s+\S+)?$/u.test(segment)) return true;
 
   // Environment inspection commands.
   if (/^(?:command\s+-v|which|type|uname|id|env|printenv|whoami|pwd|arch)(?:\s|$)/u.test(segment)) {
@@ -144,22 +222,33 @@ function isEnvironmentShellSegment(rawSegment: string): boolean {
     return true;
   }
 
-  // Runtime/tool version checks such as `bun --version` or `gh --version`.
-  const versionMatch = /^(\S+)\s+(?:--version|-v|-V|version)$/u.exec(segment);
-  if (versionMatch?.[1] !== undefined) {
-    const binary = versionMatch[1].split("/").at(-1) ?? "";
-    if (versionTools.has(binary)) return true;
+  const parsed = splitBinaryAndArgs(segment);
+  if (parsed === undefined) return false;
+  const { binary, args } = parsed;
+
+  // Runtime/tool version checks (`bun --version`, `/home/flora/.bun/bin/bunx playwright --version`).
+  if (/^(?:--version|-v|-V|version)$/u.test(args) && versionTools.has(binary)) return true;
+  if (
+    (packageExecRunners.has(binary) && /^(?:\S+)\s+(?:--version|-v|-V|version)$/u.test(args)) ||
+    (binary === "bun" && /^x\s+\S+\s+(?:--version|-v|-V|version)$/u.test(args))
+  ) {
+    return true;
   }
 
   // Package, runtime, and browser installation commands.
-  if (/^(?:apk\s+add|apt-get\s+(?:update|install)|apt\s+install)(?:\s|$)/u.test(segment)) {
+  if (binary === "apk" && /^add(?:\s|$)/u.test(args)) return true;
+  if ((binary === "apt-get" || binary === "apt") && /^(?:update|install)(?:\s|$)/u.test(args)) {
     return true;
   }
-  if (/^(?:npm|pnpm|yarn|bun)\s+(?:ci|install|i)(?:\s|$)/u.test(segment)) return true;
-  if (/^(?:(?:bunx|npx|bun\s+x)\s+)?playwright\s+install(?:-deps)?(?:\s|$)/u.test(segment)) {
+  if (packageRunners.has(binary) && /^(?:ci|install|i)(?:\s|$)/u.test(args)) return true;
+  if (
+    (binary === "playwright" && /^install(?:-deps)?(?:\s|$)/u.test(args)) ||
+    (packageExecRunners.has(binary) && /^playwright\s+install(?:-deps)?(?:\s|$)/u.test(args)) ||
+    (binary === "bun" && /^x\s+playwright\s+install(?:-deps)?(?:\s|$)/u.test(args))
+  ) {
     return true;
   }
-  if (/^curl\b.*bun\.sh\/install\b/u.test(segment)) return true;
+  if (binary === "curl" && /bun\.sh\/install\b/u.test(args)) return true;
 
   return false;
 }
@@ -167,7 +256,6 @@ function isEnvironmentShellSegment(rawSegment: string): boolean {
 function isEnvironmentBashCommand(command: string): boolean {
   const trimmed = command.trim();
   if (trimmed === "") return false;
-  // Commands running scripts, git operations, or project checks stay at top level.
   if (
     /\b(?:git|vitest|jest|pytest|oxlint|eslint|stylelint|tsc|oxfmt|prettier|next|vite|cargo|go\s+test|gh\s+pr|gh\s+issue)\b/u.test(
       trimmed,
@@ -175,20 +263,70 @@ function isEnvironmentBashCommand(command: string): boolean {
   ) {
     return false;
   }
-  const segments = trimmed
-    .split(/\s*(?:&&|\|\||;|\n)\s*/u)
-    .map((part) => part.trim())
-    .filter((part) => part !== "");
+  const segments = splitShellSegments(trimmed);
   if (segments.length === 0) return false;
   let hasActionableSegment = false;
   for (const segment of segments) {
     if (!isEnvironmentShellSegment(segment)) return false;
-    if (!/^(?:cd(?:\s+\S+)?|export\s+|set\s+|true|:)$/u.test(segment)) {
-      hasActionableSegment = true;
-    }
+    if (!isNeutralSegment(stripLeadingShellWrappers(segment))) hasActionableSegment = true;
   }
   return hasActionableSegment;
 }
+
+function isCheckShellSegment(rawSegment: string): boolean {
+  const segment = stripLeadingShellWrappers(rawSegment);
+  if (isNeutralSegment(segment)) return true;
+  if (/(?<!\|)\|(?!\|)/u.test(segment)) return false;
+  const parsed = splitBinaryAndArgs(segment);
+  if (parsed === undefined) return false;
+  const { binary, args } = parsed;
+  if (checkRunners.has(binary)) return true;
+  if (binary === "go" && /^(?:test|vet|build)(?:\s|$)/u.test(args)) return true;
+  if (binary === "cargo" && /^(?:test|check|clippy|build)(?:\s|$)/u.test(args)) return true;
+  if (packageRunners.has(binary)) {
+    const script = /^(?:run\s+)?(\S+)/u.exec(args)?.[1];
+    if (script !== undefined && checkScriptPattern.test(script)) return true;
+  }
+  if (packageExecRunners.has(binary)) {
+    const tool = /^(\S+)/u.exec(args)?.[1];
+    if (tool !== undefined && checkRunners.has(tool)) return true;
+  }
+  return false;
+}
+
+function isCheckBashCommand(command: string): boolean {
+  const segments = splitShellSegments(command);
+  if (segments.length === 0) return false;
+  let hasActionableSegment = false;
+  for (const segment of segments) {
+    if (!isCheckShellSegment(segment)) return false;
+    if (!isNeutralSegment(stripLeadingShellWrappers(segment))) hasActionableSegment = true;
+  }
+  return hasActionableSegment;
+}
+
+function isReadOnlyGitSegment(rawSegment: string): boolean {
+  const segment = stripLeadingShellWrappers(rawSegment);
+  if (isNeutralSegment(segment)) return true;
+  if (/(?<!\|)\|(?!\|)/u.test(segment)) return false;
+  const parsed = splitBinaryAndArgs(segment);
+  if (parsed?.binary !== "git") return false;
+  const subcommand = /^(\S+)/u.exec(parsed.args)?.[1];
+  return subcommand !== undefined && readOnlyGitSubcommands.has(subcommand);
+}
+
+function isReadOnlyGitBashCommand(command: string): boolean {
+  const segments = splitShellSegments(command);
+  if (segments.length === 0) return false;
+  let hasActionableSegment = false;
+  for (const segment of segments) {
+    if (!isReadOnlyGitSegment(segment)) return false;
+    if (!isNeutralSegment(stripLeadingShellWrappers(segment))) hasActionableSegment = true;
+  }
+  return hasActionableSegment;
+}
+
+export type WorkGroupKind = "exploration" | "checks" | "git" | "environment";
 
 /** Identifies completed container probing and runtime installation steps that can collapse together. */
 export function isEnvironmentSetupPart(part: Part): boolean {
@@ -204,32 +342,77 @@ export function isEnvironmentSetupPart(part: Part): boolean {
   return false;
 }
 
+/** Classifies a completed low-level step into a collapsible burst category, or undefined if it should stay standalone. */
+export function workStepGroupKind(part: Part): WorkGroupKind | undefined {
+  if (!isCompletedWithoutError(part)) return undefined;
+  if (isEnvironmentSetupPart(part)) return "environment";
+  if (fileTools.has(part.tool ?? "")) return "exploration";
+  if (part.tool === "bash") {
+    const { command } = toolDisplayInputSchema.parse(part.state?.input);
+    if (command === undefined) return undefined;
+    if (isCheckBashCommand(command)) return "checks";
+    if (isReadOnlyGitBashCommand(command)) return "git";
+  }
+  return undefined;
+}
+
+export function workGroupLabel(kind: WorkGroupKind, steps: readonly { part: Part }[]): string {
+  if (kind === "environment") return "Environment setup";
+  if (kind === "checks") return `Ran ${steps.length} checks`;
+  if (kind === "git") return "Checked repository state";
+  const reads = steps.filter(({ part }) => part.tool === "read").length;
+  const globs = steps.filter(({ part }) => part.tool === "glob" || part.tool === "list").length;
+  const greps = steps.filter(({ part }) => part.tool === "grep").length;
+  if (reads === steps.length) return `Read ${reads} files`;
+  if (globs === steps.length) return `Listed ${globs} directories`;
+  if (greps === steps.length) return `Searched ${greps} times`;
+  const parts: string[] = [];
+  if (reads > 0) parts.push(`Read ${reads} ${reads === 1 ? "file" : "files"}`);
+  if (globs > 0) parts.push(`listed ${globs} ${globs === 1 ? "directory" : "directories"}`);
+  if (greps > 0) parts.push(`searched ${greps} ${greps === 1 ? "time" : "times"}`);
+  const summary = parts.join(", ");
+  const initial = summary.charAt(0);
+  return initial === ""
+    ? `Explored ${steps.length} items`
+    : initial.toUpperCase() + summary.slice(1);
+}
+
 export type WorkHistoryItem<Step extends { id: string; part: Part }> =
   | { kind: "step"; step: Step }
-  | { kind: "environment"; id: string; steps: Step[] };
+  | { kind: "group"; groupKind: WorkGroupKind; id: string; steps: Step[] };
 
-/** Collapses runs of two or more consecutive environment setup steps into one expandable group. */
+/** Collapses runs of two or more consecutive steps of the same low-level kind into one expandable group. */
 export function groupWorkHistory<Step extends { id: string; part: Part }>(
   steps: Step[],
 ): WorkHistoryItem<Step>[] {
   const items: WorkHistoryItem<Step>[] = [];
   let buffer: Step[] = [];
+  let bufferKind: WorkGroupKind | undefined;
   function flush() {
     if (buffer.length === 0) return;
     const first = buffer[0];
-    if (buffer.length >= 2 && first !== undefined) {
-      items.push({ kind: "environment", id: `env:${first.id}`, steps: buffer });
+    if (buffer.length >= 2 && first !== undefined && bufferKind !== undefined) {
+      items.push({
+        kind: "group",
+        groupKind: bufferKind,
+        id: `${bufferKind}:${first.id}`,
+        steps: buffer,
+      });
     } else {
       for (const step of buffer) items.push({ kind: "step", step });
     }
     buffer = [];
+    bufferKind = undefined;
   }
   for (const step of steps) {
-    if (isEnvironmentSetupPart(step.part)) {
-      buffer.push(step);
-    } else {
+    const kind = workStepGroupKind(step.part);
+    if (kind === undefined) {
       flush();
       items.push({ kind: "step", step });
+    } else {
+      if (kind !== bufferKind) flush();
+      bufferKind = kind;
+      buffer.push(step);
     }
   }
   flush();

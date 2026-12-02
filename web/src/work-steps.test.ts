@@ -4,11 +4,15 @@ import { test } from "vitest";
 
 import type { Part } from "./chat-schemas.ts";
 import {
+  countEditedFiles,
+  editedFilesFromPart,
   formatWorkspacePath,
   groupWorkHistory,
   isEnvironmentSetupPart,
   isInternalPlumbingPart,
+  parseReasoningSummary,
   resolveContainerPath,
+  workGroupLabel,
 } from "./work-steps.ts";
 
 function completedTool(tool: string, input: Record<string, unknown>, title?: string): Part {
@@ -35,6 +39,35 @@ test("container paths resolve cleanly without escaping workspace with relative p
   assert.equal(formatWorkspacePath("/workspace"), "workspace");
   assert.equal(formatWorkspacePath("/workspace/css/tokens.css"), "css/tokens.css");
   assert.equal(formatWorkspacePath("css/tokens.css"), "css/tokens.css");
+});
+
+test("reasoning summaries extract leading bold headlines and keep plain thoughts intact", () => {
+  assert.deepEqual(
+    parseReasoningSummary("**Deciding on a green palette**\n\nUse forest and sage tokens."),
+    { headline: "Deciding on a green palette", body: "Use forest and sage tokens." },
+  );
+  assert.deepEqual(parseReasoningSummary("**Checking styles**"), {
+    headline: "Checking styles",
+    body: "",
+  });
+  assert.deepEqual(parseReasoningSummary("Inspecting package files first."), {
+    body: "Inspecting package files first.",
+  });
+});
+
+test("edited file extraction handles apply_patch, edit, and write tools", () => {
+  const patch = completedTool(
+    "apply_patch",
+    {},
+    "Success. Updated the following files:\nM css/tokens.css\nM app/page.module.css\nA public/icon.svg",
+  );
+  assert.deepEqual(editedFilesFromPart(patch), [
+    "css/tokens.css",
+    "app/page.module.css",
+    "public/icon.svg",
+  ]);
+  const edit = completedTool("edit", { filePath: "/workspace/css/tokens.css" });
+  assert.equal(countEditedFiles([{ part: patch }, { part: edit }]), 3);
 });
 
 test("internal Flora metadata reads are detected only when completed without error", () => {
@@ -74,7 +107,7 @@ test("internal Flora metadata reads are detected only when completed without err
   );
 });
 
-test("environment setup classifier matches runtime probes and installers while keeping project checks visible", () => {
+test("environment setup classifier matches full-path installers and probes while keeping project checks visible", () => {
   assert.equal(
     isEnvironmentSetupPart(completedTool("read", { filePath: "/home/flora/.bun" })),
     true,
@@ -95,8 +128,10 @@ test("environment setup classifier matches runtime probes and installers while k
     "command -v bun node npm",
     "which curl wget",
     "command -v bun || curl -fsSL https://bun.sh/install | bash",
-    "export PATH=$HOME/.bun/bin:$PATH && bun install --frozen-lockfile",
-    "bun x playwright install chromium",
+    "/home/flora/.bun/bin/bun install --frozen-lockfile",
+    "/home/flora/.bun/bin/bunx playwright --version",
+    "/home/flora/.bun/bin/bun x playwright --version",
+    "/home/flora/.bun/bin/bun x playwright install chromium",
     "sudo apk add --no-cache chromium",
     "mkdir -p /tmp/shots && ls -la /tmp/shots",
   ]) {
@@ -104,9 +139,9 @@ test("environment setup classifier matches runtime probes and installers while k
   }
   for (const command of [
     "bun run lint",
-    "bun run typecheck",
+    "/home/flora/.bun/bin/bun run typecheck",
     "npx vitest run",
-    "bun run build",
+    "/home/flora/.bun/bin/bun run build",
     "git status --short",
     "gh pr create --fill",
     "node /tmp/capture.mjs",
@@ -115,23 +150,47 @@ test("environment setup classifier matches runtime probes and installers while k
   }
 });
 
-test("consecutive environment setup steps collapse into one group while isolated steps stay flat", () => {
+test("consecutive exploration, check, git, and environment steps collapse while failures stay standalone", () => {
+  const failedLint: Part = {
+    type: "tool",
+    tool: "bash",
+    state: { status: "error", error: "Lint failed", input: { command: "bun run lint" } },
+  };
   const steps = [
-    { id: "1", part: completedTool("bash", { command: "command -v bun" }) },
-    { id: "2", part: completedTool("read", { filePath: "/workspace/flake.nix" }) },
-    { id: "3", part: completedTool("read", { filePath: "/home/flora/.bun" }) },
-    { id: "4", part: completedTool("bash", { command: "which curl" }) },
+    { id: "r1", part: completedTool("read", { filePath: "/workspace/package.json" }) },
+    { id: "g1", part: completedTool("glob", { path: "/workspace/app" }) },
+    { id: "r2", part: completedTool("read", { filePath: "/workspace/css/tokens.css" }) },
+    { id: "c1", part: completedTool("bash", { command: "/home/flora/.bun/bin/bun run lint" }) },
     {
-      id: "5",
-      part: completedTool("bash", { command: "curl -fsSL https://bun.sh/install | bash" }),
+      id: "c2",
+      part: completedTool("bash", { command: "/home/flora/.bun/bin/bun run typecheck" }),
     },
-    { id: "6", part: completedTool("bash", { command: "bun run test" }) },
+    { id: "c3", part: failedLint },
+    { id: "git1", part: completedTool("bash", { command: "git status --short" }) },
+    { id: "git2", part: completedTool("bash", { command: "git diff --stat" }) },
+    { id: "env1", part: completedTool("read", { filePath: "/home/flora/.bun" }) },
+    {
+      id: "env2",
+      part: completedTool("bash", {
+        command: "/home/flora/.bun/bin/bun install --frozen-lockfile",
+      }),
+    },
+    { id: "solo", part: completedTool("read", { filePath: "/workspace/README.md" }) },
   ];
   const grouped = groupWorkHistory(steps);
   assert.deepEqual(
     grouped.map((item) =>
-      item.kind === "environment" ? `env:${item.steps.length}` : item.step.id,
+      item.kind === "group"
+        ? `${item.groupKind}:${workGroupLabel(item.groupKind, item.steps)}`
+        : item.step.id,
     ),
-    ["1", "2", "env:3", "6"],
+    [
+      "exploration:Read 2 files, listed 1 directory",
+      "checks:Ran 2 checks",
+      "c3",
+      "git:Checked repository state",
+      "environment:Environment setup",
+      "solo",
+    ],
   );
 });

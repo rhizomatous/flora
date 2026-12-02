@@ -169,7 +169,13 @@ test("empty reasoning, superseded todos, and container plumbing are filtered or 
         messages: [
           message("user", [{ type: "text", text: "Update the site" }], "user"),
           message("work", [
-            { id: "r0", type: "reasoning", text: "", time: { start: 0, end: 4000 } },
+            { id: "r0", type: "reasoning", text: "", time: { start: 0, end: 2000 } },
+            {
+              id: "r1",
+              type: "reasoning",
+              text: "**Deciding on a green palette**\n\nUsing `tokens.css` for the theme.",
+              time: { start: 2000, end: 4000 },
+            },
             {
               id: "meta",
               type: "tool",
@@ -192,6 +198,39 @@ test("empty reasoning, superseded todos, and container plumbing are filtered or 
               },
             },
             {
+              id: "read1",
+              type: "tool",
+              tool: "read",
+              state: {
+                status: "completed",
+                title: "css/tokens.css",
+                input: { filePath: "/workspace/css/tokens.css" },
+                time: { start: 4200, end: 4300 },
+              },
+            },
+            {
+              id: "glob1",
+              type: "tool",
+              tool: "glob",
+              state: {
+                status: "completed",
+                title: "app",
+                input: { path: "/workspace/app" },
+                time: { start: 4300, end: 4400 },
+              },
+            },
+            {
+              id: "patch1",
+              type: "tool",
+              tool: "apply_patch",
+              state: {
+                status: "completed",
+                title: "Success. Updated the following files:\nM css/tokens.css\nM app/layout.tsx",
+                input: {},
+                time: { start: 4400, end: 4600 },
+              },
+            },
+            {
               id: "env1",
               type: "tool",
               tool: "read",
@@ -199,7 +238,7 @@ test("empty reasoning, superseded todos, and container plumbing are filtered or 
                 status: "completed",
                 title: "../home/flora/.bun",
                 input: { filePath: "/home/flora/.bun" },
-                time: { start: 4200, end: 4500 },
+                time: { start: 4600, end: 4800 },
               },
             },
             {
@@ -208,9 +247,31 @@ test("empty reasoning, superseded todos, and container plumbing are filtered or 
               tool: "bash",
               state: {
                 status: "completed",
-                title: "Installs Bun runtime",
-                input: { command: "curl -fsSL https://bun.sh/install | bash" },
-                time: { start: 4500, end: 6500 },
+                title: "Installs locked dependencies",
+                input: { command: "/home/flora/.bun/bin/bun install --frozen-lockfile" },
+                time: { start: 4800, end: 5800 },
+              },
+            },
+            {
+              id: "chk1",
+              type: "tool",
+              tool: "bash",
+              state: {
+                status: "completed",
+                title: "Runs linters",
+                input: { command: "/home/flora/.bun/bin/bun run lint" },
+                time: { start: 5800, end: 6200 },
+              },
+            },
+            {
+              id: "chk2",
+              type: "tool",
+              tool: "bash",
+              state: {
+                status: "completed",
+                title: "Checks types",
+                input: { command: "/home/flora/.bun/bin/bun run typecheck" },
+                time: { start: 6200, end: 6600 },
               },
             },
             {
@@ -221,7 +282,7 @@ test("empty reasoning, superseded todos, and container plumbing are filtered or 
                 status: "completed",
                 title: "../tmp/preview.png",
                 input: { filePath: "/tmp/preview.png" },
-                time: { start: 6500, end: 7000 },
+                time: { start: 6600, end: 7000 },
               },
             },
             {
@@ -242,16 +303,27 @@ test("empty reasoning, superseded todos, and container plumbing are filtered or 
   );
   await page.goto(`${base}/#chats/${canonical}`);
   const summary = page.locator('[data-slot="work-summary"]');
-  const toggle = summary.getByRole("button", { name: /Worked for 7s.*2 steps/ });
+  const toggle = summary.getByRole("button", { name: /Worked for 7s.*5 steps · 2 files edited/ });
   await expect(toggle).toBeVisible();
   await toggle.click();
   await expect(summary).not.toContainText(".flora-repositories.json");
   await expect(summary).not.toContainText("Reasoning");
   await expect(summary).not.toContainText("0 of 1 done");
+
+  const thought = summary.getByRole("button", { name: /Deciding on a green palette/ });
+  await expect(thought).toBeVisible();
+  await thought.click();
+  await expect(summary.locator("code").filter({ hasText: "tokens.css" })).toBeVisible();
+
+  await expect(
+    summary.getByRole("button", { name: /Read 1 file, listed 1 directory/ }),
+  ).toBeVisible();
+  await expect(summary.getByRole("button", { name: /Edited 2 files/ })).toBeVisible();
+  await expect(summary.getByRole("button", { name: /Ran 2 checks/ })).toBeVisible();
   await expect(summary.getByRole("button", { name: /\/tmp\/preview\.png/ })).toBeVisible();
   const envGroup = summary.getByRole("button", { name: /Environment setup.*2 steps/ });
   await expect(envGroup).toBeVisible();
   await envGroup.click();
   await expect(summary.getByRole("button", { name: /~\/\.bun/ })).toBeVisible();
-  await expect(summary.getByRole("button", { name: /Installs Bun runtime/ })).toBeVisible();
+  await expect(summary.getByRole("button", { name: /Installs locked dependencies/ })).toBeVisible();
 });
