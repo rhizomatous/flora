@@ -79,7 +79,7 @@ test("subagent links, menus, and restored tabs share a saved conversation", asyn
   await page.getByRole("button", { name: "Hide controls", exact: true }).click();
   await expect(main.getByText("The saved result is available.", { exact: true })).toBeVisible();
   await main.getByRole("button", { name: "Close Subagent 1", exact: true }).click();
-  await page.getByRole("button", { name: /Worked for 2s.*Subagent activity/ }).click();
+  await page.getByRole("button", { name: /Worked for 2s.*1 subagent/ }).click();
   const link = page
     .locator(".chat-main-pane")
     .getByRole("button", { name: "Subagent 1", exact: true });
