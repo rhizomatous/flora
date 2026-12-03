@@ -100,7 +100,7 @@ export function SubagentLink({ part }: { part: Part }) {
           setPreviewOpen(false);
         }}
         render={<button type="button" aria-label={subagentLabel(agent)} />}
-        className="rounded-sm text-sm text-primary underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="rounded-sm text-[13px] leading-5 font-medium text-primary underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
         onClick={() => {
           setPreviewOpen(false);
           open(agent.id);

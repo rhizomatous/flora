@@ -6,8 +6,10 @@ import type { Part } from "./chat-schemas.ts";
 import {
   countEditedFiles,
   editedFilesFromPart,
+  formatToolTitle,
   formatWorkspacePath,
   groupWorkHistory,
+  isDirectoryRead,
   isEnvironmentSetupPart,
   isInternalPlumbingPart,
   parseReasoningSummary,
@@ -39,6 +41,64 @@ test("container paths resolve cleanly without escaping workspace with relative p
   assert.equal(formatWorkspacePath("/workspace"), "workspace");
   assert.equal(formatWorkspacePath("/workspace/css/tokens.css"), "css/tokens.css");
   assert.equal(formatWorkspacePath("css/tokens.css"), "css/tokens.css");
+});
+
+test("tool titles prepend clear verbs for path-based tools and keep custom labels intact", () => {
+  assert.equal(
+    formatToolTitle(
+      completedTool("read", { filePath: "/workspace/css/tokens.css" }, "css/tokens.css"),
+    ),
+    "Read css/tokens.css",
+  );
+  assert.equal(
+    formatToolTitle(
+      completedTool("read", { filePath: "/workspace/config.ts" }, "Read configuration"),
+    ),
+    "Read configuration",
+  );
+  assert.equal(
+    formatToolTitle(completedTool("read", { filePath: "/tmp/preview.png" }, "../tmp/preview.png")),
+    "Read /tmp/preview.png",
+  );
+  const dirRead: Part = {
+    type: "tool",
+    tool: "read",
+    state: {
+      status: "completed",
+      title: "",
+      input: { filePath: "/workspace" },
+      output: "<path>/workspace</path>\n<type>directory</type>\n<entries>\napp/\n</entries>",
+    },
+  };
+  assert.equal(isDirectoryRead(dirRead), true);
+  assert.equal(formatToolTitle(dirRead), "Listed workspace");
+  assert.equal(
+    formatToolTitle(completedTool("glob", { path: "/workspace/app", pattern: "**/*.css" }, "app")),
+    "Listed app",
+  );
+  assert.equal(
+    formatToolTitle(completedTool("grep", { path: "/workspace/app", pattern: "--accent" })),
+    'Searched "--accent" in app',
+  );
+  assert.equal(formatToolTitle(completedTool("grep", { pattern: "TODO" })), 'Searched "TODO"');
+  assert.equal(
+    formatToolTitle(completedTool("edit", { filePath: "/workspace/app/page.tsx" }, "app/page.tsx")),
+    "Edited app/page.tsx",
+  );
+  assert.equal(
+    formatToolTitle(completedTool("write", { filePath: "/workspace/src/note.txt" })),
+    "Wrote src/note.txt",
+  );
+  assert.equal(
+    formatToolTitle(
+      completedTool(
+        "bash",
+        { command: "bun run build", description: "Builds production website bundle" },
+        "Builds production website bundle",
+      ),
+    ),
+    "Builds production website bundle",
+  );
 });
 
 test("reasoning summaries extract leading bold headlines and keep plain thoughts intact", () => {

@@ -102,6 +102,114 @@ export function parseReasoningSummary(text: string): { headline?: string; body: 
   return { headline, body: (match[2] ?? "").trim() };
 }
 
+/** Identifies `read` tool parts that inspect a directory rather than a single file. */
+export function isDirectoryRead(part: Part): boolean {
+  if (part.type !== "tool" || part.tool !== "read") return false;
+  const output = part.state?.output ?? "";
+  if (output.includes("<type>directory</type>") || output.includes("<entries>")) return true;
+  const target = fileToolPath(part);
+  return target === "/workspace" || target === "/home/flora";
+}
+
+function isPathLikeTitle(title: string, inputPath: string | undefined): boolean {
+  if (title === "") return true;
+  if (title.startsWith("/") || title.startsWith("../") || title.startsWith("~/")) return true;
+  if (inputPath !== undefined && inputPath.trim() !== "") {
+    return formatWorkspacePath(title) === formatWorkspacePath(inputPath);
+  }
+  return false;
+}
+
+/** Formats a clear verb-first row title for tool steps while preserving custom runtime labels. */
+export function formatToolTitle(part: Part): string {
+  const input = toolDisplayInputSchema.parse(part.state?.input);
+  const rawTitle = part.state?.title?.trim() ?? "";
+
+  if (part.tool === "apply_patch") {
+    const edited = editedFilesFromPart(part);
+    if (edited.length === 1 && edited[0] !== undefined) return `Edited ${edited[0]}`;
+    if (edited.length > 1) return `Edited ${edited.length} files`;
+    return rawTitle || "Edited files";
+  }
+
+  if (part.tool === "edit" || part.tool === "write") {
+    const verb = part.tool === "write" ? "Wrote" : "Edited";
+    if (rawTitle !== "" && !isPathLikeTitle(rawTitle, input.filePath)) return rawTitle;
+    const target = formatWorkspacePath(input.filePath ?? rawTitle);
+    return target === "" ? `${verb} file` : `${verb} ${target}`;
+  }
+
+  if (part.tool === "read") {
+    const rawPath = input.filePath ?? input.path;
+    if (rawTitle !== "" && !isPathLikeTitle(rawTitle, rawPath)) return rawTitle;
+    const directory = isDirectoryRead(part);
+    const target = formatWorkspacePath(rawPath ?? rawTitle);
+    const verb = directory ? "Listed" : "Read";
+    if (target !== "") return `${verb} ${target}`;
+    return directory ? "Listed directory" : "Read file";
+  }
+
+  if (part.tool === "glob" || part.tool === "list") {
+    if (
+      rawTitle !== "" &&
+      !isPathLikeTitle(rawTitle, input.path) &&
+      rawTitle !== input.pattern?.trim()
+    ) {
+      return rawTitle;
+    }
+    const target = formatWorkspacePath(input.path ?? rawTitle);
+    if (target !== "") return `Listed ${target}`;
+    if (input.pattern !== undefined && input.pattern.trim() !== "") {
+      return `Found "${input.pattern.trim()}"`;
+    }
+    return "Listed files";
+  }
+
+  if (part.tool === "grep") {
+    const pattern = input.pattern?.trim();
+    if (pattern !== undefined && pattern !== "") {
+      const target =
+        input.path !== undefined && input.path.trim() !== ""
+          ? formatWorkspacePath(input.path)
+          : undefined;
+      return target !== undefined && target !== "workspace"
+        ? `Searched "${pattern}" in ${target}`
+        : `Searched "${pattern}"`;
+    }
+    if (rawTitle !== "") return `Searched ${formatWorkspacePath(rawTitle)}`;
+    return "Searched files";
+  }
+
+  if (part.tool === "webfetch") {
+    if (rawTitle !== "") return rawTitle;
+    if (input.url !== undefined && input.url.trim() !== "") return `Fetched ${input.url.trim()}`;
+    return "Fetched page";
+  }
+
+  if (part.tool === "bash") {
+    if (rawTitle !== "") return rawTitle;
+    if (input.description !== undefined && input.description.trim() !== "") {
+      return input.description.trim();
+    }
+    return "Running command";
+  }
+
+  if (part.tool === "task") {
+    if (rawTitle !== "") return rawTitle;
+    if (input.description !== undefined && input.description.trim() !== "") {
+      return input.description.trim();
+    }
+    return "Subagent task";
+  }
+
+  if (part.tool === "question") return rawTitle || "Waiting for your answer";
+  if (rawTitle !== "") return rawTitle;
+  if (input.description !== undefined && input.description.trim() !== "") {
+    return input.description.trim();
+  }
+  return part.tool ?? "Tool";
+}
+
 /** Extracts edited workspace-relative paths from `apply_patch`, `edit`, and `write` tool parts. */
 export function editedFilesFromPart(part: Part): string[] {
   if (part.type !== "tool") return [];

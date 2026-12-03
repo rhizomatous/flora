@@ -12,13 +12,22 @@ import {
   CodeBlockTitle,
   CodeBlockContent,
   Diff,
+  FilesIcon,
   FileTypeIcon,
   FolderIcon,
+  GitBranchIcon,
+  GitForkIcon,
+  GlobeIcon,
   Message as ChatMessage,
   MessageContent,
   Bubble,
   BubbleContent,
+  PencilIcon,
+  SearchIcon,
+  Settings2Icon,
+  TerminalIcon,
   Trace,
+  TraceIcon,
   TraceLine,
   TraceTitle,
   TraceDescription,
@@ -55,11 +64,12 @@ import {
 } from "./transcript";
 import {
   countEditedFiles,
-  editedFilesFromPart,
-  formatWorkspacePath,
+  formatToolTitle,
   groupWorkHistory,
+  isDirectoryRead,
   parseReasoningSummary,
   workGroupLabel,
+  type WorkGroupKind,
 } from "./work-steps";
 
 const Markdown = lazy(async () => {
@@ -199,9 +209,7 @@ export function WorkSummary({
     return (
       <div key={step.id} data-step-id={step.id}>
         {step.todo ? (
-          <TodoChecklist todos={step.todo.items} open={expanded} onOpenChange={onExpandedChange}>
-            <ToolDetails part={step.part} />
-          </TodoChecklist>
+          <TodoChecklist todos={step.todo.items} open={expanded} onOpenChange={onExpandedChange} />
         ) : (
           <MessagePart
             part={step.part}
@@ -289,6 +297,7 @@ export function WorkSummary({
                       >
                         <TraceCollapsibleTrigger>
                           <TraceLine>
+                            <WorkGroupIcon kind={item.groupKind} steps={item.steps} />
                             <TraceTitle>{label}</TraceTitle>
                             {showStepCount && (
                               <TraceDescription>{item.steps.length} steps</TraceDescription>
@@ -439,33 +448,46 @@ function MessagePart({
     let description = status;
     if (!live && isLivePart(p)) description = "Incomplete";
     if (error !== "" || status === "error") description = "Failed";
-    const delegationLabel =
-      ({ completed: "Finished", error: "Failed" } as Record<string, string>)[status ?? ""] ??
-      "Delegated to";
     let traceStatus: "error" | "running" | "pending" | undefined;
     if (error !== "" || status === "error") traceStatus = "error";
     else if (live && (status === "running" || status === "pending")) traceStatus = status;
+    const hasSubagent = subagentSession(p) !== undefined;
     return (
       <Trace>
-        {subagentSession(p) !== undefined && (
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <span>{delegationLabel}</span>
-            <SubagentLink part={p} />
-          </div>
-        )}
         <TraceCollapsible
           open={expanded ?? localOpen}
           onOpenChange={onExpandedChange ?? setLocalOpen}
         >
-          <TraceCollapsibleTrigger>
-            <TraceLine status={traceStatus}>
-              <TraceTitle>{toolTitle(p)}</TraceTitle>
-              <TraceDescription>{description}</TraceDescription>
-              {(live || p.state?.time?.end !== undefined) && (
-                <ActivityDuration start={p.state?.time?.start} end={p.state?.time?.end} />
-              )}
-            </TraceLine>
-          </TraceCollapsibleTrigger>
+          {hasSubagent ? (
+            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] leading-5">
+              <span className="inline-flex shrink-0 items-center gap-1.5 text-muted-foreground">
+                <TraceIcon>
+                  <GitForkIcon />
+                </TraceIcon>
+                <SubagentLink part={p} />
+              </span>
+              <TraceCollapsibleTrigger>
+                <TraceLine status={traceStatus}>
+                  <TraceTitle>{formatToolTitle(p)}</TraceTitle>
+                  <TraceDescription>{description}</TraceDescription>
+                  {(live || p.state?.time?.end !== undefined) && (
+                    <ActivityDuration start={p.state?.time?.start} end={p.state?.time?.end} />
+                  )}
+                </TraceLine>
+              </TraceCollapsibleTrigger>
+            </div>
+          ) : (
+            <TraceCollapsibleTrigger>
+              <TraceLine status={traceStatus}>
+                <ToolStepIcon part={p} />
+                <TraceTitle>{formatToolTitle(p)}</TraceTitle>
+                <TraceDescription>{description}</TraceDescription>
+                {(live || p.state?.time?.end !== undefined) && (
+                  <ActivityDuration start={p.state?.time?.start} end={p.state?.time?.end} />
+                )}
+              </TraceLine>
+            </TraceCollapsibleTrigger>
+          )}
           <TraceCollapsibleContent className="space-y-2">
             <ToolDetails part={p} />
           </TraceCollapsibleContent>
@@ -534,9 +556,9 @@ function ToolDetails({ part }: { part: Part }) {
           {sections.map((section) => (
             <CodeBlock key={`${section.path}:${section.status ?? ""}:${section.body}`} size="sm">
               <CodeBlockHeader className={section.body === "" ? "pb-2.5" : undefined}>
-                <CodeBlockTitle>
+                <CodeBlockTitle className="flex items-center gap-1.5">
                   <FileTypeIcon path={section.path} />
-                  {section.path}
+                  <span className="truncate">{section.path}</span>
                 </CodeBlockTitle>
                 {section.status !== undefined && section.status !== "updated" && (
                   <span className="ml-auto shrink-0 text-xs text-muted-foreground capitalize">
@@ -563,13 +585,13 @@ function ToolDetails({ part }: { part: Part }) {
       <>
         <CodeBlock size="sm">
           <CodeBlockHeader className={read.content === "" ? "pb-2.5" : undefined}>
-            <CodeBlockTitle>
+            <CodeBlockTitle className="flex items-center gap-1.5">
               {read.kind === "directory" ? (
-                <FolderIcon aria-hidden="true" />
+                <FolderIcon aria-hidden="true" className="me-0!" />
               ) : (
                 <FileTypeIcon path={read.path} />
               )}
-              {read.path}
+              <span className="truncate">{read.path}</span>
             </CodeBlockTitle>
             {read.note !== undefined && (
               <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">
@@ -647,9 +669,9 @@ function ToolDetails({ part }: { part: Part }) {
       <>
         <CodeBlock size="sm">
           <CodeBlockHeader className={written.content === "" ? "pb-2.5" : undefined}>
-            <CodeBlockTitle>
+            <CodeBlockTitle className="flex items-center gap-1.5">
               <FileTypeIcon path={written.path} />
-              {written.path}
+              <span className="truncate">{written.path}</span>
             </CodeBlockTitle>
           </CodeBlockHeader>
           {written.content !== "" && (
@@ -683,37 +705,102 @@ function ToolDetails({ part }: { part: Part }) {
   );
 }
 
-function toolTitle(part: Part) {
-  if (part.tool === "apply_patch") {
-    const edited = editedFilesFromPart(part);
-    if (edited.length === 1 && edited[0] !== undefined) return `Edited ${edited[0]}`;
-    if (edited.length > 1) return `Edited ${edited.length} files`;
+function ToolStepIcon({ part }: { part: Part }) {
+  if (part.tool === "bash") {
+    return (
+      <TraceIcon>
+        <TerminalIcon />
+      </TraceIcon>
+    );
   }
-  if (part.state?.title !== undefined && part.state.title !== "") {
-    if (["read", "glob", "grep", "list"].includes(part.tool ?? "")) {
-      return formatWorkspacePath(part.state.title);
-    }
-    return part.state.title;
+  if (part.tool === "read") {
+    return <TraceIcon>{isDirectoryRead(part) ? <FolderIcon /> : <FilesIcon />}</TraceIcon>;
   }
-  const names: Record<string, string> = {
-    bash: "Running command",
-    read: "Reading file",
-    edit: "Editing file",
-    write: "Writing file",
-    grep: "Searching files",
-    glob: "Finding files",
-    question: "Waiting for your answer",
-    webfetch: "Fetching page",
-  };
-  const input = toolDisplayInputSchema.parse(part.state?.input);
-  if (input.description !== undefined && input.description !== "") return input.description;
-  const path = input.filePath ?? input.path;
-  if (path !== undefined) {
-    const formatted = formatWorkspacePath(path);
-    if (part.tool === "read" && formatted === "workspace") return "Reading workspace";
-    return `${names[part.tool ?? ""] ?? part.tool ?? "File"} ${formatted}`;
+  if (part.tool === "glob" || part.tool === "list") {
+    return (
+      <TraceIcon>
+        <FolderIcon />
+      </TraceIcon>
+    );
   }
-  return names[part.tool ?? ""] ?? part.tool ?? "Tool";
+  if (part.tool === "grep") {
+    return (
+      <TraceIcon>
+        <SearchIcon />
+      </TraceIcon>
+    );
+  }
+  if (part.tool === "apply_patch" || part.tool === "edit" || part.tool === "write") {
+    return (
+      <TraceIcon>
+        <PencilIcon />
+      </TraceIcon>
+    );
+  }
+  if (part.tool === "webfetch") {
+    return (
+      <TraceIcon>
+        <GlobeIcon />
+      </TraceIcon>
+    );
+  }
+  if (part.tool === "task") {
+    return (
+      <TraceIcon>
+        <GitForkIcon />
+      </TraceIcon>
+    );
+  }
+  return null;
+}
+
+function WorkGroupIcon({ kind, steps }: { kind: WorkGroupKind; steps: readonly WorkStep[] }) {
+  if (kind === "checks") {
+    return (
+      <TraceIcon>
+        <TerminalIcon />
+      </TraceIcon>
+    );
+  }
+  if (kind === "git") {
+    return (
+      <TraceIcon>
+        <GitBranchIcon />
+      </TraceIcon>
+    );
+  }
+  if (kind === "environment") {
+    return (
+      <TraceIcon>
+        <Settings2Icon />
+      </TraceIcon>
+    );
+  }
+  const allFileReads = steps.every(
+    (step) => step.part.tool === "read" && !isDirectoryRead(step.part),
+  );
+  if (allFileReads) {
+    return (
+      <TraceIcon>
+        <FilesIcon />
+      </TraceIcon>
+    );
+  }
+  const allLists = steps.every(
+    (step) => step.part.tool === "glob" || step.part.tool === "list" || isDirectoryRead(step.part),
+  );
+  if (allLists) {
+    return (
+      <TraceIcon>
+        <FolderIcon />
+      </TraceIcon>
+    );
+  }
+  return (
+    <TraceIcon>
+      <SearchIcon />
+    </TraceIcon>
+  );
 }
 
 /** Uses recorded runtime timestamps so reconnecting does not restart the elapsed time. */
