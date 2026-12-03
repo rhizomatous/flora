@@ -1098,3 +1098,36 @@ func (f *fakeEngine) ContainerRemove(_ context.Context, id string, _ bool) error
 	delete(f.containers, id)
 	return nil
 }
+
+func TestOwnershipErrorsDoNotExposeInternalIdentities(t *testing.T) {
+	chat := storage.Chat{ID: "XS6GZZW2LH5WUFXI2D2777O2NB", PublicID: "FLOR-1"}
+	paths := storage.Paths{Workspace: "/data/chats/" + chat.ID + "/workspace", RuntimeState: "/data/chats/" + chat.ID + "/runtime"}
+	for _, failure := range []string{"name", "labels", "image", "unexpected mount", "missing mount"} {
+		t.Run(failure, func(t *testing.T) {
+			var info docker.ContainerInfo
+			info.Name = "/" + containerName(chat.ID)
+			info.Image = testImageID
+			info.Config.Labels = map[string]string{labelManaged: "true", labelChatID: chat.ID}
+			info.HostConfig.Binds = []string{paths.Workspace + ":/workspace", paths.RuntimeState + ":/home/flora"}
+			if err := validateOwned(info, chat, paths, testImageID); err != nil {
+				t.Fatal(err)
+			}
+			switch failure {
+			case "name":
+				info.Name += "-wrong"
+			case "labels":
+				info.Config.Labels = nil
+			case "image":
+				info.Image = "sha256:unexpected"
+			case "unexpected mount":
+				info.HostConfig.Binds = append(info.HostConfig.Binds, paths.Workspace+":/other")
+			case "missing mount":
+				info.HostConfig.Binds = nil
+			}
+			err := validateOwned(info, chat, paths, testImageID)
+			if err == nil || strings.Contains(err.Error(), chat.ID) || strings.Contains(err.Error(), "sha256:") {
+				t.Fatalf("expected an ownership error without internal IDs, got %v", err)
+			}
+		})
+	}
+}
