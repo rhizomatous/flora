@@ -556,9 +556,9 @@ function ToolDetails({ part }: { part: Part }) {
           {sections.map((section) => (
             <CodeBlock key={`${section.path}:${section.status ?? ""}:${section.body}`} size="sm">
               <CodeBlockHeader className={section.body === "" ? "pb-2.5" : undefined}>
-                <CodeBlockTitle>
+                <CodeBlockTitle className="flex items-center gap-1.5">
                   <FileTypeIcon path={section.path} />
-                  {section.path}
+                  <span className="truncate">{section.path}</span>
                 </CodeBlockTitle>
                 {section.status !== undefined && section.status !== "updated" && (
                   <span className="ml-auto shrink-0 text-xs text-muted-foreground capitalize">
@@ -585,13 +585,13 @@ function ToolDetails({ part }: { part: Part }) {
       <>
         <CodeBlock size="sm">
           <CodeBlockHeader className={read.content === "" ? "pb-2.5" : undefined}>
-            <CodeBlockTitle>
+            <CodeBlockTitle className="flex items-center gap-1.5">
               {read.kind === "directory" ? (
-                <FolderIcon aria-hidden="true" />
+                <FolderIcon aria-hidden="true" className="me-0!" />
               ) : (
                 <FileTypeIcon path={read.path} />
               )}
-              {read.path}
+              <span className="truncate">{read.path}</span>
             </CodeBlockTitle>
             {read.note !== undefined && (
               <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">
@@ -669,9 +669,9 @@ function ToolDetails({ part }: { part: Part }) {
       <>
         <CodeBlock size="sm">
           <CodeBlockHeader className={written.content === "" ? "pb-2.5" : undefined}>
-            <CodeBlockTitle>
+            <CodeBlockTitle className="flex items-center gap-1.5">
               <FileTypeIcon path={written.path} />
-              {written.path}
+              <span className="truncate">{written.path}</span>
             </CodeBlockTitle>
           </CodeBlockHeader>
           {written.content !== "" && (
