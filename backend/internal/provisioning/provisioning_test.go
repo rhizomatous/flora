@@ -388,7 +388,7 @@ func newTestManager(t *testing.T, engine *fakeEngine, cfg Config, checkout Works
 	return m, store
 }
 
-func newChat(t *testing.T, store *storage.Store) storage.Chat {
+func newChat(t *testing.T, store *storage.Store, environment ...storage.EnvironmentChange) storage.Chat {
 	t.Helper()
 	project, err := store.CreateProject(context.Background(), "demo", storage.Configuration{
 		Repositories: []storage.Repository{
@@ -399,6 +399,11 @@ func newChat(t *testing.T, store *storage.Store) storage.Chat {
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+	if len(environment) > 0 {
+		if err := store.SaveEnvironment(context.Background(), "project", project.ID, environment); err != nil {
+			t.Fatal(err)
+		}
 	}
 	chat, err := store.CreateChat(context.Background(), project.ID, "demo chat", testDigest, "1.2.27")
 	if err != nil {

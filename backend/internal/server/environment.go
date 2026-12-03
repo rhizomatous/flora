@@ -27,7 +27,7 @@ func (a *api) environmentRoutes(mux *http.ServeMux) {
 		})
 	}
 
-	for _, route := range []struct{ path, scope string }{{"/api/settings/environment", "installation"}, {"/api/projects/{id}/environment", "project"}, {"/api/chats/{id}/environment", "chat"}} {
+	for _, route := range []struct{ path, scope string }{{"/api/projects/{id}/environment", "project"}, {"/api/chats/{id}/environment", "chat"}} {
 		for _, method := range []string{"GET", "PATCH"} {
 			if route.scope == "chat" && method == "PATCH" {
 				continue

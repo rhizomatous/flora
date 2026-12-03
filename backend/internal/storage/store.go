@@ -106,6 +106,10 @@ func OpenWithKeyFile(ctx context.Context, root, keyFile string) (*Store, error) 
 		db.Close()
 		return nil, err
 	}
+	if err := s.migrateProjectEnvironment(ctx); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("migrate project environment: %w", err)
+	}
 	if err := s.CleanupAttachments(ctx); err != nil {
 		db.Close()
 		return nil, err

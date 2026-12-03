@@ -131,7 +131,7 @@ test("preview serves isolated fixtures and replays saved events with resumable I
         assert.equal(missingEnvironment.status, 404);
       }
     }
-    for (const path of ["settings/environment", "chats/completed/environment"]) {
+    for (const path of ["chats/completed/environment"]) {
       const environment = await fetch(`${base}/api/${path}`);
       assert.equal(environment.status, 200);
       assert.deepEqual(await environment.json(), []);

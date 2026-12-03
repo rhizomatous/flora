@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -38,9 +39,9 @@ func TestEnvironmentSnapshotsSecretActionsRetryAndRotation(t *testing.T) {
 	s := openTest(t, root)
 	p, old := fixture(t, s)
 	const secret = "environment_fixture_secret_124"
-	must(t, s.SaveEnvironment(ctx, "installation", "", []EnvironmentChange{{"REGION", "set", "installation", false, nil}, {"TOKEN", "replace", secret, true, nil}, {"EMPTY", "set", "", false, nil}}))
+	must(t, s.SaveEnvironment(ctx, "project", p.ID, []EnvironmentChange{{"TOKEN", "replace", secret, true, nil}, {"EMPTY", "set", "", false, nil}}))
 	must(t, s.SaveEnvironment(ctx, "project", p.ID, []EnvironmentChange{{"REGION", "set", "project", false, nil}}))
-	values, err := s.Environment(ctx, "installation", "")
+	values, err := s.Environment(ctx, "project", p.ID)
 	must(t, err)
 	raw, _ := json.Marshal(values)
 	if strings.Contains(string(raw), secret) {
@@ -67,11 +68,11 @@ func TestEnvironmentSnapshotsSecretActionsRetryAndRotation(t *testing.T) {
 	if len(previous) != 0 {
 		t.Fatal("old chat inherited defaults")
 	}
-	must(t, s.SaveEnvironment(ctx, "installation", "", []EnvironmentChange{{"TOKEN", "keep", "", true, nil}}))
-	if s.SaveEnvironment(ctx, "installation", "", []EnvironmentChange{{"TOKEN", "replace", "", true, nil}}) == nil {
+	must(t, s.SaveEnvironment(ctx, "project", p.ID, []EnvironmentChange{{"TOKEN", "keep", "", true, nil}}))
+	if s.SaveEnvironment(ctx, "project", p.ID, []EnvironmentChange{{"TOKEN", "replace", "", true, nil}}) == nil {
 		t.Fatal("blank deleted secret")
 	}
-	must(t, s.SaveEnvironment(ctx, "installation", "", []EnvironmentChange{{"TOKEN", "replace", "replacement_fixture_124", true, nil}}))
+	must(t, s.SaveEnvironment(ctx, "project", p.ID, []EnvironmentChange{{"TOKEN", "replace", "replacement_fixture_124", true, nil}}))
 	must(t, s.SaveEnvironment(ctx, "project", p.ID, []EnvironmentChange{{"REGION", "set", "later", false, nil}}))
 	retry, err := s.CreateChatRequestWithEnvironment(ctx, p.ID, "Configured", image, "1", "environment-create", "work", nil, nil, nil, overrides)
 	must(t, err)
@@ -82,8 +83,8 @@ func TestEnvironmentSnapshotsSecretActionsRetryAndRotation(t *testing.T) {
 	if !errors.Is(err, ErrConflict) {
 		t.Fatal("changed overrides accepted")
 	}
-	must(t, s.SaveEnvironment(ctx, "installation", "", []EnvironmentChange{{"TOKEN", "remove", "", true, nil}}))
-	if s.SaveEnvironment(ctx, "installation", "", []EnvironmentChange{{"TOKEN", "keep", "", true, nil}}) == nil {
+	must(t, s.SaveEnvironment(ctx, "project", p.ID, []EnvironmentChange{{"TOKEN", "remove", "", true, nil}}))
+	if s.SaveEnvironment(ctx, "project", p.ID, []EnvironmentChange{{"TOKEN", "keep", "", true, nil}}) == nil {
 		t.Fatal("kept missing secret")
 	}
 	next, err := s.CreateChat(ctx, p.ID, "Automation", image, "1")
@@ -111,7 +112,7 @@ func TestEnvironmentSnapshotsSecretActionsRetryAndRotation(t *testing.T) {
 func TestEnvironmentPreviewAndAtomicFailure(t *testing.T) {
 	s := openTest(t, t.TempDir())
 	p, _ := fixture(t, s)
-	must(t, s.SaveEnvironment(ctx, "installation", "", []EnvironmentChange{{"TOKEN", "replace", "fixture_private_token", true, nil}}))
+	must(t, s.SaveEnvironment(ctx, "project", p.ID, []EnvironmentChange{{"TOKEN", "replace", "fixture_private_token", true, nil}}))
 	preview, err := s.PreviewEnvironment(ctx, p.ID, []EnvironmentChange{{"TOKEN", "keep", "", true, nil}})
 	must(t, err)
 	if len(preview) != 1 || preview[0].Value != "" || !preview[0].Secret {
@@ -119,10 +120,10 @@ func TestEnvironmentPreviewAndAtomicFailure(t *testing.T) {
 	}
 	_, err = s.PreviewEnvironment(ctx, p.ID, []EnvironmentChange{{"TOKEN", "remove", "", true, nil}})
 	must(t, err)
-	if err := s.SaveEnvironment(ctx, "installation", "", []EnvironmentChange{{"ORDINARY", "set", "valid", false, nil}, {"MISSING", "keep", "", true, nil}}); err == nil {
+	if err := s.SaveEnvironment(ctx, "project", p.ID, []EnvironmentChange{{"ORDINARY", "set", "valid", false, nil}, {"MISSING", "keep", "", true, nil}}); err == nil {
 		t.Fatal("invalid patch succeeded")
 	}
-	values, err := s.Environment(ctx, "installation", "")
+	values, err := s.Environment(ctx, "project", p.ID)
 	must(t, err)
 	if len(values) != 1 || values[0].Name != "TOKEN" {
 		t.Fatal("partial patch committed")
@@ -132,7 +133,8 @@ func TestEnvironmentPreviewAndAtomicFailure(t *testing.T) {
 func TestEnvironmentOnlyEncryptionMarkerCannotBeRecreated(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "data")
 	s := openTest(t, root)
-	must(t, s.SaveEnvironment(ctx, "installation", "", []EnvironmentChange{{"TOKEN", "replace", "fixture_marker_secret", true, nil}}))
+	p, _ := fixture(t, s)
+	must(t, s.SaveEnvironment(ctx, "project", p.ID, []EnvironmentChange{{"TOKEN", "replace", "fixture_marker_secret", true, nil}}))
 	_, err := s.db.Exec("DELETE FROM credential_encryption")
 	must(t, err)
 	must(t, s.Close())
@@ -149,11 +151,11 @@ func TestEnvironmentOnlyEncryptionMarkerCannotBeRecreated(t *testing.T) {
 
 func TestChatSecretOverrideAndRemovalAreEncrypted(t *testing.T) {
 	s := openTest(t, t.TempDir())
-	project, _ := fixture(t, s)
-	must(t, s.SaveEnvironment(ctx, "installation", "", []EnvironmentChange{{"TOKEN", "replace", "installation_fixture_secret", true, nil}, {"REMOVED", "set", "inherited", false, nil}}))
+	p, _ := fixture(t, s)
+	must(t, s.SaveEnvironment(ctx, "project", p.ID, []EnvironmentChange{{"TOKEN", "replace", "project_fixture_secret", true, nil}, {"REMOVED", "set", "inherited", false, nil}}))
 	const secret = "chat_override_fixture_secret"
 	changes := []EnvironmentChange{{"TOKEN", "replace", secret, true, nil}, {"REMOVED", "remove", "", false, nil}}
-	c, err := s.CreateChatRequestWithEnvironment(ctx, project.ID, "Secrets", image, "1", "secret-request", "work", nil, nil, nil, changes)
+	c, err := s.CreateChatRequestWithEnvironment(ctx, p.ID, "Secrets", image, "1", "secret-request", "work", nil, nil, nil, changes)
 	must(t, err)
 	env, _, err := s.RuntimeEnvironment(ctx, c.ID)
 	must(t, err)
@@ -176,14 +178,14 @@ func TestChatSecretOverrideAndRemovalAreEncrypted(t *testing.T) {
 func TestEnvironmentDescriptionsPersistAndFreeze(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "data")
 	s := openTest(t, root)
-	project, _ := fixture(t, s)
+	p, _ := fixture(t, s)
 	description := "Service credentials for staging"
-	must(t, s.SaveEnvironment(ctx, "project", project.ID, []EnvironmentChange{{Name: "TOKEN", Action: "replace", Secret: true, Value: "fixture_description_secret", Description: &description}}))
-	c, err := s.CreateChat(ctx, project.ID, "Description", image, "1")
+	must(t, s.SaveEnvironment(ctx, "project", p.ID, []EnvironmentChange{{Name: "TOKEN", Action: "replace", Secret: true, Value: "fixture_description_secret", Description: &description}}))
+	c, err := s.CreateChat(ctx, p.ID, "Description", image, "1")
 	must(t, err)
 	description = "Updated purpose"
-	must(t, s.SaveEnvironment(ctx, "project", project.ID, []EnvironmentChange{{Name: "TOKEN", Action: "keep", Secret: true, Description: &description}}))
-	values, err := s.Environment(ctx, "project", project.ID)
+	must(t, s.SaveEnvironment(ctx, "project", p.ID, []EnvironmentChange{{Name: "TOKEN", Action: "keep", Secret: true, Description: &description}}))
+	values, err := s.Environment(ctx, "project", p.ID)
 	must(t, err)
 	if values[0].Description != description || values[0].Value != "" {
 		t.Fatal("description or secret metadata differs")
@@ -194,12 +196,12 @@ func TestEnvironmentDescriptionsPersistAndFreeze(t *testing.T) {
 		t.Fatal("description rewrote an existing chat")
 	}
 	invalid := strings.Repeat("x", 513)
-	if s.SaveEnvironment(ctx, "project", project.ID, []EnvironmentChange{{Name: "TOKEN", Action: "keep", Secret: true, Description: &invalid}}) == nil {
+	if s.SaveEnvironment(ctx, "project", p.ID, []EnvironmentChange{{Name: "TOKEN", Action: "keep", Secret: true, Description: &invalid}}) == nil {
 		t.Fatal("oversized description accepted")
 	}
 	must(t, s.Close())
 	s = openTest(t, root)
-	values, err = s.Environment(ctx, "project", project.ID)
+	values, err = s.Environment(ctx, "project", p.ID)
 	must(t, err)
 	if values[0].Description != description {
 		t.Fatal("description lost after restart")
@@ -209,9 +211,9 @@ func TestEnvironmentDescriptionsPersistAndFreeze(t *testing.T) {
 func TestEnvironmentDescriptionMigrationPreservesSnapshots(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "data")
 	s := openTest(t, root)
-	project, _ := fixture(t, s)
-	must(t, s.SaveEnvironment(ctx, "project", project.ID, []EnvironmentChange{{Name: "TOKEN", Action: "replace", Secret: true, Value: "fixture_migration_secret"}}))
-	c, err := s.CreateChat(ctx, project.ID, "Before descriptions", image, "1")
+	p, _ := fixture(t, s)
+	must(t, s.SaveEnvironment(ctx, "project", p.ID, []EnvironmentChange{{Name: "TOKEN", Action: "replace", Secret: true, Value: "fixture_migration_secret"}}))
+	c, err := s.CreateChat(ctx, p.ID, "Before descriptions", image, "1")
 	must(t, err)
 	entries, err := migrations.ReadDir("migrations")
 	must(t, err)
@@ -221,7 +223,7 @@ func TestEnvironmentDescriptionMigrationPreservesSnapshots(t *testing.T) {
 	must(t, err)
 	must(t, s.Close())
 	s = openTest(t, root)
-	values, err := s.Environment(ctx, "project", project.ID)
+	values, err := s.Environment(ctx, "project", p.ID)
 	must(t, err)
 	if len(values) != 1 || values[0].Description != "" || !values[0].Secret || values[0].Value != "" {
 		t.Fatal("metadata migration changed the variable")
@@ -230,5 +232,71 @@ func TestEnvironmentDescriptionMigrationPreservesSnapshots(t *testing.T) {
 	must(t, err)
 	if !reflect.DeepEqual(env, []string{"TOKEN=fixture_migration_secret"}) {
 		t.Fatal("metadata migration changed the frozen environment")
+	}
+}
+
+func TestGlobalEnvironmentMovesToExistingProjects(t *testing.T) {
+	root := t.TempDir()
+	s := openTest(t, root)
+	p, old := fixture(t, s)
+	q, _ := fixture(t, s)
+	const secret = "legacy_environment_secret"
+	defaults := map[string]EnvironmentVariable{
+		"TOKEN":  {Name: "TOKEN", Value: secret, Secret: true, Description: "Deployment token"},
+		"REGION": {Name: "REGION", Value: "global"},
+	}
+	must(t, s.SaveEnvironment(ctx, "project", p.ID, []EnvironmentChange{{Name: "REGION", Action: "set", Value: "project"}}))
+	must(t, s.write(ctx, func(tx *sql.Tx) error {
+		if err := writeEnvironment(ctx, tx, s.secrets, "installation", "", defaults); err != nil {
+			return err
+		}
+		return writeEnvironment(ctx, tx, s.secrets, "chat", old.ID, defaults)
+	}))
+	must(t, s.Close())
+	s = openTest(t, root)
+	for _, project := range []Project{p, q} {
+		values, err := s.Environment(ctx, "project", project.ID)
+		must(t, err)
+		region := "global"
+		if project.ID == p.ID {
+			region = "project"
+		}
+		if !reflect.DeepEqual(values, []EnvironmentVariable{{Name: "REGION", Value: region}, {Name: "TOKEN", Secret: true, Description: "Deployment token"}}) {
+			t.Fatalf("project defaults differ: %+v", values)
+		}
+		c, err := s.CreateChat(ctx, project.ID, "After migration", image, "1")
+		must(t, err)
+		env, secrets, err := s.RuntimeEnvironment(ctx, c.ID)
+		must(t, err)
+		if !reflect.DeepEqual(env, []string{"REGION=" + region, "TOKEN=" + secret}) || !reflect.DeepEqual(secrets, []string{secret}) {
+			t.Fatal("migrated secret cannot be delivered")
+		}
+	}
+	var count int
+	must(t, s.db.QueryRow("SELECT COUNT(*) FROM environment_variables WHERE scope='installation'").Scan(&count))
+	if count != 0 {
+		t.Fatal("global variables survived migration")
+	}
+	if !errors.Is(s.SaveEnvironment(ctx, "installation", "", nil), ErrInvalid) {
+		t.Fatal("global scope still writable")
+	}
+	env, _, err := s.RuntimeEnvironment(ctx, old.ID)
+	must(t, err)
+	if !reflect.DeepEqual(env, []string{"REGION=global", "TOKEN=" + secret}) {
+		t.Fatal("migration changed frozen chat")
+	}
+	_, fresh := fixture(t, s)
+	env, _, err = s.RuntimeEnvironment(ctx, fresh.ID)
+	must(t, err)
+	if len(env) != 0 {
+		t.Fatal("new project inherited global variables")
+	}
+	must(t, s.SaveEnvironment(ctx, "project", p.ID, []EnvironmentChange{{Name: "TOKEN", Action: "remove", Secret: true}}))
+	must(t, s.Close())
+	s = openTest(t, root)
+	values, err := s.Environment(ctx, "project", p.ID)
+	must(t, err)
+	if len(values) != 1 || values[0].Name != "REGION" {
+		t.Fatal("reopening restored removed variables")
 	}
 }

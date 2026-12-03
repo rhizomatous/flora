@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test, expect } from "../fixtures.ts";
-import { logIn, openSettings, pageErrors } from "../helpers.ts";
+import { logIn, pageErrors } from "../helpers.ts";
 
 test.use({ scenario: "projects" });
 
@@ -32,9 +32,8 @@ test("chat overrides, project scope, imports and frozen secrets",async({page,req
     expect(response.status()).toBe(200);return response;
   };
   const fixtureSecret="fixture_browser_service_token_124";
-  await patch("settings/environment",[
+  await patch(`projects/${project}/environment`,[
     {name:"SERVICE_TOKEN",action:"replace",value:fixtureSecret,secret:true,description:"Staging service"},
-    {name:"TASK_REGION",action:"set",value:"installation",secret:false},
   ]);
   await patch(`projects/${project}/environment`,[{name:"TASK_REGION",action:"set",value:"project",secret:false}]);
   await page.goto(`/#chats/new?project=${project}`);
@@ -74,7 +73,7 @@ test("chat overrides, project scope, imports and frozen secrets",async({page,req
   const durable=await page.request.get(`/api/projects/${project}/environment`);
   const durableText=await durable.text();
   expect(durableText).toContain("PROJECT_TOKEN");expect(durableText).not.toContain("fixture_project_token_124");
-  const installation=await page.request.get("/api/settings/environment");expect(await installation.text()).not.toContain("PROJECT_TOKEN");
+  expect((await page.request.get("/api/settings/environment")).status()).toBe(404);
   dialog=await openEnvironment(page);
   await dialog.getByRole("radio",{name:"This chat",exact:true}).check();
   await dialog.getByLabel("Key",{exact:true}).fill("CHAT_TOKEN");
@@ -110,15 +109,16 @@ test("chat overrides, project scope, imports and frozen secrets",async({page,req
     {name:"CHAT_TOKEN",secret:true,description:"Preview deployment credentials"},
     {name:"PROJECT_TOKEN",secret:true},
   ]));
-  await patch("settings/environment",[{name:"SERVICE_TOKEN",action:"remove",secret:true}]);
+  await patch(`projects/${project}/environment`,[{name:"SERVICE_TOKEN",action:"remove",secret:true}]);
   const again=await page.request.get(`/api/chats/${chat}/environment`);expect(await again.text()).toContain("SERVICE_TOKEN");
   expect(await page.evaluate(()=>JSON.stringify(sessionStorage))).not.toContain("fixture_chat_secret_124");
-  expect(errors).toEqual([]);expect((await request.get("/api/settings/environment")).status()).toBe(401);
+  expect(errors).toEqual([]);expect((await request.get(`/api/projects/${project}/environment`)).status()).toBe(401);
 });
 
 test("compact saved list, secret actions, descriptions and focus restoration",async({page})=>{
   await page.setViewportSize({width:1440,height:1000});
-  await logIn(page);await openSettings(page);
+  await logIn(page);
+  await page.goto(`/#projects/${await projectID(page)}`);
   await page.getByRole("link",{name:"Environment variables",exact:true}).click();
   await page.getByRole("button",{name:"Add variable",exact:true}).click();
   let dialog=page.getByRole("dialog");
@@ -160,7 +160,8 @@ test("compact saved list, secret actions, descriptions and focus restoration",as
 });
 
 test("dotenv paste reviews imports, preserves drafts and supports empty ordinary values",async({page})=>{
-  await logIn(page);await openSettings(page);
+  await logIn(page);
+  await page.goto(`/#projects/${await projectID(page)}`);
   await page.getByRole("link",{name:"Environment variables",exact:true}).click();
   await page.getByRole("button",{name:"Add variable",exact:true}).click();
   let dialog=page.getByRole("dialog");
@@ -196,11 +197,30 @@ test("project variables remain compact with long names on desktop and phone",asy
     {name:`SERVICE_DEPLOYMENT_${"CREDENTIAL_".repeat(9)}`,action:"set",value:`https://staging.example.test/${"service/".repeat(12)}`,secret:false,description:"Repository-specific service endpoint"},
   ]});expect(response.status()).toBe(200);
   await page.goto(`/#projects/${project}`);
-  const section=page.locator("section").filter({has:page.getByRole("heading",{name:"Environment variables",exact:true})}).last();
+  await page.getByRole("link",{name:"Environment variables",exact:true}).click();
+  const section=page.locator("section").filter({has:page.getByRole("heading",{name:"Project variables",exact:true})}).last();
   await expect(section.getByRole("listitem")).toHaveCount(3);
-  await section.screenshot({animations:"disabled",path:test.info().outputPath("environment-project-desktop.png")});
-  await page.setViewportSize({width:375,height:812});
-  await section.getByRole("heading",{name:"Environment variables",exact:true}).scrollIntoViewIfNeeded();
-  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-  await section.screenshot({animations:"disabled",path:test.info().outputPath("environment-project-narrow.png")});
+  await expect(page.getByRole("heading", {name:"Environment variables", exact:true, level:1})).toBeFocused();
+  const breadcrumb=page.getByRole("navigation", {name:"Page breadcrumb", exact:true});
+  await expect(breadcrumb.getByRole("link")).toHaveAttribute("href", `#projects/${project}`);
+  for (const width of [1440,375]) {
+    await page.setViewportSize({width,height:900});
+    for (const theme of ["dark","light"]) {
+      await page.evaluate(dark=>document.documentElement.classList.toggle("dark",dark),theme==="dark");
+      await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+      expect(await page.locator("#main-content").evaluate(node=>node.scrollWidth<=node.clientWidth)).toBe(true);
+      await expect(page.getByRole("button", {name:"Add variable",exact:true})).toBeInViewport();
+      await page.screenshot({animations:"disabled",path:test.info().outputPath(`environment-project-${width}-${theme}.png`)});
+    }
+  }
+  await breadcrumb.getByRole("link").click();
+  await expect(page.getByLabel("Project name", {exact:true})).toBeVisible();
+  const link=page.getByRole("link", {name:"Environment variables",exact:true});
+  await link.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", {name:"Environment variables",exact:true,level:1})).toBeFocused();
+  await expect(page.getByRole("button", {name:"Edit DEPLOY_TOKEN",exact:true})).toBeVisible();
+  await page.goto("/#settings");
+  await expect(page.getByRole("heading", {name:"Settings",exact:true,level:1})).toBeVisible();
+  await expect(page.getByRole("link", {name:"Environment variables",exact:true})).toHaveCount(0);
 });

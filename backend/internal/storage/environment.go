@@ -183,7 +183,7 @@ func (s *Store) Environment(ctx context.Context, scope, owner string) ([]Environ
 	return values, err
 }
 func (s *Store) SaveEnvironment(ctx context.Context, scope, owner string, changes []EnvironmentChange) error {
-	if scope != "installation" && scope != "project" || scope == "installation" && owner != "" {
+	if scope != "project" {
 		return ErrInvalid
 	}
 	if err := ValidateEnvironment(changes); err != nil {
@@ -192,11 +192,9 @@ func (s *Store) SaveEnvironment(ctx context.Context, scope, owner string, change
 	s.secretMu.Lock()
 	defer s.secretMu.Unlock()
 	return s.write(ctx, func(tx *sql.Tx) error {
-		if scope == "project" {
-			var id string
-			if err := tx.QueryRowContext(ctx, "SELECT id FROM projects WHERE id=?", owner).Scan(&id); err != nil {
-				return found(err)
-			}
+		var id string
+		if err := tx.QueryRowContext(ctx, "SELECT id FROM projects WHERE id=?", owner).Scan(&id); err != nil {
+			return found(err)
 		}
 		values, err := readEnvironment(ctx, tx, s.secrets, scope, owner)
 		if err != nil {
@@ -216,18 +214,11 @@ func (s *Store) environmentRequestJSON(changes []EnvironmentChange) string {
 }
 
 // snapshotEnvironment runs inside chat creation, after reserving its identity.
-// Installation defaults are overridden by project values, then chat changes.
+// Project defaults are overridden by chat changes.
 func (s *Store) snapshotEnvironment(ctx context.Context, tx *sql.Tx, project, chat string, changes []EnvironmentChange) error {
-	values, err := readEnvironment(ctx, tx, s.secrets, "installation", "")
+	values, err := readEnvironment(ctx, tx, s.secrets, "project", project)
 	if err != nil {
 		return err
-	}
-	projectValues, err := readEnvironment(ctx, tx, s.secrets, "project", project)
-	if err != nil {
-		return err
-	}
-	for n, v := range projectValues {
-		values[n] = v
 	}
 	if err := applyEnvironment(values, changes); err != nil {
 		return err
@@ -334,16 +325,9 @@ func (s *Store) PreviewEnvironment(ctx context.Context, project string, changes 
 	defer s.secretMu.Unlock()
 	result := []EnvironmentVariable{}
 	err := s.write(ctx, func(tx *sql.Tx) error {
-		values, err := readEnvironment(ctx, tx, s.secrets, "installation", "")
+		values, err := readEnvironment(ctx, tx, s.secrets, "project", project)
 		if err != nil {
 			return err
-		}
-		projectValues, err := readEnvironment(ctx, tx, s.secrets, "project", project)
-		if err != nil {
-			return err
-		}
-		for n, v := range projectValues {
-			values[n] = v
 		}
 		if err := applyEnvironment(values, changes); err != nil {
 			return err
@@ -358,4 +342,50 @@ func (s *Store) PreviewEnvironment(ctx context.Context, project string, changes 
 	})
 	sort.Slice(result, func(i, j int) bool { return result[i].Name < result[j].Name })
 	return result, err
+}
+
+// migrateProjectEnvironment moves installation defaults into existing projects.
+// Project overrides win, secrets are rebound to their project identity, and chat
+// snapshots stay untouched. Deleting the source rows makes reopening idempotent.
+func (s *Store) migrateProjectEnvironment(ctx context.Context) error {
+	return s.write(ctx, func(tx *sql.Tx) error {
+		defaults, err := readEnvironment(ctx, tx, s.secrets, "installation", "")
+		if err != nil || len(defaults) == 0 {
+			return err
+		}
+		rows, err := tx.QueryContext(ctx, "SELECT id FROM projects")
+		if err != nil {
+			return err
+		}
+		var projects []string
+		for rows.Next() {
+			var id string
+			if err := rows.Scan(&id); err != nil {
+				rows.Close()
+				return err
+			}
+			projects = append(projects, id)
+		}
+		err = rows.Err()
+		rows.Close()
+		if err != nil {
+			return err
+		}
+		for _, project := range projects {
+			values, err := readEnvironment(ctx, tx, s.secrets, "project", project)
+			if err != nil {
+				return err
+			}
+			for name, value := range defaults {
+				if _, exists := values[name]; !exists {
+					values[name] = value
+				}
+			}
+			if err := writeEnvironment(ctx, tx, s.secrets, "project", project, values); err != nil {
+				return err
+			}
+		}
+		_, err = tx.ExecContext(ctx, "DELETE FROM environment_variables WHERE scope='installation'")
+		return err
+	})
 }

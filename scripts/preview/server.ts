@@ -383,10 +383,6 @@ export function chatPreview(): Plugin {
       });
       return;
     }
-    if (url.pathname === "/api/settings/environment") {
-      json(res, []);
-      return;
-    }
     if (url.pathname === "/api/folders") {
       json(res, []);
       return;

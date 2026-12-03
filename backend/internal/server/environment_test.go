@@ -30,7 +30,7 @@ func TestEnvironmentAPISecretPresenceActionsAndImmutableChats(t *testing.T) {
 	if w := call("GET", path, "", false); w.Code != 401 {
 		t.Fatal("environment metadata accessible without login")
 	}
-	for _, scope := range []string{"/api/settings/environment", path} {
+	for _, scope := range []string{path} {
 		w := call("PATCH", scope, `[{"name":"SERVICE_TOKEN","action":"replace","secret":true,"value":"fixture_api_secret_124"}]`, true)
 		if w.Code != 200 || strings.Contains(w.Body.String(), "fixture_api_secret_124") || !strings.Contains(w.Body.String(), `"secret":true`) {
 			t.Fatal("secret API did not return presence only")
@@ -42,6 +42,11 @@ func TestEnvironmentAPISecretPresenceActionsAndImmutableChats(t *testing.T) {
 		w = call("PATCH", scope, `[{"name":"SERVICE_TOKEN","action":"keep","secret":true}]`, true)
 		if w.Code != 200 {
 			t.Fatal("keep secret failed")
+		}
+	}
+	for method, status := range map[string]int{"GET": 404, "PATCH": 405} {
+		if w := call(method, "/api/settings/environment", "[]", true); w.Code != status {
+			t.Fatalf("removed global endpoint returned %d", w.Code)
 		}
 	}
 	preview := call("POST", path+"/effective", `[{"name":"SERVICE_TOKEN","action":"keep","secret":true}]`, true)
