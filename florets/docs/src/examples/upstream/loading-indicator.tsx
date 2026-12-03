@@ -1,6 +1,6 @@
 import { Bubble, BubbleContent } from "@flora/florets/components/bubble";
+import { LoadingIndicator } from "@flora/florets/components/loading-indicator";
 import { Message, MessageContent } from "@flora/florets/components/message";
-import { Relay } from "@flora/florets/components/relay";
 
 import { Example, ExampleWrapper } from "../example";
 
@@ -8,17 +8,21 @@ export function Preview() {
   return (
     <ExampleWrapper>
       <Example title="Basic">
-        <Relay />
+        <LoadingIndicator />
       </Example>
       <Example title="Text sizes">
         <div className="flex items-center gap-6 text-muted-foreground">
-          <Relay className="text-sm" />
-          <Relay />
-          <Relay className="text-2xl" />
+          <LoadingIndicator className="text-sm" />
+          <LoadingIndicator />
+          <LoadingIndicator className="text-2xl" />
         </div>
       </Example>
       <Example title="Still">
-        <Relay animated={false} aria-label="Needs you" className="text-muted-foreground" />
+        <LoadingIndicator
+          animated={false}
+          aria-label="Needs you"
+          className="text-muted-foreground"
+        />
       </Example>
       <Example title="Chat">
         <div className="w-full space-y-6">
@@ -34,7 +38,7 @@ export function Preview() {
               <Bubble variant="ghost">
                 <BubbleContent>I’ll check how the menu handles keyboard focus.</BubbleContent>
               </Bubble>
-              <Relay aria-label="Working" className="text-muted-foreground" />
+              <LoadingIndicator aria-label="Working" className="text-muted-foreground" />
             </MessageContent>
           </Message>
         </div>

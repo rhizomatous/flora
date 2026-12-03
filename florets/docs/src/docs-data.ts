@@ -40,6 +40,7 @@ const descriptions: Record<string, string> = {
   item: "Arrange an icon, content, and actions in a flexible list item.",
   kbd: "Display keyboard keys and shortcuts.",
   label: "Give a form control a visible, associated label.",
+  "loading-indicator": "Indicate activity with four circles that pulse in a clockwise sequence.",
   marker: "Highlight a label with an icon and supporting content.",
   menubar: "Organize application commands in a row of menus.",
   message: "Compose conversational messages with content and actions.",
@@ -51,7 +52,6 @@ const descriptions: Record<string, string> = {
   progress: "Show how much of a task has been completed.",
   questionnaire: "Guide someone through a sequence of questions and choices.",
   "radio-group": "Choose one option from a set of mutually exclusive choices.",
-  relay: "Indicate activity with three dots that gently stretch into dashes in sequence.",
   resizable: "Divide a layout into panels that users can resize.",
   "scroll-area": "Display overflowing content with styled scrollbars.",
   select: "Choose a value from a popup list of options.",
@@ -98,7 +98,7 @@ export const componentDocs = [
   { name: "settings-group", url: "", examples: 2 },
   { name: "dropdown-menu-search", url: "", examples: 3 },
   { name: "madlib-picker", url: "", examples: 1 },
-  { name: "relay", url: "", examples: 4 },
+  { name: "loading-indicator", url: "", examples: 4 },
 ]
   .map(({ name, url, examples }) => ({
     id: name,

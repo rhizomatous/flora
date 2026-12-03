@@ -4,7 +4,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
   Alert,
   Button,
-  Relay,
+  LoadingIndicator,
   CrossCircledIcon,
   CopyIcon,
   CodeBlock,
@@ -323,7 +323,9 @@ export function WorkSummary({
       {active && !open && (
         <div aria-label="Current activity" className="space-y-2">
           {running.map((step) => stepDetails(step))}
-          {running.length === 0 && <Relay aria-label="Working" className="text-muted-foreground" />}
+          {running.length === 0 && (
+            <LoadingIndicator aria-label="Working" className="text-muted-foreground" />
+          )}
         </div>
       )}
     </div>

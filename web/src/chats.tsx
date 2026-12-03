@@ -15,7 +15,7 @@ import {
   ArrowDownIcon,
   Button,
   ButtonLink,
-  Relay,
+  LoadingIndicator,
   Heading,
   Text,
   MessageScrollerProvider,
@@ -894,7 +894,7 @@ function ChatDetail({
                 </MessageScrollerItem>
               ))}
               {activeTurn && !visibleActivity && (
-                <Relay
+                <LoadingIndicator
                   aria-label={chatStatus(chat).label}
                   title={chat.StatusReason}
                   animated={chatStatus(chat).pulse}
