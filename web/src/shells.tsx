@@ -21,7 +21,7 @@ import {
   EmptyTitle,
   EmptyDescription,
   EmptyContent,
-  CloudIcon,
+  ServerIcon,
   FlowerMark,
 } from "@flora/florets";
 
@@ -604,7 +604,7 @@ function ShellTerminal({
           <EmptyHeader>
             <EmptyMedia className="text-muted-foreground">
               {busy && <FlowerMark className="animate-pulse text-3xl" />}
-              {!busy && (asleep || missing) && <CloudIcon className="size-8" />}
+              {!busy && (asleep || missing) && <ServerIcon className="size-8" />}
               {!busy && !asleep && !missing && <TerminalIcon className="size-8" />}
             </EmptyMedia>
             <EmptyTitle>{panelTitle}</EmptyTitle>

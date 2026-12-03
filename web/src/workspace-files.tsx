@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import {
   Button,
   Input,
-  CloudIcon,
+  ServerIcon,
   FolderIcon,
   FileTypeIcon,
   ChevronRightIcon,
@@ -272,7 +272,7 @@ export function WorkspaceFiles({
       </div>
       <div className="min-h-0 flex-1 overflow-auto px-3 py-2 sm:px-4">
         <div className="mb-1.5 flex min-h-7 items-center gap-2 text-[13px]">
-          <CloudIcon className="size-3.5 text-muted-foreground" />
+          <ServerIcon className="size-3.5 text-muted-foreground" />
           <span className="min-w-0 flex-1 truncate">Workspace</span>
           <RuntimeMenu id={chatID} disabled={false} status active={active} />
         </div>
