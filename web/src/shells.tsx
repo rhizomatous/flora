@@ -149,15 +149,9 @@ export function ShellMenuItems({
       !shells.some((shell) => shell.id === tab.id) &&
       matches(`${tab.title} terminal shell`),
   );
+  if (visible.length === 0 && unavailable.length === 0 && !showCreate) return null;
   return (
-    <DropdownMenuGroup
-      label={visible.length > 0 || unavailable.length > 0 || showCreate ? "Terminals" : undefined}
-    >
-      {shells === undefined && matches("shell terminals") && (
-        <DropdownMenuItem value="shell-status" disabled className="[&>svg:last-child]:hidden">
-          {error ? "Shells unavailable" : "Loading shells…"}
-        </DropdownMenuItem>
-      )}
+    <DropdownMenuGroup label="Terminals">
       {visible.map((shell) => (
         <DropdownMenuItem
           key={shell.id}
