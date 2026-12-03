@@ -23,9 +23,9 @@ test("folders share moves, preserve drafts and pins, and search collapsed groups
   });
   expect(response.status()).toBe(202);
   await page
-    .getByRole("region", { name: "Completion notifications", exact: true })
+    .getByRole("region", { name: "Chat notifications", exact: true })
     .getByRole("listitem").filter({ hasText: "Release checklist" })
-    .getByRole("button", { name: "Dismiss completion", exact: true })
+    .getByRole("button", { name: "Dismiss notification", exact: true })
     .click();
   let chat = chatSchema.parse(await response.json());
   await page.getByLabel("Message", { exact: true }).fill("Keep my unsent draft");
@@ -162,9 +162,9 @@ test("concurrent edits preserve drafts and deleted destinations cannot hide chat
   });
   let chat = chatSchema.parse(await created.json());
   await page
-    .getByRole("region", { name: "Completion notifications", exact: true })
+    .getByRole("region", { name: "Chat notifications", exact: true })
     .getByRole("listitem").filter({ hasText: "Concurrent work" })
-    .getByRole("button", { name: "Dismiss completion", exact: true })
+    .getByRole("button", { name: "Dismiss notification", exact: true })
     .click();
   await page.getByRole("link", { name: "All chats", exact: true }).click();
   const main = page.getByRole("main");
@@ -232,9 +232,9 @@ test("menus stay anchored off hover and filters keep stable widths", async ({ pa
     });
     expect(response.status()).toBe(202);
     await page
-      .getByRole("region", { name: "Completion notifications", exact: true })
+      .getByRole("region", { name: "Chat notifications", exact: true })
       .getByRole("listitem").filter({ hasText: title })
-      .getByRole("button", { name: "Dismiss completion", exact: true })
+      .getByRole("button", { name: "Dismiss notification", exact: true })
       .click();
   }
   const folderResponse = await page.request.post("/api/folders", {

@@ -1,4 +1,4 @@
-import { publicChatID, openWorkspaceMenu, openSettings, assertFitsPhone, logIn, pageErrors,  } from "../helpers.ts";
+import { publicChatID, openSettings, assertFitsPhone, logIn, pageErrors,  } from "../helpers.ts";
 
 import assert from "node:assert/strict";
 
@@ -60,13 +60,12 @@ test("completion notifications, reconnects, and sound preferences", async ({ pag
     requests.push(new URL(r.url()).pathname);
   });
   const tones = () => page.evaluate(() => Number(sessionStorage.getItem("tones") ?? 0));
-  const toast = page.getByRole("region", { name: "Completion notifications", exact: true });
-  const sound = page.getByRole("menuitem", { name: "Enable notification sound", exact: true });
+  const toast = page.getByRole("region", { name: "Chat notifications", exact: true }).getByRole("listitem").filter({hasText:"Work complete"});
   await logIn(page, "enter");
-  await openWorkspaceMenu(page);
-  await sound.focus();
-  await page.keyboard.press("Enter");
-  await page.getByText(/Allow sound or autoplay/).waitFor();
+  await openSettings(page);
+  await page.getByRole("link", {name:"Notifications",exact:true}).click();
+  await page.getByRole("button", {name:"Preview sound",exact:true}).click();
+  await expect(page.getByRole("alert")).toContainText("Allow sound");
   await page.getByRole("link", { name: "New chat", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Project: Browser project", exact: true }),
@@ -111,10 +110,8 @@ test("completion notifications, reconnects, and sound preferences", async ({ pag
   await page.evaluate(() => {
     window.audioDenied = false;
   });
-  await openWorkspaceMenu(page);
-  await sound.focus();
-  await page.keyboard.press("Enter");
-  await page.getByRole("menuitem", { name: "Sound enabled for this page", exact: true }).waitFor();
+  await page.getByLabel("Follow-up", {exact:true}).focus();
+  await page.keyboard.press("Shift");
   assert.equal(await tones(), 0, "enabling sound must not replay blocked notifications");
 
   await page.getByLabel("Follow-up", { exact: true }).fill("Second quick turn");
@@ -134,28 +131,26 @@ test("completion notifications, reconnects, and sound preferences", async ({ pag
   assert.equal(await tones(), 1, "reconnect replayed audio");
   assert.equal(await toast.getByRole("link").count(), 1);
   await page.reload();
-  await openWorkspaceMenu(page);
-  await sound.waitFor();
+  await expect(page.getByRole("heading", {name:"Settings",exact:true,level:1})).toBeVisible();
   await page.waitForTimeout(1200);
   assert.equal(await toast.getByRole("link").count(), 0, "reload replayed a toast");
   assert.equal(await tones(), 1);
   await page.keyboard.press("Escape");
-  await page.getByRole("link", { name: "General", exact: true }).click();
+  await page.getByRole("link", { name: "Notifications", exact: true }).click();
   await page
-    .getByRole("switch", { name: "Play a sound when a chat finishes work", exact: true })
+    .getByRole("switch", { name: "Notification sound", exact: true })
     .setChecked(false);
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
   await page.getByRole("button", { name: "Close toast", exact: true }).click();
-  await openWorkspaceMenu(page);
-  assert.equal(await sound.count(), 0);
+
   await page.goto(chatURL);
   await page.getByLabel("Follow-up", { exact: true }).fill("Silent completion");
   await page.getByRole("button", { name: "Send message", exact: true }).click();
   await toast.getByRole("link").waitFor();
   assert.equal(await tones(), 1, "sound ignored saved preference");
   await page.getByLabel("Follow-up", { exact: true }).focus();
-  await toast.getByRole("button", { name: "Dismiss completion", exact: true }).focus();
+  await toast.getByRole("button", { name: "Dismiss notification", exact: true }).focus();
   await page.keyboard.press("Enter");
   await expect(toast.getByRole("link")).toHaveCount(0);
   await expect(page.getByLabel("Follow-up", { exact: true })).toBeFocused();
@@ -176,19 +171,15 @@ test("completion notifications, reconnects, and sound preferences", async ({ pag
   const realPage = await realAudio.newPage();
   await logIn(realPage, "enter");
   await openSettings(realPage);
-  await realPage.getByRole("link", { name: "General", exact: true }).click();
+  await realPage.getByRole("link", { name: "Notifications", exact: true }).click();
   await realPage
-    .getByRole("switch", { name: "Play a sound when a chat finishes work", exact: true })
+    .getByRole("switch", { name: "Notification sound", exact: true })
     .setChecked(true);
   await realPage.getByRole("button", { name: "Save", exact: true }).click();
   await expect(realPage.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
   await realPage.getByRole("button", { name: "Close toast", exact: true }).click();
-  await openWorkspaceMenu(realPage);
-  await realPage.getByRole("menuitem", { name: "Enable notification sound", exact: true }).focus();
-  await realPage.keyboard.press("Enter");
-  await realPage
-    .getByRole("menuitem", { name: "Sound enabled for this page", exact: true })
-    .waitFor();
+  await realPage.getByRole("button", {name:"Preview sound",exact:true}).click();
+  await expect(realPage.getByRole("alert")).toHaveCount(0);
   await realAudio.close();
 });
 
@@ -205,7 +196,7 @@ test.describe("completion toast stack", () => {
       "Review the release checklist",
       "Check the completed implementation and review the remaining release tasks across all of the workspace projects",
     ] as const;
-    const notifications = page.getByRole("region", { name: "Completion notifications", exact: true });
+    const notifications = page.getByRole("region", { name: "Chat notifications", exact: true });
     const cards = notifications.getByRole("listitem");
     const chats: string[] = [];
     // The fixture runtime shares a session, so finish each turn before starting the next.

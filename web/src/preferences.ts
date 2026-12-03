@@ -1,7 +1,7 @@
 import type { Preferences } from "./settings-schemas";
 
 export type EditablePreferences = Omit<Preferences, "inlineDiffBytes" | "messageBytes">;
-export type PreferencePage = "general" | "security" | "chats" | "system";
+export type PreferencePage = "notifications" | "security" | "chats" | "system";
 export type NumericPreference = Exclude<
   keyof EditablePreferences,
   "authorName" | "authorEmail" | "sound"

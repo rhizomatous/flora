@@ -14,6 +14,11 @@ import {
 } from "@flora/florets";
 
 import { AccountSettings } from "./account-settings";
+import {
+  NotificationSettings,
+  type NotificationAudio,
+  type SystemNotifications,
+} from "./notification-settings";
 import { PageTitle, PageTopbar } from "./page-frame";
 import type { EditablePreferences } from "./preferences";
 import { errorMessage, isExpired, request } from "./request";
@@ -29,7 +34,7 @@ const pages = [
   {
     label: "Preferences",
     entries: [
-      { title: "General", path: "settings/general" },
+      { title: "Notifications", path: "settings/notifications" },
       { title: "Security", path: "settings/security" },
     ],
   },
@@ -139,6 +144,8 @@ function Diagnostics({ onExpired }: { onExpired: () => void }) {
 export function Installation({
   path,
   settings,
+  audio,
+  systemNotifications,
   busy,
   run,
   onSaved,
@@ -146,6 +153,8 @@ export function Installation({
 }: {
   path: string;
   settings: Settings;
+  audio: NotificationAudio;
+  systemNotifications: SystemNotifications;
   busy: boolean;
   run: (task: () => Promise<void>, fallback: string) => Promise<void>;
   onSaved: (settings: Settings) => void;
@@ -163,7 +172,7 @@ export function Installation({
   const [error, setError] = useState("");
   const page = path.slice("settings/".length);
   const editable =
-    page === "general" || page === "security" || page === "chats" || page === "system";
+    page === "notifications" || page === "security" || page === "chats" || page === "system";
   useEffect(() => {
     heading.current?.focus();
   }, []);
@@ -226,14 +235,26 @@ export function Installation({
                 {error}
               </Alert>
             )}
-            <PreferenceFields
-              key={revision}
-              page={page}
-              value={baseline}
-              busy={busy || saving}
-              override={settings.maxRunningOverride}
-              onChange={change}
-            />
+            {page === "notifications" ? (
+              <NotificationSettings
+                sound={draft.sound ?? baseline.sound}
+                busy={busy || saving}
+                onSoundChange={(sound) => {
+                  change("sound", sound);
+                }}
+                audio={audio}
+                system={systemNotifications}
+              />
+            ) : (
+              <PreferenceFields
+                key={revision}
+                page={page}
+                value={baseline}
+                busy={busy || saving}
+                override={settings.maxRunningOverride}
+                onChange={change}
+              />
+            )}
           </form>
         )}
         {page === "system" && <Diagnostics onExpired={onExpired} />}

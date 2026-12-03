@@ -233,7 +233,7 @@ func (a *api) chatRoutes(mux *http.ServeMux) {
 			}
 			after = &cursor
 		}
-		events, cursor, err := store.Completions(r.Context(), after)
+		events, cursor, err := store.Notifications(r.Context(), after)
 		if err != nil {
 			chatError(w, err)
 			return
@@ -243,7 +243,13 @@ func (a *api) chatRoutes(mux *http.ServeMux) {
 			chatError(w, err)
 			return
 		}
-		jsonResponse(w, 200, map[string]any{"chats": a.chatViews(r.Context(), chats), "completions": events, "cursor": cursor})
+		completions := []storage.Activity{}
+		for _, event := range events {
+			if event.Kind == "turn.completed" {
+				completions = append(completions, event)
+			}
+		}
+		jsonResponse(w, 200, map[string]any{"chats": a.chatViews(r.Context(), chats), "completions": completions, "notifications": events, "cursor": cursor})
 	})
 	mux.HandleFunc("GET /api/chats/{id}/runtime", func(w http.ResponseWriter, r *http.Request) {
 		if a.chats == nil {

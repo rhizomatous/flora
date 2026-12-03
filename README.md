@@ -134,8 +134,12 @@ See [credential storage and recovery](INSTALL.md#credential-storage-and-recovery
 for rotation, backup and lost-key limits. Never mount the storage
 directory or encryption key into agents.
 
-Open **Settings** for General, Security, Chat defaults, and
+Open **Settings** for Notifications, Security, Chat defaults, and
 System, alongside Connections, Models, MCP servers, and Projects.
+
+**Notifications** includes sound preview, a test notification, and system notifications
+for this browser. Chats notify you when work completes, fails, or requests your input.
+Flora must remain open to receive new notifications.
 
 Manage environment variables under **Projects → Edit settings → Environment variables**.
 New chats use the project’s variables and can add or override values for **This chat**.

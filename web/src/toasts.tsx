@@ -3,7 +3,7 @@ import { toast } from "sonner";
 
 import { Link, Toaster } from "@flora/florets";
 
-import type { Toast } from "./notifications";
+import { notificationTitle, type Toast } from "./notifications";
 
 export function CompletionToasts({
   toasts,
@@ -27,7 +27,10 @@ export function CompletionToasts({
       if (presented.current.has(completion.Sequence)) continue;
       const id = `completion-${completion.Sequence}`;
       presented.current.set(completion.Sequence, id);
-      toast.success("Work complete", {
+      let show = toast.info;
+      if (completion.Kind === "turn.failed") show = toast.error;
+      if (completion.Kind === "turn.completed") show = toast.success;
+      show(notificationTitle(completion.Kind), {
         id,
         toasterId: "completions",
         description: (
@@ -66,13 +69,13 @@ export function CompletionToasts({
       position="top-right"
       offset={{ top: "4rem", right: "1rem" }}
       mobileOffset={{ top: "4rem", right: "1rem", left: "1rem" }}
-      customAriaLabel="Completion notifications"
+      customAriaLabel="Chat notifications"
       hotkey={["altKey", "KeyN"]}
       duration={6000}
       visibleToasts={3}
       closeButton
       toastOptions={{
-        closeButtonAriaLabel: "Dismiss completion",
+        closeButtonAriaLabel: "Dismiss notification",
         classNames: {
           toast: "florets-toast gap-3! py-3! pr-10! font-sans text-sm!",
           success: "[&_[data-icon]]:text-green-700 dark:[&_[data-icon]]:text-green-400",
