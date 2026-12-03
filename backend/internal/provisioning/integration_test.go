@@ -111,7 +111,7 @@ func TestProvisioningDocker(t *testing.T) {
 	// Use the real health check, not the unit-test stub.
 	m.health = healthy
 
-	newChatWithSetup := func(title, setup string) storage.Chat {
+	newChatWithSetup := func(title, setup string, environment ...storage.EnvironmentChange) storage.Chat {
 		t.Helper()
 		project, err := store.CreateProject(ctx, title, storage.Configuration{
 			Repositories: []storage.Repository{{Name: "core", URL: "https://github.com/example/core", BaseBranch: "main", Role: "core"}},
@@ -119,6 +119,11 @@ func TestProvisioningDocker(t *testing.T) {
 		})
 		if err != nil {
 			t.Fatal(err)
+		}
+		if len(environment) > 0 {
+			if err := store.SaveEnvironment(ctx, "project", project.ID, environment); err != nil {
+				t.Fatal(err)
+			}
 		}
 		chat, err := store.CreateChat(ctx, project.ID, title, testDigest, "1.2.27")
 		if err != nil {
@@ -290,11 +295,8 @@ func TestProvisioningDocker(t *testing.T) {
 		}
 		isolated.health = healthy
 		m := isolated
-		if err := store.SaveEnvironment(ctx, "installation", "", []storage.EnvironmentChange{{Name: "TASK_REGION", Action: "set", Value: "fixture-region"}, {Name: "SERVICE_TOKEN", Action: "replace", Value: "fixture_service_secret_124", Secret: true}}); err != nil {
-			t.Fatal(err)
-		}
 		setup := `test "$TASK_REGION" = fixture-region && test "$SERVICE_TOKEN" = fixture_service_secret_124 || exit 42; printf "%s" "$SERVICE_TOKEN"; printf 'setup attempt running\n'; printf 'attempt\n' >> /home/flora/setup/attempts; if [ ! -f /home/flora/setup/retry ]; then touch /home/flora/setup/retry; exit 23; fi`
-		chat := newChatWithSetup("setup-failure", setup)
+		chat := newChatWithSetup("setup-failure", setup, storage.EnvironmentChange{Name: "TASK_REGION", Action: "set", Value: "fixture-region"}, storage.EnvironmentChange{Name: "SERVICE_TOKEN", Action: "replace", Value: "fixture_service_secret_124", Secret: true})
 		_, err = m.Start(ctx, chat.ID)
 		saved, serr := store.Chat(ctx, chat.ID)
 		if serr == nil && saved.ContainerID != "" {
@@ -310,7 +312,7 @@ func TestProvisioningDocker(t *testing.T) {
 		if strings.Contains(setupErr.OutputTail, "fixture_service_secret_124") || !strings.Contains(setupErr.OutputTail, "[redacted]") {
 			t.Fatal("setup secret was not redacted")
 		}
-		if err := store.SaveEnvironment(ctx, "installation", "", []storage.EnvironmentChange{{Name: "SERVICE_TOKEN", Action: "replace", Value: "changed_fixture_secret", Secret: true}}); err != nil {
+		if err := store.SaveEnvironment(ctx, "project", chat.ProjectID, []storage.EnvironmentChange{{Name: "SERVICE_TOKEN", Action: "replace", Value: "changed_fixture_secret", Secret: true}}); err != nil {
 			t.Fatal(err)
 		}
 		// Explicit retry: the same failed setup now succeeds.

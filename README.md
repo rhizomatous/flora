@@ -134,8 +134,11 @@ See [credential storage and recovery](INSTALL.md#credential-storage-and-recovery
 for rotation, backup and lost-key limits. Never mount the storage
 directory or encryption key into agents.
 
-Open **Settings** for General, Security, Chat defaults, Environment variables, and
+Open **Settings** for General, Security, Chat defaults, and
 System, alongside Connections, Models, MCP servers, and Projects.
+
+Manage environment variables under **Projects → Edit settings → Environment variables**.
+New chats use the project’s variables and can add or override values for **This chat**.
 
 **Chat defaults** controls CPU, memory, setup timeout, and Git author, with process
 limits under Advanced. These values are saved with each new chat. Existing chat

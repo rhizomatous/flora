@@ -16,7 +16,7 @@ func TestAutomationEnvironmentAndSetupRedaction(t *testing.T) {
 	s, _, project := testService(t, f)
 	ctx := context.Background()
 	const secret = "fixture_automation_environment_124"
-	if err := s.Store.SaveEnvironment(ctx, "installation", "", []storage.EnvironmentChange{{Name: "SERVICE_TOKEN", Action: "replace", Value: secret, Secret: true}, {Name: "REGION", Action: "set", Value: "installation"}}); err != nil {
+	if err := s.Store.SaveEnvironment(ctx, "project", project.ID, []storage.EnvironmentChange{{Name: "SERVICE_TOKEN", Action: "replace", Value: secret, Secret: true}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.Store.SaveEnvironment(ctx, "project", project.ID, []storage.EnvironmentChange{{Name: "REGION", Action: "set", Value: "project"}}); err != nil {
@@ -78,7 +78,7 @@ func TestAutomationEnvironmentAndSetupRedaction(t *testing.T) {
 			t.Fatal("setup preview exposed environment secret")
 		}
 	}
-	if err := s.Store.SaveEnvironment(ctx, "installation", "", []storage.EnvironmentChange{{Name: "SERVICE_TOKEN", Action: "remove", Secret: true}}); err != nil {
+	if err := s.Store.SaveEnvironment(ctx, "project", project.ID, []storage.EnvironmentChange{{Name: "SERVICE_TOKEN", Action: "remove", Secret: true}}); err != nil {
 		t.Fatal(err)
 	}
 	next, err := s.StartAutomation(ctx, a.ID, "environment-second", time.Now(), false)

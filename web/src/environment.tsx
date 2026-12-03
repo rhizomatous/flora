@@ -23,7 +23,7 @@ export function EnvironmentEditor({
   const [version, setVersion] = useState(0);
   return (
     <Section>
-      <SectionHeader inset className="flex-row items-center justify-between gap-4">
+      <SectionHeader inset className="flex-row flex-wrap items-center justify-between gap-4">
         <Heading level={2}>{title}</Heading>
         <Button
           ref={add}

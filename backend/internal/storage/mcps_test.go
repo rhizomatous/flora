@@ -14,8 +14,10 @@ func TestMCPEncryptionRotationAndRestart(t *testing.T) {
 	server := MCPServer{Name: "fixture", URL: "https://example.com/mcp", Enabled: true, Timeout: 1000, HeaderNames: []string{"Authorization"}, Headers: map[string]string{"Authorization": "Bearer fake-secret-123"}}
 	must(t, s.SaveMCP(ctx, server, true))
 	wantError(t, s.SaveMCP(ctx, server, true), ErrConflict)
-	must(t, s.SaveEnvironment(ctx, "installation", "", []EnvironmentChange{{Name: "SERVICE_TOKEN", Action: "replace", Value: "fake-environment-secret", Secret: true}}))
-	_, chat := fixture(t, s)
+	p, _ := fixture(t, s)
+	must(t, s.SaveEnvironment(ctx, "project", p.ID, []EnvironmentChange{{Name: "SERVICE_TOKEN", Action: "replace", Value: "fake-environment-secret", Secret: true}}))
+	chat, err := s.CreateChat(ctx, p.ID, "Environment", image, "1")
+	must(t, err)
 	var count int
 	must(t, s.db.QueryRow("SELECT COUNT(*) FROM mcp_servers").Scan(&count))
 	if count != 1 {
@@ -103,8 +105,10 @@ func TestMCPConfigIntegrityAndMissingVerifier(t *testing.T) {
 func TestMCPMigrationPreservesEnvironment(t *testing.T) {
 	root := t.TempDir()
 	s := openTest(t, root)
-	must(t, s.SaveEnvironment(ctx, "installation", "", []EnvironmentChange{{Name: "SERVICE_TOKEN", Action: "replace", Value: "fake-upgrade-secret", Secret: true}}))
-	_, chat := fixture(t, s)
+	p, _ := fixture(t, s)
+	must(t, s.SaveEnvironment(ctx, "project", p.ID, []EnvironmentChange{{Name: "SERVICE_TOKEN", Action: "replace", Value: "fake-upgrade-secret", Secret: true}}))
+	chat, err := s.CreateChat(ctx, p.ID, "Environment", image, "1")
+	must(t, err)
 	entries, err := migrations.ReadDir("migrations")
 	must(t, err)
 	_, err = s.db.Exec("DROP TABLE mcp_servers")

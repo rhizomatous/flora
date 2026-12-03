@@ -15,6 +15,11 @@ import {
   CollapsibleTrigger,
   CollapsibleContent,
   ChevronDownIcon,
+  ChevronRightIcon,
+  Heading,
+  Section,
+  SectionHeader,
+  SectionStack,
   TextareaPanel,
   TextareaPanelInput,
   FieldLabel,
@@ -384,7 +389,8 @@ export function Projects({
   const [name, setName] = useState("");
   const [repositoryChosen, setRepositoryChosen] = useState(false);
   const nameEdited = useRef(false);
-  const id = path.startsWith("projects/") ? path.slice(9) : "";
+  const environmentPage = path.endsWith("/environment");
+  const id = path.startsWith("projects/") ? path.slice(9).replace(/\/environment$/, "") : "";
   const creating = id === "new";
   const expire = useEffectEvent(onExpired);
 
@@ -465,6 +471,38 @@ export function Projects({
       </SettingsRow>
     </SettingsGroup>
   );
+  if (environmentPage) {
+    return (
+      <section aria-labelledby="projects-heading">
+        <PageTopbar>
+          <PageTitle
+            parents={[
+              { label: project?.name ?? "Project", href: `#projects/${encodeURIComponent(id)}` },
+            ]}
+            id="projects-heading"
+            ref={heading}
+            tabIndex={-1}
+          >
+            Environment variables
+          </PageTitle>
+        </PageTopbar>
+        <SectionStack>
+          {error && (
+            <Alert variant="destructive" role="alert">
+              {error}
+            </Alert>
+          )}
+          {project && (
+            <EnvironmentEditor
+              path={`projects/${encodeURIComponent(project.id)}/environment`}
+              title="Project variables"
+            />
+          )}
+          {!project && !error && <Text role="status">Loading project…</Text>}
+        </SectionStack>
+      </section>
+    );
+  }
   return (
     <section
       aria-labelledby={embedded ? undefined : "projects-heading"}
@@ -615,12 +653,22 @@ export function Projects({
         </form>
       )}
       {project && (
-        <div className="mt-7">
-          <EnvironmentEditor
-            key={project.id}
-            path={`projects/${encodeURIComponent(project.id)}/environment`}
-          />
-        </div>
+        <SectionStack className="mt-10 sm:mt-12">
+          <Section>
+            <SectionHeader inset>
+              <Heading level={2}>Context</Heading>
+            </SectionHeader>
+            <SettingsGroup>
+              <a
+                href={`#projects/${encodeURIComponent(project.id)}/environment`}
+                className="flex min-h-12 items-center justify-between gap-4 px-4 py-3 text-sm hover:bg-control-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+              >
+                Environment variables
+                <ChevronRightIcon aria-hidden="true" className="size-4 text-muted-foreground" />
+              </a>
+            </SettingsGroup>
+          </Section>
+        </SectionStack>
       )}
     </section>
   );

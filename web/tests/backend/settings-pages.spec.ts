@@ -62,7 +62,7 @@ test("focused settings pages fit both themes and viewport sizes", async ({ page 
   await logIn(page);
   const destinations = [
     ["settings", "Settings"], ["settings/general", "General"], ["settings/security", "Security"],
-    ["settings/chats", "Chat defaults"], ["settings/environment", "Environment variables"], ["settings/system", "System"],
+    ["settings/chats", "Chat defaults"], ["settings/system", "System"],
   ] as const;
   for (const width of [1440, 375]) {
     await page.setViewportSize({ width, height: 900 });

@@ -13,10 +13,7 @@ func TestEnvironmentDeliveredAndRestartFrozen(t *testing.T) {
 	m, s := newTestManager(t, engine, Config{UseSettings: true}, nil)
 	old := newChat(t, s)
 	changes := []storage.EnvironmentChange{{Name: "TASK_REGION", Action: "set", Value: "fixture-region"}, {Name: "SERVICE_TOKEN", Action: "replace", Value: "fixture-service-secret", Secret: true}}
-	if err := s.SaveEnvironment(ctx, "installation", "", changes); err != nil {
-		t.Fatal(err)
-	}
-	c := newChat(t, s)
+	c := newChat(t, s, changes...)
 	first, err := m.Start(ctx, c.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -29,7 +26,7 @@ func TestEnvironmentDeliveredAndRestartFrozen(t *testing.T) {
 		t.Fatal("container did not receive configured environment")
 	}
 	changes[1].Value = "fixture-replaced-secret"
-	if err := s.SaveEnvironment(ctx, "installation", "", changes); err != nil {
+	if err := s.SaveEnvironment(ctx, "project", c.ProjectID, changes); err != nil {
 		t.Fatal(err)
 	}
 	if err := m.Stop(ctx, c.ID); err != nil {

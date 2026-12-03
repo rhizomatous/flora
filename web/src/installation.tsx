@@ -14,7 +14,6 @@ import {
 } from "@flora/florets";
 
 import { AccountSettings } from "./account-settings";
-import { EnvironmentEditor } from "./environment";
 import { PageTitle, PageTopbar } from "./page-frame";
 import type { EditablePreferences } from "./preferences";
 import { errorMessage, isExpired, request } from "./request";
@@ -38,7 +37,6 @@ const pages = [
     label: "Workspace",
     entries: [
       { title: "Chat defaults", path: "settings/chats" },
-      { title: "Environment variables", path: "settings/environment" },
       { title: "Connections", path: "connections" },
       { title: "Models", path: "models" },
       { title: "MCP servers", path: "mcps" },
@@ -237,9 +235,6 @@ export function Installation({
               onChange={change}
             />
           </form>
-        )}
-        {page === "environment" && (
-          <EnvironmentEditor path="settings/environment" title="Variables" />
         )}
         {page === "system" && <Diagnostics onExpired={onExpired} />}
       </SectionStack>
