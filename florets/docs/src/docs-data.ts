@@ -51,6 +51,7 @@ const descriptions: Record<string, string> = {
   progress: "Show how much of a task has been completed.",
   questionnaire: "Guide someone through a sequence of questions and choices.",
   "radio-group": "Choose one option from a set of mutually exclusive choices.",
+  relay: "Indicate activity with three dots that gently stretch into dashes in sequence.",
   resizable: "Divide a layout into panels that users can resize.",
   "scroll-area": "Display overflowing content with styled scrollbars.",
   select: "Choose a value from a popup list of options.",
@@ -97,6 +98,7 @@ export const componentDocs = [
   { name: "settings-group", url: "", examples: 2 },
   { name: "dropdown-menu-search", url: "", examples: 3 },
   { name: "madlib-picker", url: "", examples: 1 },
+  { name: "relay", url: "", examples: 4 },
 ]
   .map(({ name, url, examples }) => ({
     id: name,

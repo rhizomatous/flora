@@ -6,6 +6,43 @@
 @source "./";
 @source "../../node_modules/streamdown/dist/*.js";
 @custom-variant dark (&:is(.dark *));
+
+.florets-relay-dot {
+  width: 0.25em;
+  height: 0.25em;
+  border-radius: 0.1875em;
+  background: currentColor;
+  opacity: 0.45;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-slot="relay"][data-animated="true"] > .florets-relay-dot {
+    animation: florets-relay 1.8s ease-in-out infinite;
+  }
+
+  [data-slot="relay"][data-animated="true"] > .florets-relay-dot:nth-child(2) {
+    animation-delay: -1.2s;
+  }
+
+  [data-slot="relay"][data-animated="true"] > .florets-relay-dot:nth-child(3) {
+    animation-delay: -0.6s;
+  }
+}
+
+@keyframes florets-relay {
+  0%,
+  66%,
+  100% {
+    width: 0.25em;
+    opacity: 0.45;
+  }
+  25%,
+  33% {
+    width: 0.5em;
+    opacity: 1;
+  }
+}
+
 @theme inline {
   --breakpoint-3xl: 1600px;
   --breakpoint-4xl: 2000px;

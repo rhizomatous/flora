@@ -15,7 +15,7 @@ import {
   ArrowDownIcon,
   Button,
   ButtonLink,
-  FlowerMark,
+  Relay,
   Heading,
   Text,
   MessageScrollerProvider,
@@ -894,15 +894,12 @@ function ChatDetail({
                 </MessageScrollerItem>
               ))}
               {activeTurn && !visibleActivity && (
-                <div role="status" aria-label={chatStatus(chat).label} title={chat.StatusReason}>
-                  <FlowerMark
-                    className={
-                      chatStatus(chat).pulse
-                        ? "text-muted-foreground motion-safe:animate-pulse"
-                        : "text-muted-foreground"
-                    }
-                  />
-                </div>
+                <Relay
+                  aria-label={chatStatus(chat).label}
+                  title={chat.StatusReason}
+                  animated={chatStatus(chat).pulse}
+                  className="text-muted-foreground"
+                />
               )}
               {(chat.Status === "failed" ||
                 chat.Status === "stopped" ||

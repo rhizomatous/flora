@@ -51,6 +51,7 @@ export * from "./components/popover";
 export * from "./components/progress";
 export * from "./components/questionnaire";
 export * from "./components/radio-group";
+export * from "./components/relay";
 export * from "./components/resizable";
 export * from "./components/scroll-area";
 export * from "./components/section";
