@@ -35,6 +35,7 @@ test("system notifications register, test, persist, and turn off", async ({page}
   await expect(toggle).toBeChecked();
   await page.getByRole("button",{name:"Send test notification",exact:true}).click();
   await expect.poll(()=>delivered(page)).toEqual([{title:"Flora",body:"Test notification",tag:"flora-test",data:{href:"/#chats"}}]);
+  await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
   await page.reload();
   await expect(toggle).toBeChecked();
   await expect(page.getByRole("link",{name:"Settings",exact:true})).toBeVisible();
@@ -120,15 +121,15 @@ test("attention and failure events deliver once with the correct chat destinatio
   ]) {
     kind=nextKind!;status=nextStatus!;sequence++;
     await expect.poll(async()=>(await delivered(page)).some(item=>item.title===title&&item.data!==undefined)).toBe(true);
-    const card=page.getByRole("region",{name:"Chat notifications",exact:true}).getByRole("listitem").filter({hasText:title!});
-    await expect(card).toHaveCount(1);
+    await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
     const native=(await delivered(page)).filter(item=>item.title===title);
     expect(native).toHaveLength(1);
     expect(native[0]?.data).toEqual({href:`/#chats/${chat.PublicID}`});
-    await card.getByRole("button",{name:"Dismiss notification",exact:true}).click();
-    await expect(card).toHaveCount(0);
   }
   await page.reload();
-  await expect(page.getByRole("region",{name:"Chat notifications",exact:true}).getByRole("listitem")).toHaveCount(0);
+  await expect(toggle).toBeChecked();
+  await page.waitForTimeout(1200);
+  expect(await delivered(page)).toHaveLength(4);
+  await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
 
 });

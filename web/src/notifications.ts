@@ -7,7 +7,7 @@ import { latestRead, readEvent, viewedSchema } from "./sidebar-status";
 import { useCompletionSound } from "./sound";
 import { useSystemNotifications } from "./system-notifications";
 
-export type Toast = Completion & { title: string; publicChatID: string };
+type ChatNotification = Completion & { title: string; publicChatID: string };
 
 export function notificationTitle(kind: Completion["Kind"]) {
   return {
@@ -18,16 +18,6 @@ export function notificationTitle(kind: Completion["Kind"]) {
   }[kind];
 }
 
-function stillRelevant(event: Completion, chat: Chat | undefined) {
-  if (!chat) return false;
-  if (event.Kind === "notification.question") return chat.Status === "waiting";
-  if (event.Kind === "notification.approval") {
-    return chat.Status === "waiting" || chat.Status === "working";
-  }
-  if (event.Kind === "turn.failed") return chat.Status === "failed";
-  return true;
-}
-
 /**
  * Polls the app-wide feed that supplies both the chat list and alerts. The cursor
  * survives navigation and connection failures, but each fresh page skips earlier notifications.
@@ -36,10 +26,9 @@ function stillRelevant(event: Completion, chat: Chat | undefined) {
 export function useNotifications(authenticated: boolean, sound: boolean, onExpired: () => void) {
   const [chats, setChats] = useState<Chat[]>();
   const [error, setError] = useState("");
-  const [toasts, setToasts] = useState<Toast[]>([]);
   const audio = useCompletionSound(sound);
   const system = useSystemNotifications();
-  const notify = useEffectEvent(async (event: Toast) => {
+  const notify = useEffectEvent(async (event: ChatNotification) => {
     const href = `/#chats/${encodeURIComponent(event.publicChatID)}`;
     if (
       document.visibilityState === "visible" &&
@@ -91,21 +80,12 @@ export function useNotifications(authenticated: boolean, sound: boolean, onExpir
           ),
         );
         setError("");
-        setToasts((rows) =>
-          rows.filter((event) =>
-            stillRelevant(
-              event,
-              feed.chats.find((chat) => chat.ID === event.ChatID),
-            ),
-          ),
-        );
         if (fresh.length === 0) return;
         const latest = new Map(fresh.map((event) => [event.ChatID, event]));
         const completed = [...latest.values()].flatMap((event) => {
           const chat = feed.chats.find((row) => row.ID === event.ChatID);
           return chat ? [{ ...event, title: chat.Title, publicChatID: chat.PublicID }] : [];
         });
-        setToasts((rows) => [...rows.filter((event) => !latest.has(event.ChatID)), ...completed]);
         if (completed.length > 0) play();
         for (const event of completed) void notify(event);
       } catch (error_) {
@@ -155,13 +135,9 @@ export function useNotifications(authenticated: boolean, sound: boolean, onExpir
       window.removeEventListener(organizationEvent, organize);
       clearInterval(timer);
       setChats(undefined);
-      setToasts([]);
       setError("");
     };
   }, [authenticated]);
 
-  function dismiss(sequence: number) {
-    setToasts((rows) => rows.filter((row) => row.Sequence !== sequence));
-  }
-  return { chats, error, toasts, dismiss, audio, system };
+  return { chats, error, audio, system };
 }

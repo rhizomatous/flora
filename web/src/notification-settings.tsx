@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { toast } from "sonner";
 
 import {
   Alert,
@@ -42,7 +41,6 @@ export function NotificationSettings({
     setError("");
     // Start audio before awaiting browser work so activation retains the click gesture.
     const heard = sound ? audio.preview() : Promise.resolve(true);
-    toast.success("Test notification", { toasterId: "chat-organization" });
     try {
       await system.show({
         title: "Flora",

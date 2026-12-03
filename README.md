@@ -139,6 +139,7 @@ System, alongside Connections, Models, MCP servers, and Projects.
 
 **Notifications** includes sound preview, a test notification, and system notifications
 for this browser. Chats notify you when work completes, fails, or requests your input.
+The chat list keeps unread and attention indicators without showing chat-event toasts.
 Flora must remain open to receive new notifications.
 
 Manage environment variables under **Projects → Edit settings → Environment variables**.
@@ -152,7 +153,7 @@ applies to future starts without stopping running containers. An explicit
 `-max-running` flag overrides the saved cap until removed and Flora restarted.
 The continuous-work limit applies to all active work at the next check.
 **Security** controls passkeys and session duration; duration changes affect new
-logins, never existing expiry times. **General** controls notification sound.
+logins, never existing expiry times.
 Message-size and inline-diff limits remain enforced by the backend.
 
 **Settings → System → Check dependencies** probes storage, Docker, the local agent image and credential

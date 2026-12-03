@@ -31,7 +31,6 @@ import { errorMessage, request } from "./request";
 import { settingsSchema, type Settings } from "./settings-schemas";
 import { redeemSetupLink } from "./setup-link";
 import { Sidebar } from "./sidebar";
-import { CompletionToasts } from "./toasts";
 
 import "./styles.css";
 
@@ -264,7 +263,6 @@ function App() {
                   {notifications.error}
                 </Alert>
               )}
-              <CompletionToasts toasts={notifications.toasts} dismiss={notifications.dismiss} />
               {mcpPage && <MCPs path={path} onExpired={onExpired} />}
               {connectionsPage && (
                 <ConnectionsPage path={path} onSaved={setSettings} onExpired={onExpired} />

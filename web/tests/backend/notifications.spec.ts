@@ -60,7 +60,7 @@ test("completion notifications, reconnects, and sound preferences", async ({ pag
     requests.push(new URL(r.url()).pathname);
   });
   const tones = () => page.evaluate(() => Number(sessionStorage.getItem("tones") ?? 0));
-  const toast = page.getByRole("region", { name: "Chat notifications", exact: true }).getByRole("listitem").filter({hasText:"Work complete"});
+  const chatToasts = page.locator("[data-sonner-toast]");
   await logIn(page, "enter");
   await openSettings(page);
   await page.getByRole("link", {name:"Notifications",exact:true}).click();
@@ -86,27 +86,20 @@ test("completion notifications, reconnects, and sound preferences", async ({ pag
     },
   );
   assert.equal(reply.status(), 200);
-  await toast
-    .getByRole("link", { name: "Complete after I switch conversations", exact: true })
-    .waitFor();
-  assert.equal(
-    await page.getByRole("heading", { name: "Other conversation", exact: true }).count(),
-    1,
-  );
+  await expect.poll(async () => detailSchema.parse(await (await page.request.get(`/api/chats/${chatID}`)).json()).chat.Status).toBe("idle");
+  const sidebarChat = page.getByRole("navigation", {name:"Main",exact:true}).getByRole("link").filter({hasText:"Complete after I switch conversations"});
+  await expect(sidebarChat).toContainText("Idle");
+  await expect(sidebarChat.getByRole("img", {name:"Unread activity"})).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Other conversation", exact: true })).toBeVisible();
   assert.equal(await tones(), 0);
-  await toast.getByRole("link").focus();
+  await expect(chatToasts).toHaveCount(0);
+  await sidebarChat.focus();
   await page.keyboard.press("Enter");
-  await page
-    .getByRole("heading", { name: "Complete after I switch conversations", exact: true })
-    .waitFor();
+  await page.getByRole("heading", { name: "Complete after I switch conversations", exact: true }).waitFor();
   assert.equal(page.url(), chatURL);
   assert.equal(await page.locator("h1").evaluate((el) => el === document.activeElement), true);
   await page.keyboard.press("Tab");
-  assert.equal(
-    await page.locator("main").evaluate((el) => el.contains(document.activeElement)),
-    true,
-  );
-  await expect(toast.getByRole("link")).toHaveCount(0);
+  assert.equal(await page.locator("main").evaluate((el) => el.contains(document.activeElement)), true);
   await page.evaluate(() => {
     window.audioDenied = false;
   });
@@ -120,20 +113,17 @@ test("completion notifications, reconnects, and sound preferences", async ({ pag
   await context.setOffline(true);
   await page.getByText(/Chat updates and completion notifications disconnected/).waitFor();
   await context.setOffline(false);
-  await toast
-    .getByRole("link", { name: "Complete after I switch conversations", exact: true })
-    .waitFor();
-  assert.equal(await tones(), 1);
+  await expect.poll(tones).toBe(1);
   await context.setOffline(true);
   await page.getByText(/Chat updates and completion notifications disconnected/).waitFor();
   await context.setOffline(false);
   await page.waitForTimeout(2200);
   assert.equal(await tones(), 1, "reconnect replayed audio");
-  assert.equal(await toast.getByRole("link").count(), 1);
+  await expect(chatToasts).toHaveCount(0);
   await page.reload();
   await expect(page.getByRole("heading", {name:"Settings",exact:true,level:1})).toBeVisible();
   await page.waitForTimeout(1200);
-  assert.equal(await toast.getByRole("link").count(), 0, "reload replayed a toast");
+  await expect(chatToasts).toHaveCount(0);
   assert.equal(await tones(), 1);
   await page.keyboard.press("Escape");
   await page.getByRole("link", { name: "Notifications", exact: true }).click();
@@ -145,15 +135,16 @@ test("completion notifications, reconnects, and sound preferences", async ({ pag
   await page.getByRole("button", { name: "Close toast", exact: true }).click();
 
   await page.goto(chatURL);
+  const before = detailSchema.parse(await (await page.request.get(`/api/chats/${chatID}`)).json()).chat.ActivityRevision ?? 0;
   await page.getByLabel("Follow-up", { exact: true }).fill("Silent completion");
   await page.getByRole("button", { name: "Send message", exact: true }).click();
-  await toast.getByRole("link").waitFor();
+  await expect.poll(async () => {
+    const chat = detailSchema.parse(await (await page.request.get(`/api/chats/${chatID}`)).json()).chat;
+    return chat.Status === "idle" && (chat.ActivityRevision ?? 0) > before;
+  }).toBe(true);
+  await page.waitForTimeout(1200);
   assert.equal(await tones(), 1, "sound ignored saved preference");
-  await page.getByLabel("Follow-up", { exact: true }).focus();
-  await toast.getByRole("button", { name: "Dismiss notification", exact: true }).focus();
-  await page.keyboard.press("Enter");
-  await expect(toast.getByRole("link")).toHaveCount(0);
-  await expect(page.getByLabel("Follow-up", { exact: true })).toBeFocused();
+  await expect(chatToasts).toHaveCount(0);
   await page.getByLabel("Follow-up", { exact: true }).fill("interrupt control work");
   await page.getByRole("button", { name: "Send message", exact: true }).click();
   await page.getByRole("button", { name: "Interrupt", exact: true }).click();
@@ -163,7 +154,7 @@ test("completion notifications, reconnects, and sound preferences", async ({ pag
     })
     .waitFor();
   await page.waitForTimeout(1200);
-  assert.equal(await toast.getByRole("link").count(), 0, "interruption was reported as completion");
+  await expect(chatToasts).toHaveCount(0);
   assert.equal(requests.includes("/api/chats"), false, "chat list has a duplicate poll");
   await assertFitsPhone(page);
   assert.deepEqual(errors, []);
@@ -183,96 +174,33 @@ test("completion notifications, reconnects, and sound preferences", async ({ pag
   await realAudio.close();
 });
 
-test.describe("completion toast stack", () => {
+test.describe("quiet chat updates", () => {
   test.use({ scenario: "branches" });
 
-  test("stacks compactly, pauses during interaction, and expires without reading chats or moving focus", async ({ page }, testInfo) => {
+  test("completed chats stay unread without toast cards or lost composer focus", async ({ page }) => {
     const errors = pageErrors(page);
     await logIn(page);
-    await expect(page.getByRole("heading", { name: "New chat", exact: true })).toBeVisible();
+    const composer = page.getByLabel("Message", { exact: true });
+    await composer.fill("Keep this draft and its focus");
     const projects = (await (await page.request.get("/api/projects")).json()) as { id: string }[];
-    const titles = [
-      "Describe this repo",
-      "Review the release checklist",
-      "Check the completed implementation and review the remaining release tasks across all of the workspace projects",
-    ] as const;
-    const notifications = page.getByRole("region", { name: "Chat notifications", exact: true });
-    const cards = notifications.getByRole("listitem");
-    const chats: string[] = [];
-    // The fixture runtime shares a session, so finish each turn before starting the next.
-    for (const title of titles) {
+    // Finish each turn before starting another because the fixture shares a runtime session.
+    for (const title of ["Describe this repo", "Review the release checklist", "Check the implementation"]) {
       const response = await page.request.post(`/api/projects/${projects[0]!.id}/chats`, {
         headers: { Origin: new URL(page.url()).origin },
         data: { title, requestID: title, text: "Plan the release" },
       });
       expect(response.status()).toBe(202);
-      chats.push(chatSchema.parse(await response.json()).ID);
-      await expect(notifications.getByRole("link", { name: title, exact: true })).toBeVisible();
-      await cards.first().hover();
-    }
-    await expect(cards).toHaveCount(3);
-    await page.mouse.move(0, 0);
-    await expect(cards.first()).toHaveAttribute("data-expanded", "false");
-    await expect(cards.first()).toHaveAttribute("data-type", "success");
-    await expect(cards.first()).toContainText("Work complete");
-    await page.screenshot({ path: testInfo.outputPath("completion-stack-desktop.png"), animations: "disabled" });
-
-    await cards.first().hover();
-    await expect(cards.last()).toHaveAttribute("data-expanded", "true");
-    await page.waitForTimeout(7000);
-    await expect(cards).toHaveCount(3);
-    await page.screenshot({ path: testInfo.outputPath("completion-stack-expanded.png"), animations: "disabled" });
-
-    await page.mouse.move(0, 0);
-    await page.getByLabel("Message", { exact: true }).focus();
-    await notifications.getByRole("link", { name: titles[0], exact: true }).focus();
-    await expect(cards.first()).toHaveAttribute("data-expanded", "true");
-    await page.waitForTimeout(7000);
-    await expect(cards).toHaveCount(3);
-
-    await page.setViewportSize({ width: 375, height: 812 });
-    await page.screenshot({ path: testInfo.outputPath("completion-stack-mobile-dark.png"), animations: "disabled" });
-    await page.evaluate(() => document.documentElement.classList.remove("dark"));
-    await page.screenshot({ path: testInfo.outputPath("completion-stack-mobile-light.png"), animations: "disabled" });
-    await page.setViewportSize({ width: 1280, height: 900 });
-    await page.screenshot({ path: testInfo.outputPath("completion-stack-desktop-light.png"), animations: "disabled" });
-    await assertFitsPhone(page);
-    for (const card of await cards.all()) {
-      const bounds = await card.boundingBox();
-      expect(bounds).not.toBeNull();
-      expect(bounds!.x).toBeGreaterThanOrEqual(0);
-      expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(375);
-      expect(bounds!.height).toBeLessThanOrEqual(100);
-    }
-
-    const composer = page.getByLabel("Message", { exact: true });
-    await composer.focus();
-    await composer.fill("Keep this draft and its focus");
-    await expect(composer).toBeFocused();
-    await expect(cards.first()).toHaveAttribute("data-expanded", "false");
-    await page.evaluate(() => {
-      Object.defineProperty(document, "hidden", { configurable: true, value: true });
-      document.dispatchEvent(new Event("visibilitychange"));
-    });
-    await page.waitForTimeout(7000);
-    await expect(cards).toHaveCount(3);
-    await page.evaluate(() => {
-      Reflect.deleteProperty(document, "hidden");
-      document.dispatchEvent(new Event("visibilitychange"));
-    });
-    await page.waitForTimeout(5000);
-    await expect(cards).toHaveCount(3);
-    await page.waitForTimeout(2000);
-    await expect(cards).toHaveCount(0);
-    await expect(composer).toBeFocused();
-    await expect(composer).toHaveValue("Keep this draft and its focus");
-    for (const chat of chats) {
-      const detail = detailSchema.parse(await (await page.request.get(`/api/chats/${chat}`)).json());
+      const chat = chatSchema.parse(await response.json());
+      const row = page.getByRole("navigation", {name:"Main",exact:true}).getByRole("link").filter({hasText:title});
+      await expect(row).toContainText("Idle");
+      await expect(row.getByRole("img", {name:"Unread activity"})).toBeVisible();
+      await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
+      await expect(composer).toBeFocused();
+      await expect(composer).toHaveValue("Keep this draft and its focus");
+      const detail = detailSchema.parse(await (await page.request.get(`/api/chats/${chat.ID}`)).json());
       expect(detail.chat.LastViewedRevision ?? 0).toBe(0);
       expect(detail.chat.ActivityRevision).toBeGreaterThan(0);
     }
-    await page.waitForTimeout(2000);
-    await expect(cards).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 });
