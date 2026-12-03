@@ -168,3 +168,18 @@ test("shell search reuses shell IDs and disables unavailable saved shells", asyn
   await search.press("Escape");
   await expect(trigger).toBeFocused();
 });
+
+test("chat view menu disables New shell without an inline error row when shells fail to load", async ({
+  page,
+}) => {
+  await page.route("**/api/chats/subagents/shells", (route) =>
+    route.fulfill({ status: 503, json: { error: "Shells unavailable" } }),
+  );
+  await page.goto(`${base}/#chats/${await publicChatID(page, "subagents")}`);
+  await page.getByRole("button", { name: "Hide controls", exact: true }).click();
+  await page.getByRole("button", { name: "Chat views", exact: true }).click();
+  const menu = page.getByRole("dialog", { name: "Chat views", exact: true });
+  await expect(menu.getByRole("menuitem", { name: "New shell", exact: true })).toBeDisabled();
+  await expect(menu.getByText("Shells unavailable")).toHaveCount(0);
+  await expect(menu.getByText("Loading shells…")).toHaveCount(0);
+});
