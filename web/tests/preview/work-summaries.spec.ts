@@ -397,7 +397,7 @@ test("empty reasoning, superseded todos, and container plumbing are filtered or 
   await expect(exploreGroup).toBeVisible();
   await exploreGroup.click();
   const readStep = summary.locator('[data-step-id="work:read1"]');
-  await readStep.getByRole("button", { name: /css\/tokens\.css/ }).click();
+  await readStep.getByRole("button", { name: /Read css\/tokens\.css/ }).click();
   await expect(readStep.locator('[data-slot="code-block-line"]')).toHaveCount(3);
   await expect(readStep).toContainText("--accent: #333;");
   await expect(readStep).not.toContainText("<path>");
@@ -405,7 +405,7 @@ test("empty reasoning, superseded todos, and container plumbing are filtered or 
   await expect(readStep).not.toContainText('"filePath"');
 
   const globStep = summary.locator('[data-step-id="work:glob1"]');
-  await globStep.getByRole("button", { name: /app/ }).click();
+  await globStep.getByRole("button", { name: /Listed app/ }).click();
   await expect(globStep).toContainText("**/*.css in app");
   await expect(globStep).toContainText("app/globals.css");
   await expect(globStep).not.toContainText("/workspace/app/globals.css");
@@ -426,10 +426,10 @@ test("empty reasoning, superseded todos, and container plumbing are filtered or 
   await expect(patchStep).not.toContainText("Index:");
 
   await expect(summary.getByRole("button", { name: /Ran 2 checks/ })).toBeVisible();
-  await expect(summary.getByRole("button", { name: /\/tmp\/preview\.png/ })).toBeVisible();
+  await expect(summary.getByRole("button", { name: /Read \/tmp\/preview\.png/ })).toBeVisible();
   const envGroup = summary.getByRole("button", { name: /Environment setup.*2 steps/ });
   await expect(envGroup).toBeVisible();
   await envGroup.click();
-  await expect(summary.getByRole("button", { name: /~\/\.bun/ })).toBeVisible();
+  await expect(summary.getByRole("button", { name: /Read ~\/\.bun/ })).toBeVisible();
   await expect(summary.getByRole("button", { name: /Installs locked dependencies/ })).toBeVisible();
 });

@@ -59,6 +59,8 @@ export const toolDisplayInputSchema = z
     filePath: z.string().optional().catch(undefined),
     path: z.string().optional().catch(undefined),
     command: z.string().optional().catch(undefined),
+    pattern: z.string().optional().catch(undefined),
+    url: z.string().optional().catch(undefined),
   })
   .catch({});
 /* oxlint-enable promise/prefer-await-to-then, unicorn/prefer-top-level-await, unicorn/no-useless-undefined */

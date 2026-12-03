@@ -116,10 +116,8 @@ test("todo snapshots stay readable through live updates, history, completion, an
   await expect(initial).toHaveAttribute("aria-expanded", "false");
   await initial.press("Enter");
   await expect(initial).toHaveAttribute("aria-expanded", "true");
-  await checklists.getByRole("button", { name: "Details", exact: true }).click();
-  await expect(checklists.locator("pre")).toHaveCount(2);
-  await expect(checklists.locator("pre").first()).toContainText('"priority": "high"');
-  await checklists.getByRole("button", { name: "Details", exact: true }).click();
+  await expect(checklists.getByRole("button", { name: "Details", exact: true })).toHaveCount(0);
+  await expect(checklists.locator("pre")).toHaveCount(0);
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 1000 });
     for (const theme of ["dark", "light"]) {
@@ -157,12 +155,9 @@ test("todo snapshots stay readable through live updates, history, completion, an
   await page.getByRole("button", { name: "todowrite Failed", exact: true }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Could not save todos" })).toBeVisible();
   phase = 4;
-  const empty = checklists.getByRole("button", { name: "No todos", exact: true });
-  await expect(empty).toHaveAttribute("aria-expanded", "false");
-  await empty.click();
-  const emptyList = checklists.filter({
-    has: page.getByRole("button", { name: "No todos", exact: true }),
-  });
+  const emptyList = checklists.filter({ hasText: "No todos" });
+  await expect(emptyList).toHaveCount(1);
+  await expect(emptyList.getByRole("button")).toHaveCount(0);
   await expect(emptyList.getByRole("list")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
