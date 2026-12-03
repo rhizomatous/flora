@@ -8,7 +8,12 @@ import {
   CrossCircledIcon,
   CopyIcon,
   CodeBlock,
+  CodeBlockHeader,
+  CodeBlockTitle,
   CodeBlockContent,
+  Diff,
+  FileTypeIcon,
+  FolderIcon,
   Message as ChatMessage,
   MessageContent,
   Bubble,
@@ -25,12 +30,20 @@ import {
 import { AttachmentPreview } from "./attachment-preview";
 import { type Message, type Part, toolDisplayInputSchema } from "./chat-schemas";
 import { SentContextReferences } from "./context-reference";
+import { ChangeCounts } from "./diff-files";
 import { PullEventCard } from "./pull-links";
 import type { Pull } from "./pull-schemas";
 import { subagentSession } from "./subagent-state";
 import { SubagentLink } from "./subagents";
 import { TodoChecklist } from "./todo-checklist";
 import { hasUnfinishedTodos } from "./todos";
+import {
+  extractPatchView,
+  parseReadOutput,
+  parseSearchOutput,
+  parseTaskOutput,
+  parseWriteInput,
+} from "./tool-details";
 import {
   formatDuration,
   isFailedPart,
@@ -481,11 +494,178 @@ function MessagePart({
   );
 }
 
+function ToolError({ error }: { error: string }) {
+  if (error === "") return null;
+  return (
+    <CodeBlock size="sm" variant="destructive" role="alert">
+      <CodeBlockContent wrap className="max-h-96">
+        {error}
+      </CodeBlockContent>
+    </CodeBlock>
+  );
+}
+
 function ToolDetails({ part }: { part: Part }) {
+  const error = part.state?.error ?? "";
+
+  if (part.tool === "apply_patch" || part.tool === "edit") {
+    const { files, sections } = extractPatchView(part);
+    if (files.length > 0 || sections.length > 0) {
+      return (
+        <>
+          {files.map((file) => (
+            <div
+              key={`${file.path}:${file.status ?? ""}:${file.patch}`}
+              className="overflow-hidden rounded-lg border border-border bg-surface-panel"
+            >
+              <div className="flex min-w-0 items-center gap-2 border-b border-border bg-muted/30 px-2.5 py-1 text-xs">
+                <FileTypeIcon path={file.path} />
+                <span className="min-w-0 truncate font-medium text-foreground">{file.path}</span>
+                {file.status !== undefined && file.status !== "updated" && (
+                  <span className="shrink-0 text-muted-foreground capitalize">{file.status}</span>
+                )}
+                <ChangeCounts additions={file.additions} deletions={file.deletions} />
+              </div>
+              <div className="max-h-96 overflow-auto">
+                <Diff patch={file.patch} path={file.path} />
+              </div>
+            </div>
+          ))}
+          {sections.map((section) => (
+            <CodeBlock key={`${section.path}:${section.status ?? ""}:${section.body}`} size="sm">
+              <CodeBlockHeader className={section.body === "" ? "pb-2.5" : undefined}>
+                <CodeBlockTitle>
+                  <FileTypeIcon path={section.path} />
+                  {section.path}
+                </CodeBlockTitle>
+                {section.status !== undefined && section.status !== "updated" && (
+                  <span className="ml-auto shrink-0 text-xs text-muted-foreground capitalize">
+                    {section.status}
+                  </span>
+                )}
+              </CodeBlockHeader>
+              {section.body !== "" && (
+                <CodeBlockContent wrap className="max-h-96">
+                  {section.body}
+                </CodeBlockContent>
+              )}
+            </CodeBlock>
+          ))}
+          <ToolError error={error} />
+        </>
+      );
+    }
+  }
+
+  const read = parseReadOutput(part);
+  if (read !== undefined) {
+    return (
+      <>
+        <CodeBlock size="sm">
+          <CodeBlockHeader className={read.content === "" ? "pb-2.5" : undefined}>
+            <CodeBlockTitle>
+              {read.kind === "directory" ? (
+                <FolderIcon aria-hidden="true" />
+              ) : (
+                <FileTypeIcon path={read.path} />
+              )}
+              {read.path}
+            </CodeBlockTitle>
+            {read.note !== undefined && (
+              <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">
+                {read.note}
+              </span>
+            )}
+          </CodeBlockHeader>
+          {read.content !== "" && (
+            <CodeBlockContent
+              wrap={read.kind === "directory" || !read.lineNumbers}
+              lineNumbers={read.lineNumbers}
+              startLine={read.startLine}
+              className="max-h-96"
+            >
+              {read.content}
+            </CodeBlockContent>
+          )}
+        </CodeBlock>
+        <ToolError error={error} />
+      </>
+    );
+  }
+
+  const task = parseTaskOutput(part);
+  if (task !== undefined) {
+    return (
+      <>
+        {task.prompt !== undefined && (
+          <div className="rounded-lg border border-border bg-surface-panel px-2.5 py-2 text-xs whitespace-pre-wrap text-muted-foreground">
+            {task.prompt}
+          </div>
+        )}
+        {task.result !== "" && (
+          <div className="chat-message-body space-y-2 rounded-lg border border-border bg-surface-panel px-3 py-2.5 text-sm text-foreground">
+            <ReplyText>{task.result}</ReplyText>
+          </div>
+        )}
+        <ToolError error={error} />
+      </>
+    );
+  }
+
+  const search = parseSearchOutput(part);
+  if (search !== undefined) {
+    const headerParts = [
+      search.pattern,
+      search.path === undefined ? undefined : `in ${search.path}`,
+    ].filter((item): item is string => item !== undefined);
+    const headerLabel = headerParts.join(" ") || (part.tool ?? "Search");
+    return (
+      <>
+        <CodeBlock size="sm">
+          <CodeBlockHeader className={search.output === "" ? "pb-2.5" : undefined}>
+            <CodeBlockTitle>{headerLabel}</CodeBlockTitle>
+            {search.count !== undefined && (
+              <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">
+                {search.count} {search.count === 1 ? "match" : "matches"}
+              </span>
+            )}
+          </CodeBlockHeader>
+          {search.output !== "" && (
+            <CodeBlockContent wrap className="max-h-96 text-muted-foreground">
+              {search.output}
+            </CodeBlockContent>
+          )}
+        </CodeBlock>
+        <ToolError error={error} />
+      </>
+    );
+  }
+
+  const written = parseWriteInput(part);
+  if (written !== undefined) {
+    return (
+      <>
+        <CodeBlock size="sm">
+          <CodeBlockHeader className={written.content === "" ? "pb-2.5" : undefined}>
+            <CodeBlockTitle>
+              <FileTypeIcon path={written.path} />
+              {written.path}
+            </CodeBlockTitle>
+          </CodeBlockHeader>
+          {written.content !== "" && (
+            <CodeBlockContent lineNumbers className="max-h-96">
+              {written.content}
+            </CodeBlockContent>
+          )}
+        </CodeBlock>
+        <ToolError error={error} />
+      </>
+    );
+  }
+
   const command =
     part.tool === "bash" ? toolDisplayInputSchema.parse(part.state?.input).command : undefined;
   const output = part.state?.output ?? "";
-  const error = part.state?.error ?? "";
   return (
     <>
       <CodeBlock size="sm">
@@ -498,13 +678,7 @@ function ToolDetails({ part }: { part: Part }) {
           </CodeBlockContent>
         )}
       </CodeBlock>
-      {error !== "" && (
-        <CodeBlock size="sm" variant="destructive" role="alert">
-          <CodeBlockContent wrap className="max-h-96">
-            {error}
-          </CodeBlockContent>
-        </CodeBlock>
-      )}
+      <ToolError error={error} />
     </>
   );
 }
