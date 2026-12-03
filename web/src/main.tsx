@@ -31,7 +31,6 @@ import { errorMessage, request } from "./request";
 import { settingsSchema, type Settings } from "./settings-schemas";
 import { redeemSetupLink } from "./setup-link";
 import { Sidebar } from "./sidebar";
-import { CompletionToasts } from "./toasts";
 
 import "./styles.css";
 
@@ -243,12 +242,7 @@ function App() {
     <Layout className="min-h-svh">
       <Toaster id="chat-organization" position="bottom-right" closeButton />
       <Sidebar path={path} chats={notifications.chats} onExpired={onExpired}>
-        <WorkspaceMenu
-          sound={settings.preferences.sound}
-          audio={notifications.audio}
-          busy={busy}
-          onLogout={logout}
-        />
+        <WorkspaceMenu busy={busy} onLogout={logout} />
       </Sidebar>
       <SidebarInset
         id="main-content"
@@ -269,7 +263,6 @@ function App() {
                   {notifications.error}
                 </Alert>
               )}
-              <CompletionToasts toasts={notifications.toasts} dismiss={notifications.dismiss} />
               {mcpPage && <MCPs path={path} onExpired={onExpired} />}
               {connectionsPage && (
                 <ConnectionsPage path={path} onSaved={setSettings} onExpired={onExpired} />
@@ -282,6 +275,8 @@ function App() {
                   key={path}
                   path={path}
                   settings={settings}
+                  audio={notifications.audio}
+                  systemNotifications={notifications.system}
                   busy={busy}
                   run={run}
                   onSaved={setSettings}

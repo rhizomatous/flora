@@ -61,7 +61,7 @@ test("settings pages preserve concurrent edits, units, and failed drafts", async
 test("focused settings pages fit both themes and viewport sizes", async ({ page }, testInfo) => {
   await logIn(page);
   const destinations = [
-    ["settings", "Settings"], ["settings/general", "General"], ["settings/security", "Security"],
+    ["settings", "Settings"], ["settings/notifications", "Notifications"], ["settings/security", "Security"],
     ["settings/chats", "Chat defaults"], ["settings/system", "System"],
   ] as const;
   for (const width of [1440, 375]) {

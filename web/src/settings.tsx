@@ -14,7 +14,6 @@ import {
   SectionStack,
   SettingsGroup,
   SettingsRow,
-  Switch,
 } from "@flora/florets";
 
 import {
@@ -109,7 +108,7 @@ export function PreferenceFields(props: Props) {
   );
   const processLimit = preferenceFields.find((field) => field.name === "pidsLimit");
   const titles = {
-    general: "Notifications",
+    notifications: "Notifications",
     security: "Sessions",
     chats: "Resources",
     system: "Execution",
@@ -124,19 +123,6 @@ export function PreferenceFields(props: Props) {
           {fields.map((field) => (
             <NumberSetting key={field.name} {...props} field={field} />
           ))}
-          {page === "general" && (
-            <SettingsRow label="Play a sound when a chat finishes work" htmlFor="sound">
-              <Switch
-                id="sound"
-                name="sound"
-                defaultChecked={value.sound}
-                disabled={busy}
-                onCheckedChange={(checked) => {
-                  onChange("sound", checked);
-                }}
-              />
-            </SettingsRow>
-          )}
         </SettingsGroup>
       </Section>
       {page === "chats" && (

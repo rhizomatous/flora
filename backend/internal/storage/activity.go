@@ -270,7 +270,8 @@ func (s *Store) transition(ctx context.Context, chatID, expectedMessageID string
 	}
 	return s.write(ctx, func(tx *sql.Tx) error {
 		var active string
-		if err := tx.QueryRowContext(ctx, "SELECT coalesce(active_message_id,'') FROM chats WHERE id=?", chatID).Scan(&active); err != nil {
+		var previous Status
+		if err := tx.QueryRowContext(ctx, "SELECT coalesce(active_message_id,''),status FROM chats WHERE id=?", chatID).Scan(&active, &previous); err != nil {
 			return found(err)
 		}
 		if active != expectedMessageID {
@@ -301,6 +302,9 @@ func (s *Store) transition(ctx context.Context, chatID, expectedMessageID string
 		if completed {
 			return addActivity(ctx, tx, chatID, "completed:"+active, "turn.completed", payload)
 		}
+		if status == Failed && previous != Failed {
+			return addActivity(ctx, tx, chatID, id(), "turn.failed", json.RawMessage(`{}`))
+		}
 		return nil
 	})
 }
@@ -309,6 +313,16 @@ func (s *Store) transition(ctx context.Context, chatID, expectedMessageID string
 // browser keeps the returned cursor through failures to receive missed completions.
 // A fresh page starts silently rather than replaying old sounds and toasts.
 func (s *Store) Completions(ctx context.Context, after *int64) ([]Activity, int64, error) {
+	return s.notificationFeed(ctx, after, false)
+}
+
+// Notifications includes successful work, failures, and explicit requests for input.
+// Provider retries and interrupted work do not produce alerts.
+func (s *Store) Notifications(ctx context.Context, after *int64) ([]Activity, int64, error) {
+	return s.notificationFeed(ctx, after, true)
+}
+
+func (s *Store) notificationFeed(ctx context.Context, after *int64, attention bool) ([]Activity, int64, error) {
 	result := []Activity{}
 	if after == nil {
 		var cursor int64
@@ -324,7 +338,11 @@ func (s *Store) Completions(ctx context.Context, after *int64) ([]Activity, int6
 	if err := s.db.QueryRowContext(ctx, "SELECT coalesce(max(sequence),0) FROM activity").Scan(&upper); err != nil {
 		return nil, 0, err
 	}
-	rows, err := s.db.QueryContext(ctx, "SELECT sequence,chat_id,event_id,kind,payload,created_at FROM activity WHERE sequence>? AND sequence<=? AND kind='turn.completed' ORDER BY sequence LIMIT 100", *after, upper)
+	kinds := "kind='turn.completed'"
+	if attention {
+		kinds = "kind IN ('turn.completed','turn.failed','notification.question','notification.approval')"
+	}
+	rows, err := s.db.QueryContext(ctx, "SELECT sequence,chat_id,event_id,kind,payload,created_at FROM activity WHERE sequence>? AND sequence<=? AND "+kinds+" ORDER BY sequence LIMIT 100", *after, upper)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -382,7 +400,10 @@ func (s *Store) AppendActivity(ctx context.Context, chatID, eventID, kind string
 		if err != nil || duplicate {
 			return err
 		}
-		return addActivity(ctx, tx, chatID, eventID, kind, payload)
+		if err := addActivity(ctx, tx, chatID, eventID, kind, payload); err != nil {
+			return err
+		}
+		return addAttentionNotifications(ctx, tx, chatID, kind, payload)
 	})
 }
 

@@ -43,11 +43,18 @@ export const chatSchema = z.object({
   StartingCommits: z.record(z.string(), z.string()),
 });
 export type Chat = z.infer<typeof chatSchema>;
-const completionSchema = z.object({ ChatID: z.string(), Sequence: z.number().int().nonnegative() });
+const completionSchema = z.object({
+  ChatID: z.string(),
+  Sequence: z.number().int().nonnegative(),
+  Kind: z
+    .enum(["turn.completed", "turn.failed", "notification.question", "notification.approval"])
+    .default("turn.completed"),
+});
 export type Completion = z.infer<typeof completionSchema>;
 export const feedSchema = z.object({
   chats: z.array(chatSchema),
   completions: z.array(completionSchema),
+  notifications: z.array(completionSchema).optional(),
   cursor: z.number().int().nonnegative(),
 });
 

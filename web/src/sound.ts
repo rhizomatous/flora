@@ -1,9 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
-/**
- * Plays a short tone for completed chats. Browsers allow audio only after a user gesture, so
- * callers must invoke `enable` from a click or key press before `play` can be heard.
- */
+/** Audio activation runs directly from gestures; alerts never replay missed sounds. */
 export function useCompletionSound(enabled: boolean) {
   const audio = useRef<AudioContext | undefined>(undefined);
   const [ready, setReady] = useState(false);
@@ -19,42 +16,67 @@ export function useCompletionSound(enabled: boolean) {
     try {
       audio.current ??= new AudioContext();
       await audio.current.resume();
-      setReady(audio.current.state === "running");
+      const running = audio.current.state === "running";
+      setReady(running);
+      return running;
     } catch {
       setReady(false);
+      return false;
     }
   }
 
-  function play() {
+  const unlock = useEffectEvent(enable);
+  useEffect(() => {
     if (!enabled) return;
+    function activate() {
+      if (audio.current?.state !== "running") void unlock();
+    }
+    document.addEventListener("pointerdown", activate);
+    document.addEventListener("keydown", activate);
+    return () => {
+      document.removeEventListener("pointerdown", activate);
+      document.removeEventListener("keydown", activate);
+    };
+  }, [enabled]);
+
+  function tone() {
     const context = audio.current;
     if (context?.state !== "running") {
       setReady(false);
-      return;
+      return false;
     }
     try {
-      const tone = context.createOscillator();
+      const oscillator = context.createOscillator();
       const gain = context.createGain();
-      tone.frequency.value = 660;
+      oscillator.frequency.value = 660;
       gain.gain.setValueAtTime(0.08, context.currentTime);
       gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + 0.2);
-      tone.connect(gain);
+      oscillator.connect(gain);
       gain.connect(context.destination);
-      tone.addEventListener(
+      oscillator.addEventListener(
         "ended",
         () => {
-          tone.disconnect();
+          oscillator.disconnect();
           gain.disconnect();
         },
         { once: true },
       );
-      tone.start();
-      tone.stop(context.currentTime + 0.2);
+      oscillator.start();
+      oscillator.stop(context.currentTime + 0.2);
+      return true;
     } catch {
       setReady(false);
+      return false;
     }
   }
 
-  // A page that already unlocked audio stays unlocked when the saved preference is turned back on.
-  return { ready: enabled && ready, enable, play };
+  function play() {
+    if (enabled) tone();
+  }
+  async function preview() {
+    return (await enable()) && tone();
+  }
+  return { ready: enabled && ready, enable, play, preview };
 }
+
+export type NotificationAudio = ReturnType<typeof useCompletionSound>;
