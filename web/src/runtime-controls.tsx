@@ -6,7 +6,7 @@ import {
   DropdownMenuTrigger,
   DropdownMenuContent,
   DropdownMenuItem,
-  CloudIcon,
+  ServerIcon,
   PlayIcon,
   SquareIcon,
   ClockIcon,
@@ -73,10 +73,10 @@ export function RuntimeMenu({
             variant="tertiary"
             size="compact"
             className="composer-up [&_[data-slot=dropdown-chevron]]:rotate-180"
-            aria-label={status ? "Workspace machine" : "Chat actions"}
+            aria-label={status ? "Workspace machine" : "Machine"}
           >
-            {!status && <CloudIcon />}
-            {!status && <span className="florets-control-label">Cloud</span>}
+            {!status && <ServerIcon />}
+            {!status && <span className="florets-control-label">Machine</span>}
             <span
               className={`size-[5px] rounded-full ${running ? "bg-green-500" : "bg-muted-foreground"}`}
             />
@@ -91,7 +91,7 @@ export function RuntimeMenu({
       >
         <div className="px-1.5 pt-1 pb-1.5 leading-5" aria-live="polite">
           <div className="flex items-center justify-between gap-3">
-            <span>Cloud machine</span>
+            <span>Machine</span>
             <span
               className="flex items-center gap-1.5 text-muted-foreground"
               title={

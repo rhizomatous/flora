@@ -118,6 +118,7 @@ export {
   ClockIcon,
   CheckIcon,
   CloudIcon,
+  ServerIcon,
   DatabaseIcon,
   FolderIcon,
   GitBranchIcon,
