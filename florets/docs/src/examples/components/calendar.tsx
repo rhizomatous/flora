@@ -1,8 +1,8 @@
 // oxlint-disable import/max-dependencies -- These demos compose several components in one collection.
-// oxlint-disable react/no-unstable-nested-components -- The calendar accepts custom render components through its components prop.
+// oxlint-disable react/no-unstable-nested-components -- Calendar accepts custom day renderers through its components prop.
 // oxlint-disable react/purity -- Calendar demos use current dates and generated values.
 // oxlint-disable typescript/strict-boolean-expressions -- These demos use truthiness for optional props and React children.
-// oxlint-disable unicorn/max-nested-calls -- The sample transport builds scripted conversations with chained calls.
+// oxlint-disable unicorn/max-nested-calls -- Date examples construct fixed dates from the current year.
 "use client";
 
 import { addDays, format } from "date-fns";

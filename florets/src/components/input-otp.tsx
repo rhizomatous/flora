@@ -1,4 +1,3 @@
-// oxlint-disable typescript/no-unnecessary-condition -- Optional checks preserve the upstream behavior for incomplete runtime payloads.
 // oxlint-disable typescript/strict-boolean-expressions -- The upstream component uses truthiness for optional props and React children.
 "use client";
 
@@ -50,7 +49,7 @@ function InputOTPSlot({
   index: number;
 }) {
   const inputOTPContext = useContext(OTPInputContext);
-  const { char, hasFakeCaret, isActive } = inputOTPContext?.slots[index] ?? {};
+  const { char, hasFakeCaret, isActive } = inputOTPContext.slots[index] ?? {};
 
   return (
     <div

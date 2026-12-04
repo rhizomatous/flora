@@ -1,5 +1,4 @@
 // oxlint-disable jsx-a11y/control-has-associated-label -- Render elements receive their accessible content from the owning component.
-// oxlint-disable typescript/no-unnecessary-condition -- Guards handle incomplete runtime payloads.
 "use client";
 
 import {
@@ -274,7 +273,7 @@ export function Preview() {
                     </CollapsibleTrigger>
                     <CollapsibleContent>
                       <SidebarMenuSub>
-                        {item.items?.map((subItem) => (
+                        {item.items.map((subItem) => (
                           <SidebarMenuSubItem key={subItem.title}>
                             <SidebarMenuSubButton render={<a href={subItem.url} />}>
                               {subItem.title}

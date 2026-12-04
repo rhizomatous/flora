@@ -1,13 +1,8 @@
-// oxlint-disable import/no-namespace -- React and chart APIs are grouped in namespaces.
-// oxlint-disable react/no-unstable-nested-components -- The calendar accepts custom render components through its components prop.
-// oxlint-disable typescript/no-unnecessary-condition -- Guards handle incomplete runtime payloads.
-// oxlint-disable typescript/no-unsafe-call -- Recharts exposes formatter values through permissive types.
-// oxlint-disable typescript/no-unsafe-member-access -- Recharts exposes formatter payloads through permissive types.
-// oxlint-disable typescript/no-unsafe-return -- Recharts formatters return the supplied demo payload values.
+// oxlint-disable react/no-unstable-nested-components -- Chart labels render the supplied view box and payload.
 "use client";
 
 import { TrendingUpIcon } from "lucide-react";
-import * as React from "react";
+import { useMemo } from "react";
 import {
   Area,
   AreaChart,
@@ -99,7 +94,7 @@ function ChartAreaExample() {
                 tickLine={false}
                 axisLine={false}
                 tickMargin={8}
-                tickFormatter={(value) => value.slice(0, 3)}
+                tickFormatter={(value: string) => value.slice(0, 3)}
               />
               <ChartTooltip cursor={false} content={<ChartTooltipContent indicator="line" />} />
               <Area
@@ -150,8 +145,6 @@ const barChartConfig = {
 } satisfies ChartConfig;
 
 function ChartBarExample() {
-  const isRounded = true;
-
   return (
     <Example title="Bar Chart">
       <Card className="w-full">
@@ -168,11 +161,11 @@ function ChartBarExample() {
                 tickLine={false}
                 tickMargin={10}
                 axisLine={false}
-                tickFormatter={(value) => value.slice(0, 3)}
+                tickFormatter={(value: string) => value.slice(0, 3)}
               />
               <ChartTooltip cursor={false} content={<ChartTooltipContent indicator="dashed" />} />
-              <Bar dataKey="desktop" fill="var(--color-desktop)" radius={isRounded ? 4 : 0} />
-              <Bar dataKey="mobile" fill="var(--color-mobile)" radius={isRounded ? 4 : 0} />
+              <Bar dataKey="desktop" fill="var(--color-desktop)" radius={4} />
+              <Bar dataKey="mobile" fill="var(--color-mobile)" radius={4} />
             </BarChart>
           </ChartContainer>
         </CardContent>
@@ -233,7 +226,7 @@ function ChartLineExample() {
                 tickLine={false}
                 axisLine={false}
                 tickMargin={8}
-                tickFormatter={(value) => value.slice(0, 3)}
+                tickFormatter={(value: string) => value.slice(0, 3)}
               />
               <ChartTooltip cursor={false} content={<ChartTooltipContent />} />
               <Line
@@ -305,7 +298,7 @@ const pieChartConfig = {
 } satisfies ChartConfig;
 
 function ChartPieExample() {
-  const totalVisitors = React.useMemo(() => {
+  const totalVisitors = useMemo(() => {
     return pieChartData.reduce((acc, curr) => acc + curr.visitors, 0);
   }, []);
 

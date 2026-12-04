@@ -1,4 +1,3 @@
-// oxlint-disable typescript/strict-void-return -- React ignores return values from these event handlers.
 "use client";
 
 import { toast } from "sonner";
@@ -11,16 +10,28 @@ export function Preview() {
   return (
     <ExampleWrapper>
       <Example title="Feedback" className="flex-wrap items-center justify-center">
-        <Button onClick={() => toast.success("Settings saved")} variant="outline">
+        <Button
+          onClick={() => {
+            toast.success("Settings saved");
+          }}
+          variant="outline"
+        >
           Success
         </Button>
-        <Button onClick={() => toast.error("Could not save settings")} variant="outline">
+        <Button
+          onClick={() => {
+            toast.error("Could not save settings");
+          }}
+          variant="outline"
+        >
           Error
         </Button>
         <Button
           onClick={() => {
             const id = toast.loading("Saving settings…");
-            setTimeout(() => toast.error("Could not save settings", { id }), 1500);
+            setTimeout(() => {
+              toast.error("Could not save settings", { id });
+            }, 1500);
           }}
           variant="outline"
         >
@@ -29,11 +40,16 @@ export function Preview() {
       </Example>
       <Example title="With action" className="items-center justify-center">
         <Button
-          onClick={() =>
+          onClick={() => {
             toast.success("Chat archived", {
-              action: { label: "Undo", onClick: () => toast.success("Chat restored") },
-            })
-          }
+              action: {
+                label: "Undo",
+                onClick: () => {
+                  toast.success("Chat restored");
+                },
+              },
+            });
+          }}
           variant="outline"
         >
           Archive chat
@@ -41,14 +57,19 @@ export function Preview() {
       </Example>
       <Example title="Persistent action" className="items-center justify-center">
         <Button
-          onClick={() =>
+          onClick={() => {
             toast.error("Upload failed", {
               description: "The server could not be reached",
               duration: Infinity,
               closeButton: true,
-              action: { label: "Retry", onClick: () => toast.success("File uploaded") },
-            })
-          }
+              action: {
+                label: "Retry",
+                onClick: () => {
+                  toast.success("File uploaded");
+                },
+              },
+            });
+          }}
           variant="outline"
         >
           Upload file

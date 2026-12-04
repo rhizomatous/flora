@@ -1,6 +1,5 @@
 // oxlint-disable jsx-a11y/control-has-associated-label -- Render elements receive their accessible content from the owning component.
 // oxlint-disable jsx-a11y/anchor-is-valid -- Placeholder links demonstrate component styling without navigating away.
-// oxlint-disable typescript/strict-void-return -- React ignores return values from these event handlers.
 "use client";
 
 import {
@@ -85,7 +84,9 @@ function MarkerExample() {
         render={
           <button
             type="button"
-            onClick={() => toast("You clicked the button")}
+            onClick={() => {
+              toast("You clicked the button");
+            }}
             className="transition-colors hover:text-foreground"
           />
         }

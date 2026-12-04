@@ -1,5 +1,4 @@
 // oxlint-disable import/max-dependencies -- These demos compose several components in one collection.
-// oxlint-disable typescript/strict-void-return -- React ignores return values from these event handlers.
 "use client";
 
 import {
@@ -175,7 +174,12 @@ function InputGroupWithAddons() {
             <InputGroupInput id="input-icon-both-10" />
             <InputGroupAddon align="inline-end">
               <StarIcon />
-              <InputGroupButton size="icon-xs" onClick={() => toast("Copied to clipboard")}>
+              <InputGroupButton
+                size="icon-xs"
+                onClick={() => {
+                  toast("Copied to clipboard");
+                }}
+              >
                 <CopyIcon />
               </InputGroupButton>
             </InputGroupAddon>
@@ -358,7 +362,12 @@ function InputGroupWithTooltip({
             <InputGroupAddon className="pl-1 text-muted-foreground">https://</InputGroupAddon>
             <InputGroupInput id="input-secure-19" />
             <InputGroupAddon align="inline-end">
-              <InputGroupButton size="icon-xs" onClick={() => toast("Added to favorites")}>
+              <InputGroupButton
+                size="icon-xs"
+                onClick={() => {
+                  toast("Added to favorites");
+                }}
+              >
                 <StarIcon />
               </InputGroupButton>
             </InputGroupAddon>

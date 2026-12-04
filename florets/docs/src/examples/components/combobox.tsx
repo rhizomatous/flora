@@ -1,15 +1,8 @@
 // oxlint-disable import/max-dependencies -- These demos compose several components in one collection.
-// oxlint-disable typescript/no-deprecated -- These demos exercise deprecated dependency APIs that remain supported.
-// oxlint-disable typescript/no-unsafe-argument -- The formatter receives the payload supplied by Recharts.
-// oxlint-disable typescript/no-unsafe-assignment -- Recharts exposes formatter payloads through permissive types.
-// oxlint-disable typescript/no-unsafe-call -- Recharts exposes formatter values through permissive types.
-// oxlint-disable typescript/no-unsafe-member-access -- Recharts exposes formatter payloads through permissive types.
-// oxlint-disable typescript/no-unsafe-type-assertion -- These demos assert types for chart keys and error states.
-// oxlint-disable unicorn/consistent-function-scoping -- The helper remains beside the example that uses it.
 "use client";
 
 import { ChevronDownIcon, GlobeIcon } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { type SubmitEvent, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@flora/florets/components/button";
@@ -550,7 +543,7 @@ function ComboboxBasic() {
         <ComboboxContent>
           <ComboboxEmpty>No items found.</ComboboxEmpty>
           <ComboboxList>
-            {(item) => (
+            {(item: string) => (
               <ComboboxItem key={item} value={item}>
                 {item}
               </ComboboxItem>
@@ -575,7 +568,7 @@ function ComboboxSides() {
             <ComboboxContent side={side}>
               <ComboboxEmpty>No items found.</ComboboxEmpty>
               <ComboboxList>
-                {(item) => (
+                {(item: string) => (
                   <ComboboxItem key={item} value={item}>
                     {item}
                   </ComboboxItem>
@@ -597,7 +590,7 @@ function ComboboxDisabled() {
         <ComboboxContent>
           <ComboboxEmpty>No items found.</ComboboxEmpty>
           <ComboboxList>
-            {(item) => (
+            {(item: string) => (
               <ComboboxItem key={item} value={item}>
                 {item}
               </ComboboxItem>
@@ -619,7 +612,7 @@ function ComboboxDisabledItems() {
         <ComboboxContent>
           <ComboboxEmpty>No items found.</ComboboxEmpty>
           <ComboboxList>
-            {(item) => (
+            {(item: string) => (
               <ComboboxItem key={item} value={item} disabled={disabledFrameworks.has(item)}>
                 {item}
               </ComboboxItem>
@@ -640,7 +633,7 @@ function ComboboxInvalid() {
           <ComboboxContent>
             <ComboboxEmpty>No items found.</ComboboxEmpty>
             <ComboboxList>
-              {(item) => (
+              {(item: string) => (
                 <ComboboxItem key={item} value={item}>
                   {item}
                 </ComboboxItem>
@@ -659,7 +652,7 @@ function ComboboxInvalid() {
             <ComboboxContent>
               <ComboboxEmpty>No items found.</ComboboxEmpty>
               <ComboboxList>
-                {(item) => (
+                {(item: string) => (
                   <ComboboxItem key={item} value={item}>
                     {item}
                   </ComboboxItem>
@@ -683,7 +676,7 @@ function ComboboxWithClear() {
         <ComboboxContent>
           <ComboboxEmpty>No items found.</ComboboxEmpty>
           <ComboboxList>
-            {(item) => (
+            {(item: string) => (
               <ComboboxItem key={item} value={item}>
                 {item}
               </ComboboxItem>
@@ -703,11 +696,11 @@ function ComboboxWithGroups() {
         <ComboboxContent>
           <ComboboxEmpty>No timezones found.</ComboboxEmpty>
           <ComboboxList>
-            {(group) => (
+            {(group: (typeof timezones)[number]) => (
               <ComboboxGroup key={group.value} items={group.items}>
                 <ComboboxLabel>{group.value}</ComboboxLabel>
                 <ComboboxCollection>
-                  {(item) => (
+                  {(item: string) => (
                     <ComboboxItem key={item} value={item}>
                       {item}
                     </ComboboxItem>
@@ -730,11 +723,11 @@ function ComboboxWithGroupsAndSeparator() {
         <ComboboxContent>
           <ComboboxEmpty>No timezones found.</ComboboxEmpty>
           <ComboboxList>
-            {(group) => (
+            {(group: (typeof timezones)[number]) => (
               <ComboboxGroup key={group.value} items={group.items}>
                 <ComboboxLabel>{group.value}</ComboboxLabel>
                 <ComboboxCollection>
-                  {(item) => (
+                  {(item: string) => (
                     <ComboboxItem key={item} value={item}>
                       {item}
                     </ComboboxItem>
@@ -750,19 +743,19 @@ function ComboboxWithGroupsAndSeparator() {
   );
 }
 
-function ComboboxWithForm() {
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const formData = new FormData(event.target as HTMLFormElement);
-    const framework = formData.get("framework") as string;
-    toast(`You selected ${framework} as your framework.`);
-  };
+function handleFrameworkSubmit(event: SubmitEvent<HTMLFormElement>) {
+  event.preventDefault();
+  const formData = new FormData(event.currentTarget);
+  const framework = formData.get("framework");
+  if (typeof framework === "string") toast(`You selected ${framework} as your framework.`);
+}
 
+function ComboboxWithForm() {
   return (
     <Example title="Form with Combobox">
       <Card className="w-full max-w-sm" size="sm">
         <CardContent>
-          <form id="form-with-combobox" className="w-full" onSubmit={handleSubmit}>
+          <form id="form-with-combobox" className="w-full" onSubmit={handleFrameworkSubmit}>
             <FieldGroup>
               <Field>
                 <FieldLabel htmlFor="framework">Framework</FieldLabel>
@@ -776,7 +769,7 @@ function ComboboxWithForm() {
                   <ComboboxContent>
                     <ComboboxEmpty>No items found.</ComboboxEmpty>
                     <ComboboxList>
-                      {(item) => (
+                      {(item: string) => (
                         <ComboboxItem key={item} value={item}>
                           {item}
                         </ComboboxItem>
@@ -808,7 +801,7 @@ function ComboboxLargeList() {
         <ComboboxContent>
           <ComboboxEmpty>No items found.</ComboboxEmpty>
           <ComboboxList>
-            {(item) => (
+            {(item: string) => (
               <ComboboxItem key={item} value={item}>
                 {item}
               </ComboboxItem>
@@ -828,7 +821,7 @@ function ComboboxAutoHighlight() {
         <ComboboxContent>
           <ComboboxEmpty>No items found.</ComboboxEmpty>
           <ComboboxList>
-            {(item) => (
+            {(item: string) => (
               <ComboboxItem key={item} value={item}>
                 {item}
               </ComboboxItem>
@@ -852,11 +845,11 @@ function ComboxboxInputAddon() {
         <ComboboxContent alignOffset={-28} className="w-60">
           <ComboboxEmpty>No timezones found.</ComboboxEmpty>
           <ComboboxList>
-            {(group) => (
+            {(group: (typeof timezones)[number]) => (
               <ComboboxGroup key={group.value} items={group.items}>
                 <ComboboxLabel>{group.value}</ComboboxLabel>
                 <ComboboxCollection>
-                  {(item) => (
+                  {(item: string) => (
                     <ComboboxItem key={item} value={item}>
                       {item}
                     </ComboboxItem>
@@ -884,7 +877,7 @@ function ComboboxInPopup() {
           <ComboboxInput showTrigger={false} placeholder="Search" />
           <ComboboxEmpty>No items found.</ComboboxEmpty>
           <ComboboxList>
-            {(item) => (
+            {(item: (typeof countries)[number]) => (
               <ComboboxItem key={item.code} value={item}>
                 {item.label}
               </ComboboxItem>
@@ -904,9 +897,9 @@ function ComboboxMultiple() {
       <Combobox multiple autoHighlight items={frameworks} defaultValue={[frameworks[0]]}>
         <ComboboxChips ref={anchor}>
           <ComboboxValue>
-            {(values) => (
+            {(values: readonly string[]) => (
               <>
-                {values.map((value: string) => (
+                {values.map((value) => (
                   <ComboboxChip key={value}>{value}</ComboboxChip>
                 ))}
                 <ComboboxChipsInput />
@@ -917,7 +910,7 @@ function ComboboxMultiple() {
         <ComboboxContent anchor={anchor}>
           <ComboboxEmpty>No items found.</ComboboxEmpty>
           <ComboboxList>
-            {(item) => (
+            {(item: string) => (
               <ComboboxItem key={item} value={item}>
                 {item}
               </ComboboxItem>
@@ -943,9 +936,9 @@ function ComboboxMultipleDisabled() {
       >
         <ComboboxChips ref={anchor}>
           <ComboboxValue>
-            {(values) => (
+            {(values: readonly string[]) => (
               <>
-                {values.map((value: string) => (
+                {values.map((value) => (
                   <ComboboxChip key={value}>{value}</ComboboxChip>
                 ))}
                 <ComboboxChipsInput disabled />
@@ -956,7 +949,7 @@ function ComboboxMultipleDisabled() {
         <ComboboxContent anchor={anchor}>
           <ComboboxEmpty>No items found.</ComboboxEmpty>
           <ComboboxList>
-            {(item) => (
+            {(item: string) => (
               <ComboboxItem key={item} value={item}>
                 {item}
               </ComboboxItem>
@@ -983,9 +976,9 @@ function ComboboxMultipleInvalid() {
         >
           <ComboboxChips ref={anchor1}>
             <ComboboxValue>
-              {(values) => (
+              {(values: readonly string[]) => (
                 <>
-                  {values.map((value: string) => (
+                  {values.map((value) => (
                     <ComboboxChip key={value}>{value}</ComboboxChip>
                   ))}
                   <ComboboxChipsInput aria-invalid="true" />
@@ -996,7 +989,7 @@ function ComboboxMultipleInvalid() {
           <ComboboxContent anchor={anchor1}>
             <ComboboxEmpty>No items found.</ComboboxEmpty>
             <ComboboxList>
-              {(item) => (
+              {(item: string) => (
                 <ComboboxItem key={item} value={item}>
                   {item}
                 </ComboboxItem>
@@ -1014,9 +1007,9 @@ function ComboboxMultipleInvalid() {
           >
             <ComboboxChips ref={anchor2}>
               <ComboboxValue>
-                {(values) => (
+                {(values: readonly string[]) => (
                   <>
-                    {values.map((value: string) => (
+                    {values.map((value) => (
                       <ComboboxChip key={value}>{value}</ComboboxChip>
                     ))}
                     <ComboboxChipsInput id="combobox-multiple-invalid" aria-invalid />
@@ -1027,7 +1020,7 @@ function ComboboxMultipleInvalid() {
             <ComboboxContent anchor={anchor2}>
               <ComboboxEmpty>No items found.</ComboboxEmpty>
               <ComboboxList>
-                {(item) => (
+                {(item: string) => (
                   <ComboboxItem key={item} value={item}>
                     {item}
                   </ComboboxItem>
@@ -1056,9 +1049,9 @@ function ComboboxMultipleNoRemove() {
       >
         <ComboboxChips ref={anchor}>
           <ComboboxValue>
-            {(values) => (
+            {(values: readonly string[]) => (
               <>
-                {values.map((value: string) => (
+                {values.map((value) => (
                   <ComboboxChip key={value} showRemove={false}>
                     {value}
                   </ComboboxChip>
@@ -1071,7 +1064,7 @@ function ComboboxMultipleNoRemove() {
         <ComboboxContent anchor={anchor}>
           <ComboboxEmpty>No items found.</ComboboxEmpty>
           <ComboboxList>
-            {(item) => (
+            {(item: string) => (
               <ComboboxItem key={item} value={item}>
                 {item}
               </ComboboxItem>
@@ -1094,7 +1087,7 @@ function ComboboxWithCustomItems() {
         <ComboboxContent>
           <ComboboxEmpty>No countries found.</ComboboxEmpty>
           <ComboboxList>
-            {(country) => (
+            {(country: (typeof countries)[number]) => (
               <ComboboxItem key={country.code} value={country}>
                 <Item size="xs" className="p-0">
                   <ItemContent>
@@ -1136,7 +1129,7 @@ function ComboboxInDialog() {
               <ComboboxContent>
                 <ComboboxEmpty>No items found.</ComboboxEmpty>
                 <ComboboxList>
-                  {(item) => (
+                  {(item: string) => (
                     <ComboboxItem key={item} value={item}>
                       {item}
                     </ComboboxItem>
@@ -1214,7 +1207,7 @@ function ComboboxWithOtherInputs() {
         <ComboboxContent>
           <ComboboxEmpty>No items found.</ComboboxEmpty>
           <ComboboxList>
-            {(item) => (
+            {(item: string) => (
               <ComboboxItem key={item} value={item}>
                 {item}
               </ComboboxItem>

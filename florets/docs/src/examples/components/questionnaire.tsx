@@ -1,9 +1,6 @@
-// oxlint-disable typescript/no-base-to-string -- The sample displays the selected value as text.
-// oxlint-disable typescript/no-deprecated -- These demos exercise deprecated dependency APIs that remain supported.
-// oxlint-disable typescript/restrict-template-expressions -- Demo values are converted to strings for display.
 "use client";
 
-import { type FormEvent, useId } from "react";
+import { type SubmitEvent, useId } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@flora/florets/components/button";
@@ -406,17 +403,19 @@ function QuestionnaireNavigation() {
   );
 }
 
-function handleSubmit(event: FormEvent<HTMLFormElement>) {
+function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
   event.preventDefault();
 
   const formData = new FormData(event.currentTarget);
+  const direction = formData.get("direction");
+  const timing = formData.get("timing");
   const values = {
-    direction: formData.get("direction"),
-    signals: formData.getAll("signals"),
-    timing: formData.get("timing"),
+    direction: typeof direction === "string" ? direction : "None",
+    signals: formData.getAll("signals").filter((value) => typeof value === "string"),
+    timing: typeof timing === "string" ? timing : "None",
   };
 
   toast("Questionnaire submitted", {
-    description: `Direction: ${values.direction ?? "None"} · Progress signals: ${values.signals.join(", ") || "None"} · Timing: ${values.timing ?? "None"}`,
+    description: `Direction: ${values.direction} · Progress signals: ${values.signals.join(", ") || "None"} · Timing: ${values.timing}`,
   });
 }

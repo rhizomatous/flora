@@ -1,7 +1,6 @@
-// oxlint-disable import/no-namespace -- React and chart APIs are grouped in namespaces.
 "use client";
 
-import * as React from "react";
+import { useState } from "react";
 import type { Layout } from "react-resizable-panels";
 
 import {
@@ -127,7 +126,7 @@ function ResizableNested() {
 }
 
 function ResizableControlled() {
-  const [layout, setLayout] = React.useState<Layout>({});
+  const [layout, setLayout] = useState<Layout>({});
 
   return (
     <Example title="Controlled">

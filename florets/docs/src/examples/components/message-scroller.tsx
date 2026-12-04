@@ -1,14 +1,10 @@
-// oxlint-disable unicorn/no-nested-ternary -- The sample distinguishes empty, busy, and ready composer states.
-// oxlint-disable import/max-dependencies -- These demos compose several components in one collection.
-// oxlint-disable import/no-namespace -- React and chart APIs are grouped in namespaces.
-// oxlint-disable react/no-array-index-key -- These fixed demo sequences use positions to distinguish repeated entries.
-// oxlint-disable typescript/no-deprecated -- These demos exercise deprecated dependency APIs that remain supported.
+// oxlint-disable import/max-dependencies -- The chat demo composes the scroller, messages, and composer controls.
 "use client";
 
 import { useChat } from "@ai-sdk/react";
 import { createChat } from "@shadcn/helpers/ai-sdk";
 import { ArrowUpIcon, StopCircleIcon } from "lucide-react";
-import * as React from "react";
+import type { SubmitEvent } from "react";
 
 import { Bubble, BubbleContent } from "@flora/florets/components/bubble";
 import {
@@ -126,7 +122,7 @@ function MessageScrollerDemo() {
   const nextMessage = chat.next(messages);
   const isBusy = status === "submitted" || status === "streaming";
 
-  function handleFormSubmit(e: React.FormEvent<HTMLFormElement>) {
+  function handleFormSubmit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!nextMessage || isBusy) {
       return;
@@ -160,6 +156,7 @@ function MessageScrollerDemo() {
                               return null;
                             }
 
+                            // oxlint-disable react/no-array-index-key -- Streamed message parts retain their positions and have no IDs.
                             return (
                               <Bubble
                                 key={`${message.id}-${index}`}
@@ -170,6 +167,7 @@ function MessageScrollerDemo() {
                                 </BubbleContent>
                               </Bubble>
                             );
+                            // oxlint-enable react/no-array-index-key
                           })}
                         </MessageContent>
                       </Message>
@@ -197,7 +195,7 @@ function MessageScrollerDemo() {
               <InputGroupTextarea
                 placeholder="Ask me anything..."
                 className="h-10 min-h-10 overflow-y-auto"
-                value={isBusy ? "" : nextMessage ? getMessageText(nextMessage) : ""}
+                value={isBusy || !nextMessage ? "" : getMessageText(nextMessage)}
                 readOnly
               />
               <InputGroupAddon align="block-end" className="p-2">

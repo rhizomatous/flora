@@ -1,6 +1,5 @@
 // oxlint-disable jsx-a11y/control-has-associated-label -- Render elements receive their accessible content from the owning component.
 // oxlint-disable jsx-a11y/anchor-is-valid -- Placeholder links demonstrate component styling without navigating away.
-// oxlint-disable typescript/strict-void-return -- React ignores return values from these event handlers.
 "use client";
 
 import { ChevronDownIcon, ThumbsDownIcon, ThumbsUpIcon } from "lucide-react";
@@ -331,7 +330,9 @@ function BubbleReactionsButtons() {
             <Button
               variant="outline"
               size="xs"
-              onClick={() => toast("You clicked the button in the bubble reaction")}
+              onClick={() => {
+                toast("You clicked the button in the bubble reaction");
+              }}
             >
               Button
             </Button>
@@ -340,7 +341,13 @@ function BubbleReactionsButtons() {
         <Bubble align="end">
           <BubbleContent>This is a one line message.</BubbleContent>
           <BubbleReactions align="start">
-            <Button variant="ghost" size="icon-xs" onClick={() => toast("Confetti!")}>
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              onClick={() => {
+                toast("Confetti!");
+              }}
+            >
               🎉
             </Button>
           </BubbleReactions>
@@ -352,7 +359,9 @@ function BubbleReactionsButtons() {
               variant="secondary"
               size="icon-xs"
               aria-label="Thumbs up"
-              onClick={() => toast("You agree!")}
+              onClick={() => {
+                toast("You agree!");
+              }}
             >
               <ThumbsUpIcon />
             </Button>
@@ -360,7 +369,9 @@ function BubbleReactionsButtons() {
               variant="secondary"
               size="icon-xs"
               aria-label="Thumbs down"
-              onClick={() => toast("You disagree!")}
+              onClick={() => {
+                toast("You disagree!");
+              }}
             >
               <ThumbsDownIcon />
             </Button>
@@ -441,7 +452,14 @@ function BubbleButtonLinks() {
             <Bubble key={reply.label} variant="outline" align="end">
               <BubbleContent
                 className="border-dashed border-primary"
-                render={<button type="button" onClick={() => toast(reply.message)} />}
+                render={
+                  <button
+                    type="button"
+                    onClick={() => {
+                      toast(reply.message);
+                    }}
+                  />
+                }
               >
                 {reply.label}
               </BubbleContent>

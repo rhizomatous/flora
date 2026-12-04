@@ -1,6 +1,5 @@
 // oxlint-disable jsx-a11y/anchor-is-valid -- Placeholder links demonstrate component styling without navigating away.
 // oxlint-disable jsx-a11y/control-has-associated-label -- Nested title and code components provide the visible content.
-// oxlint-disable typescript/no-unnecessary-condition -- Guards handle incomplete runtime payloads.
 "use client";
 
 import { MoreHorizontalIcon } from "lucide-react";
@@ -199,7 +198,7 @@ export function Preview() {
                     >
                       {item.title} <MoreHorizontalIcon className="ml-auto" />
                     </DropdownMenuTrigger>
-                    {item.items?.length ? (
+                    {item.items.length > 0 ? (
                       <DropdownMenuContent side="right" align="start">
                         <DropdownMenuGroup>
                           {item.items.map((subItem) => (
