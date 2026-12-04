@@ -15,7 +15,6 @@ type RuntimeState struct {
 	Memory          *int64        `json:"memoryLimit"`
 	Usage           *RuntimeUsage `json:"usage"`
 	CollectionError string        `json:"collectionError"`
-	KeepAwakeUntil  *time.Time    `json:"keepAwakeUntil"`
 }
 
 // Runtime reads Docker state independently of saved conversation state. Failed

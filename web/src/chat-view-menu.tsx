@@ -6,7 +6,6 @@ import {
   DropdownMenuTrigger,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuGroup,
   PlusIcon,
   ListIcon,
@@ -19,7 +18,6 @@ import {
 
 import { useChatPanelState, workspaceFileView } from "./chat-panel-state";
 import type { PullSummary } from "./pull-schemas";
-import { KeepAwakeItem } from "./runtime-controls";
 import { ShellMenuItems } from "./shells";
 import { SubagentPaneContext, subagentLabel, subagentStatus, useSubagents } from "./subagent-state";
 
@@ -258,12 +256,6 @@ export function ChatViewMenu({
             }}
             query={search}
           />
-        )}
-        {chatID !== undefined && search === "" && (
-          <>
-            <DropdownMenuSeparator />
-            <KeepAwakeItem id={chatID} open={open} onSelect={close} />
-          </>
         )}
       </DropdownMenuContent>
     </DropdownMenu>
