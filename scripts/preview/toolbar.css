@@ -1,0 +1,37 @@
+/* Reserve space for the preview controls so app navigation remains clickable. */
+body:has(#flora-preview-controls) {
+  padding-top: 36px;
+
+  #flora-preview-controls {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 20;
+  }
+
+  [data-slot="sidebar-wrapper"] {
+    min-height: calc(100svh - 36px);
+  }
+
+  [data-slot="sidebar-container"] {
+    top: 36px;
+    height: calc(100svh - 36px);
+  }
+
+  .sidebar-floating-toggle {
+    top: calc(9px + 36px);
+  }
+
+  #main-content {
+    height: calc(100dvh - 36px);
+  }
+
+  @media (width >= 768px) {
+    .sidebar-floating-toggle {
+      top: calc(17px + 36px);
+    }
+
+    #main-content {
+      height: calc(100dvh - 36px - 1rem);
+    }
+  }
+}

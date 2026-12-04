@@ -38,12 +38,15 @@ test("preview navigation and pauseable chat replay", async ({ page }) => {
       await expect(originalPull).toHaveCount(2);
       await expect(originalPull.last()).toBeVisible();
     }
-    await expect(page.getByRole("button", { name: "Replay chat", exact: true })).toBeEnabled();
+    await page.getByRole("button", { name: "Preview", exact: true }).click();
+    await expect(page.getByRole("menuitem", { name: "Replay chat", exact: true })).toBeEnabled();
+    await page.keyboard.press("Escape");
   }
   await page.goto(`${base}/#chats/${await publicChatID(page, "recovery")}`);
+  await page.getByRole("button", { name: "Preview", exact: true }).click();
   await Promise.all([
     page.waitForEvent("load"),
-    page.getByRole("button", { name: "Replay chat", exact: true }).click(),
+    page.getByRole("menuitem", { name: "Replay chat", exact: true }).click(),
   ]);
   await expect(page).toHaveURL(`${base}/#chats/${await publicChatID(page, "recovery")}`);
   await expect(
@@ -52,10 +55,12 @@ test("preview navigation and pauseable chat replay", async ({ page }) => {
   await expect(page.getByLabel("Current activity")).toBeVisible();
   await expect(page.getByLabel("Current activity")).toContainText("pending");
   await expect(page.locator('[data-slot="work-summary"]')).not.toContainText("1 failed");
-  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await page.getByRole("button", { name: "Preview", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Pause", exact: true }).click();
   await page.waitForTimeout(900);
   await expect(page.getByLabel("Current activity")).toBeVisible();
-  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await page.getByRole("button", { name: "Preview", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Play", exact: true }).click();
   await expect(page.getByLabel("Current activity")).toContainText("Check workspace", {
     timeout: 10_000,
   });
@@ -68,12 +73,14 @@ test("preview navigation and pauseable chat replay", async ({ page }) => {
   ).toBeVisible({ timeout: 15_000 });
   await expect(page).toHaveURL(`${base}/#chats/${await publicChatID(page, "recovery")}`);
   await page.goto(`${base}/#chats/${await publicChatID(page, "waiting")}`);
+  await page.getByRole("button", { name: "Preview", exact: true }).click();
   await Promise.all([
     page.waitForEvent("load"),
-    page.getByRole("button", { name: "Replay chat", exact: true }).click(),
+    page.getByRole("menuitem", { name: "Replay chat", exact: true }).click(),
   ]);
   await expect(page.getByRole("form", { name: "Questions", exact: true })).toBeVisible();
   await expect(page).toHaveURL(`${base}/#chats/${await publicChatID(page, "waiting")}`);
   await page.goto(`${base}/#chats/new`);
-  await expect(page.getByRole("button", { name: "Replay chat", exact: true })).toBeDisabled();
+  await page.getByRole("button", { name: "Preview", exact: true }).click();
+  await expect(page.getByRole("menuitem", { name: "Replay chat", exact: true })).toBeDisabled();
 });

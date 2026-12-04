@@ -6,7 +6,8 @@ test("selected PR overview matches the compact chat and flat checks layout", asy
   const base = process.env.FLORA_PREVIEW_URL ?? "http://127.0.0.1:5199";
   await page.setViewportSize({ width: 1440, height: 1050 });
   await page.goto(`${base}/#chats/${await publicChatID(page, "pagination")}`);
-  await page.getByRole("combobox", { name: "Preview checks", exact: true }).selectOption("success");
+  await page.getByRole("button", { name: "Preview", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Passing", exact: true }).click();
   const inline = page.locator(
     '[data-inline-pr][href="https://github.com/example/fieldnotes/pull/19"]',
   );
@@ -173,10 +174,12 @@ test("preview controls let reviewers try yellow and green PR icons", async ({ pa
   const screenshotDir = process.env.FLORA_SCREENSHOT_DIR;
   const base = process.env.FLORA_PREVIEW_URL ?? "http://127.0.0.1:5199";
   await page.goto(`${base}/#chats/${await publicChatID(page, "pagination")}`);
-  const select = page.getByRole("combobox", { name: "Preview checks", exact: true });
   const trigger = page.getByRole("button", { name: "Linked pull requests (2)", exact: true });
   for (const state of ["pending", "success"]) {
-    await select.selectOption(state);
+    await page.getByRole("button", { name: "Preview", exact: true }).click();
+    await page
+      .getByRole("menuitem", { name: state === "pending" ? "Pending" : "Passing", exact: true })
+      .click();
     await trigger.click();
     const dialog = page.getByRole("dialog");
     await expect(
@@ -187,7 +190,8 @@ test("preview controls let reviewers try yellow and green PR icons", async ({ pa
     }
     await page.keyboard.press("Escape");
   }
-  await select.selectOption("saved");
+  await page.getByRole("button", { name: "Preview", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Saved scenario", exact: true }).click();
   await expect(page.locator('[data-inline-pr="open"]')).toHaveAttribute("data-pr-tone", "failure");
 });
 
