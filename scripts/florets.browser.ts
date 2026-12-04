@@ -260,7 +260,7 @@ try {
     await expect(page.getByRole("textbox", { name: "Disabled title", exact: true })).toBeDisabled();
   }
 
-  const files = await readdir(new URL("../florets/docs/src/examples/upstream/", import.meta.url));
+  const files = await readdir(new URL("../florets/docs/src/examples/components/", import.meta.url));
   for (const file of files.filter((name) => name.endsWith(".tsx"))) {
     await openExample(file.slice(0, -4));
   }

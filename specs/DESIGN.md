@@ -107,7 +107,7 @@ Madlib pickers use a distinct fill, compact consistent sizing, and no caret. Put
 
 TextareaPanel owns the surface and border around text entry and its footer. Put useful supporting controls in the footer, such as model selection or output format. Application-specific discovery, persistence, and execution behavior stays in Flora; share its UI across application screens.
 
-See the [composed settings example](../florets/docs/src/examples/upstream/settings-group.tsx) for wide and narrow layouts with long labels. [Automations](../web/src/automations.tsx) demonstrates the same components in a saved detail form.
+See the [composed settings example](../florets/docs/src/examples/components/settings-group.tsx) for wide and narrow layouts with long labels. [Automations](../web/src/automations.tsx) demonstrates the same components in a saved detail form.
 
 ## Interaction and copy
 
