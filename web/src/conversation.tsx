@@ -4,7 +4,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
   Alert,
   Button,
-  FlowerMark,
+  LoadingIndicator,
   CrossCircledIcon,
   CopyIcon,
   CodeBlock,
@@ -324,7 +324,7 @@ export function WorkSummary({
         <div aria-label="Current activity" className="space-y-2">
           {running.map((step) => stepDetails(step))}
           {running.length === 0 && (
-            <FlowerMark className="text-muted-foreground motion-safe:animate-pulse" />
+            <LoadingIndicator aria-label="Working" className="text-muted-foreground" />
           )}
         </div>
       )}

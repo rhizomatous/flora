@@ -40,6 +40,7 @@ const descriptions: Record<string, string> = {
   item: "Arrange an icon, content, and actions in a flexible list item.",
   kbd: "Display keyboard keys and shortcuts.",
   label: "Give a form control a visible, associated label.",
+  "loading-indicator": "Indicate activity with four circles that pulse in a clockwise sequence.",
   marker: "Highlight a label with an icon and supporting content.",
   menubar: "Organize application commands in a row of menus.",
   message: "Compose conversational messages with content and actions.",
@@ -97,6 +98,7 @@ export const componentDocs = [
   { name: "settings-group", url: "", examples: 2 },
   { name: "dropdown-menu-search", url: "", examples: 3 },
   { name: "madlib-picker", url: "", examples: 1 },
+  { name: "loading-indicator", url: "", examples: 4 },
 ]
   .map(({ name, url, examples }) => ({
     id: name,
