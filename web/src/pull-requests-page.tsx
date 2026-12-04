@@ -14,6 +14,10 @@ import {
   TooltipContent,
   ListGroup,
   Button,
+  ChevronRightIcon,
+  Collapsible,
+  CollapsibleTrigger,
+  CollapsibleContent,
   MessageSquareIcon,
 } from "@flora/florets";
 
@@ -205,22 +209,38 @@ export function PullRequests({
       }
     >
       {unavailable.length > 0 && (
-        <details className="mb-4 rounded-md border border-border p-3 text-xs text-muted-foreground">
-          <summary className="cursor-pointer">
-            PR updates unavailable for {unavailable.length}{" "}
-            {unavailable.length === 1 ? "chat" : "chats"}. Saved statuses may be out of date.
-          </summary>
-          <ul className="mt-2 space-y-1">
-            {unavailable.map((chat) => (
-              <li key={chat.ID}>
-                <a className="underline" href={`#chats/${chat.PublicID}`}>
-                  {chat.Title || chat.PublicID}
-                </a>
-                : {chat.pulls?.error}
-              </li>
-            ))}
-          </ul>
-        </details>
+        <Collapsible className="mb-4 rounded-md border border-border p-3 text-xs text-muted-foreground">
+          <CollapsibleTrigger
+            render={
+              <Button
+                variant="ghost"
+                size="sm"
+                className="group/disclosure -ml-2 h-auto max-w-full justify-start text-left font-normal whitespace-normal text-muted-foreground"
+              />
+            }
+          >
+            <ChevronRightIcon
+              aria-hidden="true"
+              className="size-3.5 transition-transform group-aria-expanded/disclosure:rotate-90"
+            />
+            <span>
+              PR updates unavailable for {unavailable.length}{" "}
+              {unavailable.length === 1 ? "chat" : "chats"}. Saved statuses may be out of date.
+            </span>
+          </CollapsibleTrigger>
+          <CollapsibleContent keepMounted>
+            <ul className="mt-2 space-y-1">
+              {unavailable.map((chat) => (
+                <li key={chat.ID}>
+                  <a className="underline" href={`#chats/${chat.PublicID}`}>
+                    {chat.Title || chat.PublicID}
+                  </a>
+                  : {chat.pulls?.error}
+                </li>
+              ))}
+            </ul>
+          </CollapsibleContent>
+        </Collapsible>
       )}
       {chats === undefined && (
         <p role="status" className="py-12 text-center text-sm text-muted-foreground">
