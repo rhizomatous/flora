@@ -407,8 +407,9 @@ examples run in isolated preview frames. The site supports light and dark themes
 and mobile navigation, and needs no backend. Import components from `@flora/florets`
 and the shared theme from `@flora/florets/styles.css`. The `@flora/florets/ai` entry
 point uses the same components and theme. `florets/components.json` records the
-Base UI/Nova registry configuration. `florets/docs/src/examples/upstream.json` records
-the source URLs and original source hashes for the imported example collections.
+Base UI/Nova registry configuration. Component demos live in
+`florets/docs/src/examples/components/`; `florets/docs/src/docs-data.ts` supplies their
+names and descriptions for navigation and search.
 Use `npm run docs:build` to produce a standalone static site in `florets/docs-dist/`,
 and `npm run docs:preview` to preview that build. Run `npm run docs:test` after building
 to check component rendering, keyboard navigation, and popup focus in Chromium.

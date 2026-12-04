@@ -39,6 +39,28 @@ try {
     assert.deepEqual(errors, [], name);
   };
 
+  await openExample("combobox");
+  const frameworkForm = page.getByRole("region", { name: "Form with Combobox", exact: true });
+  await frameworkForm.getByRole("combobox", { name: "Framework", exact: true }).fill("Astro");
+  await page.getByRole("option", { name: "Astro", exact: true }).click();
+  await frameworkForm.getByRole("button", { name: "Submit", exact: true }).click();
+  await expect(page.locator("[data-sonner-toast]")).toHaveText(
+    "You selected Astro as your framework.",
+  );
+
+  await openExample("questionnaire");
+  const questionnaire = page.getByRole("region", { name: "Standalone", exact: true });
+  await questionnaire.getByRole("radio", { name: /Both together/ }).check();
+  await questionnaire.getByRole("button", { name: "Next", exact: true }).click();
+  await questionnaire.getByRole("checkbox", { name: /Progress/ }).check();
+  await questionnaire.getByRole("checkbox", { name: /Decisions/ }).check();
+  await questionnaire.getByRole("button", { name: "Next", exact: true }).click();
+  await questionnaire.getByRole("radio", { name: /This week/ }).check();
+  await questionnaire.getByRole("button", { name: "Save answers", exact: true }).click();
+  await expect(page.locator("[data-sonner-toast]")).toContainText(
+    "Direction: both, Progress signals: progress, decisions, Timing: week",
+  );
+
   console.log("Florets: checking toast feedback");
   for (const theme of ["dark", "light"]) {
     for (const width of [1200, 390]) {
@@ -260,7 +282,7 @@ try {
     await expect(page.getByRole("textbox", { name: "Disabled title", exact: true })).toBeDisabled();
   }
 
-  const files = await readdir(new URL("../florets/docs/src/examples/upstream/", import.meta.url));
+  const files = await readdir(new URL("../florets/docs/src/examples/components/", import.meta.url));
   for (const file of files.filter((name) => name.endsWith(".tsx"))) {
     await openExample(file.slice(0, -4));
   }

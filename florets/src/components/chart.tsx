@@ -2,8 +2,6 @@
 // oxlint-disable no-shadow -- Render callbacks use the same prop names as the underlying primitive.
 // oxlint-disable react/jsx-no-constructed-context-values -- The upstream provider passes its current component options to children.
 // oxlint-disable react/no-array-index-key -- Recharts supplies ordered payload entries without guaranteed unique keys.
-// oxlint-disable typescript/no-unnecessary-condition -- Optional checks preserve the upstream behavior for incomplete runtime payloads.
-// oxlint-disable typescript/no-unsafe-argument -- The formatter receives the payload provided by Recharts.
 // oxlint-disable typescript/no-unsafe-assignment -- Recharts exposes tooltip payload data through its permissive payload type.
 // oxlint-disable typescript/no-unsafe-member-access -- Recharts exposes tooltip payload data through its permissive payload type.
 // oxlint-disable typescript/no-unsafe-type-assertion -- The upstream API uses assertions for CSS custom properties and keyed chart config.
@@ -207,8 +205,8 @@ function ChartTooltipContent({
                   indicator === "dot" && "items-center",
                 )}
               >
-                {formatter && item?.value !== undefined && item.name ? (
-                  formatter(item.value, item.name, item, index, item.payload)
+                {formatter && item.value !== undefined && item.name ? (
+                  formatter(item.value, item.name, item, index, payload)
                 ) : (
                   <>
                     {itemConfig?.icon ? (
@@ -247,6 +245,7 @@ function ChartTooltipContent({
                           {itemConfig?.label ?? item.name}
                         </span>
                       </div>
+                      {/* oxlint-disable-next-line typescript/no-unnecessary-condition -- Recharts can include null data values when filterNull is false. */}
                       {item.value !== null && item.value !== undefined && (
                         <span className="font-mono font-medium text-foreground tabular-nums">
                           {typeof item.value === "number"

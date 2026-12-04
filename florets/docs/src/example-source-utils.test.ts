@@ -5,6 +5,7 @@ import { createVirtualFileSystem } from "typescript/unstable/fs";
 import { API } from "typescript/unstable/sync";
 import { test } from "vitest";
 
+import { componentDocs } from "./docs-data.ts";
 import { exampleAnchor, sourceForExample, standaloneSource } from "./example-source-utils.ts";
 
 test("focused snippets keep transitive helpers and module-level data", () => {
@@ -29,10 +30,17 @@ function Selected() {
 });
 
 test("all example variants produce source without documentation-only imports", async () => {
-  const directory = new URL("examples/upstream/", import.meta.url);
+  const directory = new URL("examples/components/", import.meta.url);
+  const entries = await readdir(directory);
+  const files = entries.filter((file) => file.endsWith(".tsx"));
+  assert.deepEqual(
+    componentDocs.map((doc) => `${doc.id}.tsx`).toSorted(),
+    files.toSorted(),
+    "Every component demo must appear in the docs navigation",
+  );
   let checked = 0;
   const snippets: Record<string, string> = {};
-  for (const file of await readdir(directory)) {
+  for (const file of files) {
     const source = await readFile(new URL(file, directory), "utf8");
     for (const match of source.matchAll(/<Example\s[^>]*title="([^"]+)"/g)) {
       const result = sourceForExample(source, match[1]);
@@ -56,14 +64,14 @@ test("all example variants produce source without documentation-only imports", a
     snippets[`/snippet-tests/${file}`] = result;
   }
   const config = "/snippet-tests/tsconfig.json";
-  const files = Object.keys(snippets);
+  const snippetFiles = Object.keys(snippets);
   const api = new API({
     cwd: "/snippet-tests",
     fs: createVirtualFileSystem({
       ...snippets,
       [config]: JSON.stringify({
         compilerOptions: { jsx: "react-jsx", noResolve: true },
-        files,
+        files: snippetFiles,
       }),
     }),
   });
