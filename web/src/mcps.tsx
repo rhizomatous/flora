@@ -216,13 +216,13 @@ export function MCPs({ path, onExpired }: { path: string; onExpired: () => void 
                       </a>
                     </ItemTitle>
                     <Text size="xs" tone="muted">
-                      {server.enabled ? "Enabled" : "Disabled"} · {server.timeout / 1000}s timeout
+                      {server.enabled ? "Enabled" : "Disabled"}, {server.timeout / 1000}s timeout
                     </Text>
                   </div>
                   <Text size="xs" tone="muted" className="break-all">
                     {server.url}
                     {server.headerNames.length > 0 && (
-                      <span> · Headers: {server.headerNames.join(", ")}</span>
+                      <span>, Headers: {server.headerNames.join(", ")}</span>
                     )}
                   </Text>
                   {diagnostic && (

@@ -70,7 +70,7 @@ export function SubagentList() {
                 <ItemContent className="w-full !flex-col !items-start !gap-0.5 text-left sm:!flex-col sm:!items-start sm:!gap-0.5">
                   <ItemTitle title={title}>{title}</ItemTitle>
                   <span className="block truncate text-xs text-muted-foreground">
-                    {label} <span aria-hidden="true">·</span> {status}
+                    {label}, {status}
                   </span>
                 </ItemContent>
               </Item>
@@ -113,8 +113,8 @@ export function SubagentLink({ part }: { part: Part }) {
         <p className="text-sm">{agent.title || "Delegated task"}</p>
         <p className="border-t pt-2 text-xs text-muted-foreground">
           {subagentStatus(agent)}
-          {agent.collection !== "complete" && " · History incomplete"}
-          {time?.end !== undefined && ` · ${formatDuration(Math.max(0, time.end - time.start))}`}
+          {agent.collection !== "complete" && ", History incomplete"}
+          {time?.end !== undefined && `, ${formatDuration(Math.max(0, time.end - time.start))}`}
         </p>
       </HoverCardContent>
     </HoverCard>

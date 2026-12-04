@@ -33,7 +33,7 @@ test("context displays the reported snapshot and handles an unknown limit", asyn
   usage.limit = null;
   await page.reload();
   await trigger.click();
-  await expect(page.getByText("10K / —", { exact: true })).toBeVisible();
+  await expect(page.getByText("10K / Unknown", { exact: true })).toBeVisible();
   await expect(page.getByRole("progressbar")).toHaveCount(0);
   await page.keyboard.press("Escape");
   usage.tokens = null;

@@ -390,7 +390,7 @@ export function SidebarChats({
               unread ? "Unread" : "",
             ]
               .filter(Boolean)
-              .join(" · ")}
+              .join(", ")}
           </span>
           <Button variant="link" size="sm" className="h-7 px-0 text-xs" onClick={resetFilters}>
             Clear filters

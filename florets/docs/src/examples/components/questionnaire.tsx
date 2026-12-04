@@ -416,6 +416,6 @@ function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
   };
 
   toast("Questionnaire submitted", {
-    description: `Direction: ${values.direction} · Progress signals: ${values.signals.join(", ") || "None"} · Timing: ${values.timing}`,
+    description: `Direction: ${values.direction}, Progress signals: ${values.signals.join(", ") || "None"}, Timing: ${values.timing}`,
   });
 }

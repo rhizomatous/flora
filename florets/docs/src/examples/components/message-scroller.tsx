@@ -82,9 +82,9 @@ Treat the chat as three layers so scrolling and the composer never fight each ot
 
 ### v1 pitfalls to avoid
 
-1. **Inlining transport logic in the UI** — keep scripted/demo transport beside your example, not inside shared components.
-2. **Fixed transcript height without \`overflow-hidden\`** — parent must clip, child must scroll, or the composer jumps.
-3. **Not giving the scroller a ref or auto-scroll flag** — long replies should stay pinned to the bottom unless the user scrolls up.
+1. **Inlining transport logic in the UI**: keep scripted/demo transport beside your example, not inside shared components.
+2. **Fixed transcript height without \`overflow-hidden\`**: parent must clip, child must scroll, or the composer jumps.
+3. **Not giving the scroller a ref or auto-scroll flag**: long replies should stay pinned to the bottom unless the user scrolls up.
 
 ### Practical next step
 
@@ -97,7 +97,7 @@ Want me to walk through auto-scroll vs. manual scroll-to-bottom next?`,
   .assistant(
     `Good question. The scroll container should own vertical rhythm, not individual bubbles.
 
-Use a consistent \`gap\` on the message list (something like \`gap-4\` or \`gap-6\`) so short and long messages sit on the same grid. For assistant replies that span many paragraphs, keep everything in one bubble rather than splitting on every line break — otherwise the transcript feels choppy when you're skimming.
+Use a consistent \`gap\` on the message list (something like \`gap-4\` or \`gap-6\`) so short and long messages sit on the same grid. For assistant replies that span many paragraphs, keep everything in one bubble rather than splitting on every line break; otherwise the transcript feels choppy when you're skimming.
 
 When a long reply streams in, pin the viewport to the bottom with \`MessageScroller autoScroll\` until the user scrolls up. If they've scrolled away, show a scroll-to-bottom affordance instead of yanking them back mid-read.
 
@@ -106,7 +106,7 @@ That's usually enough for v1. Fancy diff animations or per-paragraph fade-ins ca
   .user("Thanks, that helps.")
   .sleep(1000)
   .assistant(
-    "Happy to help — send another message when you're ready to keep stepping through the demo.",
+    "Happy to help. Send another message when you're ready to keep stepping through the demo.",
   );
 
 const initialMessages = chat.get(0);

@@ -107,10 +107,10 @@ test("project repositories, validation, and keyboard focus", async ({ page, back
   await assertFitsPhone(page);
   await page.getByRole("navigation", { name: "Page breadcrumb", exact: true }).getByRole("link", { name: "Projects", exact: true }).click();
   await page
-    .getByText("first/app.git · Branch: main · Available at startup", { exact: true })
+    .getByText("first/app.git, Branch: main, Available at startup", { exact: true })
     .waitFor();
   await page
-    .getByText("third/extra.git · Branch: next · Fetched on demand", { exact: true })
+    .getByText("third/extra.git, Branch: next, Fetched on demand", { exact: true })
     .waitFor();
   assert.deepEqual(errors, []);
 });

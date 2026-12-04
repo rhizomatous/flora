@@ -222,7 +222,7 @@ func Probe(ctx context.Context, server storage.MCPServer) (d Diagnostic) {
 				return d
 			}
 			d.Status = "connected"
-			d.Message = fmt.Sprintf("Connected · %d tools", len(d.Tools))
+			d.Message = fmt.Sprintf("Connected, %d tools", len(d.Tools))
 			return d
 		}
 		cursor = list.NextCursor

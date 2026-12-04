@@ -45,7 +45,7 @@ const dateLabel = (value: string) =>
     timeZone: "UTC",
   });
 function money(value: number | null) {
-  if (value === null) return "—";
+  if (value === null) return "Unknown";
   if (value > 0 && value < 0.01) return "<$0.01";
   return `$${value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
@@ -114,7 +114,7 @@ function UsageChart({ report, metric }: { report: UsageReport; metric: Metric })
       </div>
       <div className="mt-2 flex justify-between text-xs text-muted-foreground">
         <span>{dateLabel(report.from)}</span>
-        <span>UTC · {report.bucket === "hour" ? "Hourly" : "Daily"}</span>
+        <span>UTC, {report.bucket === "hour" ? "Hourly" : "Daily"}</span>
         <span>{dateLabel(new Date(new Date(report.to).getTime() - 1).toISOString())}</span>
       </div>
     </div>
@@ -335,7 +335,7 @@ function UsageResults({
       </div>
       <details className="mt-4 text-sm text-muted-foreground">
         <summary className="cursor-pointer">
-          {count(report.total.tokens)} tokens · Token breakdown
+          Token breakdown ({count(report.total.tokens)} tokens)
         </summary>
         <dl className="mt-3 grid max-w-md grid-cols-2 gap-2">
           {[

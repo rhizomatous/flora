@@ -10,7 +10,7 @@ const params = new URLSearchParams(location.search);
 const name = params.get("component") ?? "button";
 const dark = params.get("theme") !== "light";
 document.documentElement.classList.toggle("dark", dark);
-document.title = `Florets · ${name}`;
+document.title = `Florets: ${name}`;
 const load = loaders[`./examples/components/${name}.tsx`];
 const Preview =
   load === undefined

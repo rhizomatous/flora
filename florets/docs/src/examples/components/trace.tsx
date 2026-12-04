@@ -521,7 +521,7 @@ function ToolActivity({ part, isStreaming }: { part: ToolPart; isStreaming: bool
           {part.state === "output-available" && (
             <ToolInputOutput
               input={part.input}
-              output={`HTTP ${part.output.status} · ${part.output.title}\n\n${part.output.excerpt}`}
+              output={`HTTP ${part.output.status}, ${part.output.title}\n\n${part.output.excerpt}`}
             />
           )}
         </ToolRow>

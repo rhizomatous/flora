@@ -564,8 +564,8 @@ export function Projects({
                     <ul className="mt-0.5 space-y-0.5 text-xs break-words text-muted-foreground">
                       {p.configuration.repositories.map((repo) => (
                         <li key={repo.name}>
-                          {repo.url.replace("https://github.com/", "")} · Branch: {repo.baseBranch}{" "}
-                          · {repo.role === "core" ? "Available at startup" : "Fetched on demand"}
+                          {repo.url.replace("https://github.com/", "")}, Branch: {repo.baseBranch},{" "}
+                          {repo.role === "core" ? "Available at startup" : "Fetched on demand"}
                         </li>
                       ))}
                     </ul>

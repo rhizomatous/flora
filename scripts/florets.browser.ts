@@ -58,7 +58,7 @@ try {
   await questionnaire.getByRole("radio", { name: /This week/ }).check();
   await questionnaire.getByRole("button", { name: "Save answers", exact: true }).click();
   await expect(page.locator("[data-sonner-toast]")).toContainText(
-    "Direction: both · Progress signals: progress, decisions · Timing: week",
+    "Direction: both, Progress signals: progress, decisions, Timing: week",
   );
 
   console.log("Florets: checking toast feedback");

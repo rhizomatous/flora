@@ -487,7 +487,7 @@ function MessageAttachment() {
               </AttachmentMedia>
               <AttachmentContent>
                 <AttachmentTitle>sales-dashboard.pdf</AttachmentTitle>
-                <AttachmentDescription>PDF · 2.4 MB</AttachmentDescription>
+                <AttachmentDescription>PDF, 2.4 MB</AttachmentDescription>
               </AttachmentContent>
               <AttachmentActions>
                 <AttachmentAction
@@ -568,7 +568,7 @@ function MessageAttachmentGroup() {
                 </AttachmentMedia>
                 <AttachmentContent>
                   <AttachmentTitle>brand-deck.pdf</AttachmentTitle>
-                  <AttachmentDescription>PDF · 3.1 MB</AttachmentDescription>
+                  <AttachmentDescription>PDF, 3.1 MB</AttachmentDescription>
                 </AttachmentContent>
                 <AttachmentActions>
                   <AttachmentAction
@@ -588,7 +588,7 @@ function MessageAttachmentGroup() {
                 </AttachmentMedia>
                 <AttachmentContent>
                   <AttachmentTitle>brand-deck.key</AttachmentTitle>
-                  <AttachmentDescription>Keynote · 9 MB</AttachmentDescription>
+                  <AttachmentDescription>Keynote, 9 MB</AttachmentDescription>
                 </AttachmentContent>
                 <AttachmentActions>
                   <AttachmentAction
@@ -608,7 +608,7 @@ function MessageAttachmentGroup() {
                 </AttachmentMedia>
                 <AttachmentContent>
                   <AttachmentTitle>brand-assets.zip</AttachmentTitle>
-                  <AttachmentDescription>ZIP · 4.2 MB</AttachmentDescription>
+                  <AttachmentDescription>ZIP, 4.2 MB</AttachmentDescription>
                 </AttachmentContent>
                 <AttachmentActions>
                   <AttachmentAction
