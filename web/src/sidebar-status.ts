@@ -94,7 +94,6 @@ export function useMarkChatsRead(chats: Chat[] | undefined) {
       await markChatsRead(observed);
     } catch (cause) {
       toast.error(errorMessage(cause, "Could not save read state. Try again."), {
-        toasterId: "chat-organization",
         action: {
           label: "Retry",
           onClick: () => {

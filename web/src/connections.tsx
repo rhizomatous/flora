@@ -171,12 +171,10 @@ export function ConnectionsPage({
     try {
       await task();
       if (!embedded && success !== undefined) {
-        toast.success(success, { toasterId: "chat-organization" });
+        toast.success(success);
       }
     } catch (cause) {
-      toast.error(errorMessage(cause, "Could not update the GitHub connection."), {
-        toasterId: "chat-organization",
-      });
+      toast.error(errorMessage(cause, "Could not update the GitHub connection."));
       if (isExpired(cause)) onExpired();
     } finally {
       setBusy(false);

@@ -77,9 +77,7 @@ export function ChatOrganizationActions({
       });
       publishOrganization(updated);
       if (change.archived !== undefined) {
-        toast.success(change.archived ? "Chat archived" : "Chat restored", {
-          toasterId: "chat-organization",
-        });
+        toast.success(change.archived ? "Chat archived" : "Chat restored");
       }
       setDialog(null);
       requestAnimationFrame(() => {

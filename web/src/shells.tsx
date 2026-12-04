@@ -116,9 +116,7 @@ export function ShellMenuItems({
     onSelect();
   }
   async function create() {
-    const notification = toast.loading("Opening shell…", {
-      toasterId: "chat-organization",
-    });
+    const notification = toast.loading("Opening shell…");
     try {
       if (runtime?.state === "stopped" || runtime?.state === "failed") {
         await request(chatSchema, `chats/${encodeURIComponent(chatID)}/wake`, {
@@ -131,7 +129,6 @@ export function ShellMenuItems({
     } catch (e) {
       toast.error(errorMessage(e, "Could not create a shell."), {
         id: notification,
-        toasterId: "chat-organization",
       });
     }
   }

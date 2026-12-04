@@ -43,7 +43,7 @@ export function ModelsPage({
       onSaved(next);
       if (!embedded) {
         retry();
-        toast.success("Models updated", { toasterId: "chat-organization" });
+        toast.success("Models updated");
       }
     } catch (cause) {
       if (isExpired(cause)) onExpired();
@@ -57,9 +57,7 @@ export function ModelsPage({
     try {
       await save({ provider: model.provider, model: model.id });
     } catch (cause) {
-      toast.error(errorMessage(cause, "Could not save the default model."), {
-        toasterId: "chat-organization",
-      });
+      toast.error(errorMessage(cause, "Could not save the default model."));
     }
   }
   const connections = (

@@ -50,7 +50,6 @@ export function useSidebarPreferences() {
         localStorage.setItem(sidebarPreferenceKey, JSON.stringify(next));
       } catch {
         toast.error("Could not save sidebar preferences in this browser.", {
-          toasterId: "chat-organization",
           id: "sidebar-preferences",
         });
       }

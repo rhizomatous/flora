@@ -39,6 +39,83 @@ try {
     assert.deepEqual(errors, [], name);
   };
 
+  console.log("Florets: checking toast feedback");
+  for (const theme of ["dark", "light"]) {
+    for (const width of [1200, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`${base}example.html?component=sonner&theme=${theme}`);
+      await page.getByRole("button", { name: "Success", exact: true }).click();
+      await page.mouse.move(0, 0);
+      const saved = page.locator("[data-sonner-toast]").filter({ hasText: "Settings saved" });
+      await expect(saved).toBeVisible();
+      await expect(saved.getByRole("button", { name: "Close toast" })).toHaveCount(0);
+      const colors = await saved.evaluate((element) => {
+        const icon = element.querySelector("[data-icon] svg");
+        if (!icon) throw new Error("Success toast has no icon");
+        return {
+          icon: getComputedStyle(icon).color,
+          text: getComputedStyle(element).color,
+        };
+      });
+      assert.notEqual(colors.icon, colors.text);
+      const bounds = await saved.boundingBox();
+      assert.ok(bounds && bounds.x >= 0 && bounds.x + bounds.width <= width);
+      await expect(saved).toHaveCount(0, { timeout: 6000 });
+    }
+  }
+
+  await openExample("sonner");
+  await page.clock.install();
+  const notices = page.locator("[data-sonner-toast]");
+  const success = page.getByRole("button", { name: "Success", exact: true });
+  await success.click();
+  await page.getByRole("button", { name: "Error", exact: true }).click();
+  await page.getByRole("button", { name: "Archive chat", exact: true }).click();
+  await page.mouse.move(0, 0);
+  await expect(notices).toHaveCount(3);
+  await expect(notices.last()).toHaveAttribute("data-expanded", "false");
+  await notices.first().hover();
+  await expect(notices.last()).toHaveAttribute("data-expanded", "true");
+  await page.clock.runFor(6000);
+  await expect(notices).toHaveCount(3);
+  await page.mouse.move(0, 0);
+  await page.clock.runFor(4500);
+  await expect(notices).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Archive chat", exact: true }).click();
+  await page.mouse.move(0, 0);
+  const undo = page.getByRole("button", { name: "Undo", exact: true });
+  await undo.focus();
+  await page.clock.runFor(6000);
+  await expect(undo).toBeFocused();
+  await success.focus();
+  await expect(success).toBeFocused();
+  await page.clock.runFor(4500);
+  await expect(notices).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Loading", exact: true }).click();
+  await expect(notices).toHaveAttribute("data-type", "loading");
+  await notices.hover();
+  await page.clock.runFor(2000);
+  await expect(notices).toHaveAttribute("data-type", "error");
+  await page.mouse.move(0, 0);
+  await page.clock.runFor(4500);
+  await expect(notices).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Upload file", exact: true }).click();
+  await page.mouse.move(0, 0);
+  await page.clock.runFor(6000);
+  await expect(notices).toHaveText(/Upload failed/);
+  const retry = notices.getByRole("button", { name: "Retry", exact: true });
+  await retry.focus();
+  await success.focus();
+  await page.clock.runFor(6000);
+  await expect(retry).toBeVisible();
+  await notices.getByRole("button", { name: "Close toast", exact: true }).click();
+  await page.clock.runFor(500);
+  await expect(notices).toHaveCount(0);
+  await page.clock.resume();
+
   await openExample("dropdown-menu-search");
   for (const dark of [true, false]) {
     await page.evaluate(

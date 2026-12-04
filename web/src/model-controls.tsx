@@ -84,9 +84,7 @@ export function ModelControls({
     try {
       await saveChoice(value);
     } catch (cause) {
-      toast.error(errorMessage(cause, "Could not save the model. Try again."), {
-        toasterId: "chat-organization",
-      });
+      toast.error(errorMessage(cause, "Could not save the model. Try again."));
     } finally {
       onSaving?.(false);
     }
