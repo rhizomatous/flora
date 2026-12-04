@@ -1,4 +1,4 @@
-// Package githubbroker authenticates container credentials and forwards ordinary
+// Package githubbroker authenticates machine credentials and forwards ordinary
 // git/gh traffic. GitHub alone enforces repository and operation permissions.
 package githubbroker
 
@@ -118,7 +118,7 @@ func (b *Broker) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Read the saved token for each request so credential rotation takes effect
-	// without restarting containers or replacing their broker credentials.
+	// without restarting machines or replacing their broker credentials.
 	upstreamToken, err := b.connection.Token(r.Context())
 	if err != nil || upstreamToken == "" {
 		http.Error(w, "GitHub connection unavailable; check the Connections page", http.StatusServiceUnavailable)

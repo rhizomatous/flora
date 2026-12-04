@@ -172,7 +172,7 @@ func JSON(raw json.RawMessage, secrets ...string) json.RawMessage {
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.UseNumber()
 	if decoder.Decode(&value) != nil {
-		return json.RawMessage(`{"error":"invalid runtime payload"}`)
+		return json.RawMessage(`{"error":"invalid agent payload"}`)
 	}
 	forms := credentialForms(secrets)
 	var clean func(any) any

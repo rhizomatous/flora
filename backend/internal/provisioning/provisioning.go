@@ -1,4 +1,4 @@
-// Package provisioning owns the lifecycle of one isolated agent container per
+// Package provisioning owns the lifecycle of one isolated machine per
 // chat: capacity-limited creation, setup verification, private authenticated
 // endpoints, and continuous-activity enforcement. It talks to Docker only
 // through the Engine API and records facts through the storage package. It
@@ -25,7 +25,7 @@ import (
 	"github.com/rhizomatous/flora/backend/internal/storage"
 )
 
-// Default container resources, capacity, and lifecycle timeouts.
+// Default machine resources, capacity, and lifecycle timeouts.
 const (
 	DefaultMaxRunning      = 10
 	DefaultSetupTimeout    = 10 * time.Minute
@@ -45,19 +45,19 @@ const (
 // Config is the narrow installation-level provisioning configuration.
 type Config struct {
 	// NetworkID and BrokerGateway identify the managed bridge and its inspected
-	// private gateway. Both are required for every container operation.
+	// private gateway. Both are required for every machine operation.
 	NetworkID     string
 	BrokerGateway string
-	// AgentUID/GID optionally pin the container's non-root identity for a root
+	// AgentUID/GID optionally pin the machine's non-root identity for a root
 	// application process. Only new empty workspace/runtime directories are
 	// chowned; existing data must already have the recorded numeric ownership.
 	AgentUID int
 	AgentGID int
 	// UseSettings reads live capacity/activity limits and new-chat runtime snapshots.
-	// Explicit MaxRunningOverride takes precedence over the saved container cap.
+	// Explicit MaxRunningOverride takes precedence over the saved machine cap.
 	UseSettings        bool
 	MaxRunningOverride int
-	// ImageRef is the daemon-side reference used to pull or create containers.
+	// ImageRef is the daemon-side reference used to pull or create machines.
 	// A name@sha256:... reference is pulled when absent. Any other reference
 	// (a local tag or ID) must already exist locally and requires ImageID;
 	// mutable tags are never pulled.
@@ -74,11 +74,11 @@ type Config struct {
 	// HarnessVersion is the OpenCode version recorded on each chat.
 	HarnessVersion string
 	// ProviderAPIKey is injected as ANTHROPIC_API_KEY. It may be empty in
-	// tests; model calls then fail inside the container until replaced.
+	// tests; model calls then fail inside the machine until replaced.
 	ProviderAPIKey string
 
-	// MaxRunning counts idle running containers too. Lowering it leaves existing
-	// containers running and rejects starts until the running count is below it.
+	// MaxRunning counts idle running machines too. Lowering it leaves existing
+	// machines running and rejects starts until the running count is below it.
 	MaxRunning   int
 	SetupTimeout time.Duration
 	// SetupKillGrace bounds how long setup may ignore the timeout's SIGTERM
@@ -178,31 +178,31 @@ type Engine interface {
 	ContainerList(ctx context.Context, running bool, labels map[string]string) ([]docker.ContainerSummary, error)
 }
 
-// WorkspaceAccess performs container-side checkout and credential delivery.
+// WorkspaceAccess performs machine-side checkout and credential delivery.
 // Checkout must release /var/lib/flora-checkout.ready only after saving the
 // starting commit, and preserve existing work when called again for the same
-// container. Revoke rejects future requests, not already accepted work.
+// machine. Revoke rejects future requests, not already accepted work.
 type WorkspaceAccess interface {
 	Checkout(context.Context, storage.Chat, storage.Paths, string) error
 	Revoke(context.Context, string) error
 }
 
-// Endpoint is a chat container's private authenticated runtime address. The
-// password is per-container and is recovered from the container's own
+// Endpoint is a machine's private authenticated runtime address. The
+// password is per-machine and is recovered from the machine's own
 // configuration, so a Flora restart does not lose access.
 type Endpoint struct {
 	URL      string
 	Username string
 	Password string `json:"-"`
-	// ProviderKey is the key this container actually received. It may differ
+	// ProviderKey is the key this machine actually received. It may differ
 	// from current installation settings after a key replacement. Capture uses
 	// it only for redaction; never include it in browser responses or logs.
 	ProviderKey string `json:"-"`
 	ContainerID string
 }
 
-// CapacityError rejects a start when the running-container limit is full.
-// Idle running containers count; stopping a chat frees capacity.
+// CapacityError rejects a start when the running-machine limit is full.
+// Idle running machines count; stopping a chat frees capacity.
 type CapacityError struct {
 	Limit, Running int
 }
@@ -213,10 +213,10 @@ type DependencyError struct{ Message string }
 func (e *DependencyError) Error() string { return e.Message }
 
 func (e *CapacityError) Error() string {
-	return fmt.Sprintf("container capacity full: %d of %d running; stop a chat to free capacity", e.Running, e.Limit)
+	return fmt.Sprintf("machine capacity full: %d of %d running; stop a machine to free capacity", e.Running, e.Limit)
 }
 
-// SetupError reports that container setup failed or timed out, so the runtime
+// SetupError reports that machine setup failed or timed out, so the runtime
 // was not started. Output and exit status are persisted in the chat's
 // runtime-state directory and activity log; starting again retries setup.
 type SetupError struct {
@@ -232,7 +232,7 @@ func (e *SetupError) Error() string {
 	return fmt.Sprintf("setup failed with exit %d; inspect saved setup output and fix workspace dependencies, then retry. To change the setup command, create a new chat", e.ExitCode)
 }
 
-// StoppedError reports that a container exited before the runtime became
+// StoppedError reports that a machine exited before the runtime became
 // ready without recording a setup result, which means it was stopped or
 // killed externally (or the entrypoint never ran). It is not a setup failure
 // and starting again does not count as a setup retry.
@@ -242,10 +242,10 @@ type StoppedError struct {
 }
 
 func (e *StoppedError) Error() string {
-	return fmt.Sprintf("container exited (code %d) before the runtime became ready, without a setup result; it was stopped or killed outside setup", e.ExitCode)
+	return fmt.Sprintf("machine exited (code %d) before the agent became ready, without a setup result; it was stopped or killed outside setup", e.ExitCode)
 }
 
-// RuntimeStartError reports that a container exited with a nonzero code
+// RuntimeStartError reports that a machine exited with a nonzero code
 // before the runtime became ready even though setup did not fail. The OpenCode
 // server or entrypoint itself failed; the saved setup output is unrelated to
 // this exit.
@@ -255,7 +255,7 @@ type RuntimeStartError struct {
 }
 
 func (e *RuntimeStartError) Error() string {
-	return fmt.Sprintf("runtime exited (code %d) before becoming ready; setup did not fail, so inspect the container logs", e.ExitCode)
+	return fmt.Sprintf("agent exited (code %d) before becoming ready; setup did not fail, so inspect the machine logs", e.ExitCode)
 }
 
 type Manager struct {
@@ -293,7 +293,7 @@ func New(engine Engine, store *storage.Store, cfg Config, access WorkspaceAccess
 	}, nil
 }
 
-// storageOwner reports the uid/gid owning a storage directory. The container's
+// storageOwner reports the uid/gid owning a storage directory. The machine's
 // agent user is mapped to that bind-mount identity so it can edit its own files.
 func storageOwner(path string) (int, int, error) {
 	info, err := os.Stat(path)
@@ -313,24 +313,24 @@ func (m *Manager) Identity() (imageDigest, harnessVersion string) {
 	return m.cfg.ImageDigest, m.cfg.HarnessVersion
 }
 
-// Start makes a chat's container running and its runtime endpoint reachable.
-// On the first start it creates and binds the container, then checks out its
+// Start makes a chat's machine running and its runtime endpoint reachable.
+// On the first start it creates and binds the machine, then checks out its
 // workspace before setup can run. If an earlier attempt died before
-// binding it, Start adopts that container after validating it is exactly the
-// one this chat owns; it never creates a second container for one chat. A
+// binding it, Start adopts that machine after validating it is exactly the
+// one this chat owns; it never creates a second machine for one chat. A
 // failed or timed-out setup blocks startup with a SetupError; calling Start
-// again is the explicit retry. Starting beyond the running-container limit
+// again is the explicit retry. Starting beyond the running-machine limit
 // fails with a CapacityError. The wait for runtime readiness is bounded by
 // the configured ReadyTimeout.
 //
-// Start also prepares access on an already running container, which may replace
+// Start also prepares access on an already running machine, which may replace
 // its GitHub credential. Callers must quiesce git/gh work before calling Start;
-// use Endpoint to locate a running container without changing its credentials.
+// use Endpoint to locate a running machine without changing its credentials.
 func (m *Manager) Start(ctx context.Context, chatID string) (Endpoint, error) {
 	return m.start(ctx, chatID, false)
 }
 
-// Wake refuses creation even if a saved container disappears during admission.
+// Wake refuses creation even if a saved machine disappears during admission.
 func (m *Manager) Wake(ctx context.Context, chatID string) (Endpoint, error) {
 	return m.start(ctx, chatID, true)
 }
@@ -382,7 +382,7 @@ func (m *Manager) start(ctx context.Context, chatID string, existingOnly bool) (
 				return Endpoint{}, err
 			}
 			if m.access != nil && info.EnvValue("FLORA_CHECKOUT_REQUIRED") != "1" {
-				return Endpoint{}, errors.New("provisioning: existing container lacks the pre-setup checkout barrier; refusing to adopt it")
+				return Endpoint{}, errors.New("provisioning: existing machine lacks the pre-setup checkout barrier; refusing to adopt it")
 			}
 			if err := m.store.BindRuntime(ctx, chatID, info.ID, ""); err != nil {
 				return Endpoint{}, err
@@ -390,7 +390,7 @@ func (m *Manager) start(ctx context.Context, chatID string, existingOnly bool) (
 			containerID = info.ID
 		case docker.IsNotFound(err):
 			if existingOnly {
-				return Endpoint{}, &ExecutionEndedError{Reason: "The saved container is missing", Missing: true}
+				return Endpoint{}, &ExecutionEndedError{Reason: "The saved machine is missing", Missing: true}
 			}
 			password, err := docker.NewPassword()
 			if err != nil {
@@ -410,7 +410,7 @@ func (m *Manager) start(ctx context.Context, chatID string, existingOnly bool) (
 					return Endpoint{}, errors.New("unsupported installed provider")
 				}
 				// Stored credentials override the optional test key. They enter only
-				// newly created containers; existing running endpoints are unchanged.
+				// newly created machines; existing running endpoints are unchanged.
 				for i := 0; i < len(spec.Env); i++ {
 					if strings.HasPrefix(spec.Env[i], "ANTHROPIC_API_KEY=") {
 						spec.Env = append(spec.Env[:i], spec.Env[i+1:]...)
@@ -429,7 +429,7 @@ func (m *Manager) start(ctx context.Context, chatID string, existingOnly bool) (
 				spec.Env = append(spec.Env, "OPENCODE_CONFIG_CONTENT="+string(config))
 			}
 			// Hold the lock across the capacity check, creation, and start
-			// so concurrent starts cannot overbook the running-container limit.
+			// so concurrent starts cannot overbook the running-machine limit.
 			var id string
 			release, lockErr := m.store.LockContainerCapacity(ctx)
 			if lockErr != nil {
@@ -468,7 +468,7 @@ func (m *Manager) start(ctx context.Context, chatID string, existingOnly bool) (
 		}
 	}
 	if m.access != nil && info.EnvValue("FLORA_CHECKOUT_REQUIRED") != "1" {
-		return Endpoint{}, errors.New("provisioning: container lacks the pre-setup checkout barrier; refusing to start it")
+		return Endpoint{}, errors.New("provisioning: machine lacks the pre-setup checkout barrier; refusing to start it")
 	}
 	if !info.State.Running {
 		release, lockErr := m.store.LockContainerCapacity(ctx)
@@ -486,7 +486,7 @@ func (m *Manager) start(ctx context.Context, chatID string, existingOnly bool) (
 		if err != nil {
 			return Endpoint{}, err
 		}
-		// Docker fills endpoint network IDs only when a created container first
+		// Docker fills endpoint network IDs only when a created machine first
 		// starts. Verify resolved membership before delivering broker credentials.
 		info, err = m.engine.ContainerInspect(ctx, containerID)
 		if err != nil {
@@ -514,18 +514,18 @@ func (m *Manager) start(ctx context.Context, chatID string, existingOnly bool) (
 
 func containerName(chatID string) string { return "flora-chat-" + chatID }
 
-// validateOwned checks the container's chat name, ownership labels, image
-// content, and mounts before accessing it. A mismatched container is never
+// validateOwned checks the machine's chat name, ownership labels, image
+// content, and mounts before accessing it. A mismatched machine is never
 // silently adopted, used, or stopped.
 func validateOwned(info docker.ContainerInfo, chat storage.Chat, paths storage.Paths, imageID string) error {
 	if info.Name != "/"+containerName(chat.ID) {
-		return fmt.Errorf("provisioning: container name %q does not match chat %s", info.Name, chat.ID)
+		return fmt.Errorf("provisioning: machine name %q does not match chat %s", info.Name, chat.ID)
 	}
 	if info.Config.Labels[labelManaged] != "true" || info.Config.Labels[labelChatID] != chat.ID {
-		return fmt.Errorf("provisioning: container %s lacks this chat's ownership labels; refusing access", info.Name)
+		return fmt.Errorf("provisioning: machine %s lacks this chat's ownership labels; refusing access", info.Name)
 	}
 	if info.Image != imageID {
-		return fmt.Errorf("provisioning: container %s runs image %s, expected %s; refusing access", info.Name, info.Image, imageID)
+		return fmt.Errorf("provisioning: machine %s runs image %s, expected %s; refusing access", info.Name, info.Image, imageID)
 	}
 	want := map[string]bool{
 		paths.Workspace + ":/workspace":     false,
@@ -533,13 +533,13 @@ func validateOwned(info docker.ContainerInfo, chat storage.Chat, paths storage.P
 	}
 	for _, bind := range info.HostConfig.Binds {
 		if _, ok := want[bind]; !ok {
-			return fmt.Errorf("provisioning: container %s has unexpected mount %q; refusing access", info.Name, bind)
+			return fmt.Errorf("provisioning: machine %s has unexpected mount %q; refusing access", info.Name, bind)
 		}
 		want[bind] = true
 	}
 	for bind, seen := range want {
 		if !seen {
-			return fmt.Errorf("provisioning: container %s is missing mount %q; refusing access", info.Name, bind)
+			return fmt.Errorf("provisioning: machine %s is missing mount %q; refusing access", info.Name, bind)
 		}
 	}
 	return nil
@@ -548,23 +548,23 @@ func validateOwned(info docker.ContainerInfo, chat storage.Chat, paths storage.P
 // validateOwned also rejects network drift before adopting or operating a chat.
 func (m *Manager) validateOwned(info docker.ContainerInfo, chat storage.Chat, paths storage.Paths, imageID string) error {
 	if m.cfg.AgentUID != 0 && (info.EnvValue("FLORA_UID") != strconv.Itoa(m.cfg.AgentUID) || info.EnvValue("FLORA_GID") != strconv.Itoa(m.cfg.AgentGID)) {
-		return errors.New("provisioning: container numeric agent identity differs from saved deployment")
+		return errors.New("provisioning: machine numeric agent identity differs from saved deployment")
 	}
 	if err := validateOwned(info, chat, paths, imageID); err != nil {
 		return err
 	}
 	if info.HostConfig.Privileged {
-		return errors.New("provisioning: owned-network container is privileged; refusing access")
+		return errors.New("provisioning: owned-network machine is privileged; refusing access")
 	}
 	for port, bindings := range info.NetworkSettings.Ports {
 		for _, binding := range bindings {
 			if port != "4096/tcp" || binding.HostIP != "127.0.0.1" {
-				return errors.New("provisioning: container runtime port is not loopback-only; refusing access")
+				return errors.New("provisioning: agent port is not loopback-only; refusing access")
 			}
 		}
 	}
 	if info.HostConfig.NetworkMode != m.cfg.NetworkID || len(info.NetworkSettings.Networks) != 1 {
-		return errors.New("provisioning: container network differs from the configured owned bridge; refusing access")
+		return errors.New("provisioning: machine network differs from the configured owned bridge; refusing access")
 	}
 	for _, id := range info.NetworkSettings.Networks {
 		// Before first start Docker leaves the endpoint ID empty. The exact
@@ -573,11 +573,11 @@ func (m *Manager) validateOwned(info docker.ContainerInfo, chat storage.Chat, pa
 			continue
 		}
 		if id != m.cfg.NetworkID {
-			return errors.New("provisioning: container network identity changed; refusing access")
+			return errors.New("provisioning: machine network identity changed; refusing access")
 		}
 	}
 	if len(info.HostConfig.ExtraHosts) != 1 || info.HostConfig.ExtraHosts[0] != "flora-github.internal:"+m.cfg.BrokerGateway {
-		return errors.New("provisioning: container broker host mapping changed; refusing access")
+		return errors.New("provisioning: machine broker host mapping changed; refusing access")
 	}
 	return nil
 }
@@ -623,7 +623,7 @@ func (m *Manager) resolveImage(ctx context.Context) (string, error) {
 	return img.ID, nil
 }
 
-// checkCapacity enforces the running-container limit. Idle running containers
+// checkCapacity enforces the running-machine limit. Idle running machines
 // count toward the limit. Callers hold the storage capacity lock across the check and
 // the subsequent create or start.
 func (m *Manager) checkCapacity(ctx context.Context) error {
@@ -683,7 +683,7 @@ func (m *Manager) containerSpec(chat storage.Chat, paths storage.Paths, password
 		},
 		// Only this chat's workspace and runtime state are mounted. The
 		// storage root, other chats' directories, host sockets, and host
-		// devices stay out of the container.
+		// devices stay out of the machine.
 		Binds: []string{
 			paths.Workspace + ":/workspace",
 			paths.RuntimeState + ":/home/flora",
@@ -700,7 +700,7 @@ func (m *Manager) brokerHosts() []string {
 }
 
 // awaitReady polls until the runtime answers authenticated health checks, the
-// container exits (setup failure or external stop), or the readiness bound
+// machine exits (setup failure or external stop), or the readiness bound
 // expires.
 func (m *Manager) awaitReady(ctx context.Context, chatID string, paths storage.Paths, containerID string) (Endpoint, error) {
 	readyTimeout := m.cfg.ReadyTimeout
@@ -730,13 +730,13 @@ func (m *Manager) awaitReady(ctx context.Context, chatID string, paths storage.P
 		}
 		select {
 		case <-ctx.Done():
-			return Endpoint{}, fmt.Errorf("runtime did not become ready within %s: %w", readyTimeout, ctx.Err())
+			return Endpoint{}, fmt.Errorf("agent did not become ready within %s: %w", readyTimeout, ctx.Err())
 		case <-time.After(readyPollStep):
 		}
 	}
 }
 
-// containerExited classifies an exited container. Only a recorded nonzero
+// containerExited classifies an exited machine. Only a recorded nonzero
 // setup exit status is a SetupError; just then is the saved output persisted
 // as setup activity. A clean exit or a stop/kill signal is a StoppedError.
 // Any other nonzero exit with no recorded setup failure is a RuntimeStartError:
@@ -776,9 +776,9 @@ func (m *Manager) containerExited(ctx context.Context, chatID string, paths stor
 	return &SetupError{ChatID: chatID, ExitCode: exitCode, OutputTail: tail}
 }
 
-// Stop stops a chat's container while preserving its workspace, runtime
-// state, and recorded identity. An unbound container is adopted only after its
-// ownership is validated. The container is kept for an explicit later start; it is never
+// Stop stops a chat's machine while preserving its workspace, runtime
+// state, and recorded identity. An unbound machine is adopted only after its
+// ownership is validated. The machine is kept for an explicit later start; it is never
 // transparently restarted.
 //
 // Stop serializes with Start per chat, so it can wait behind an in-progress
@@ -795,7 +795,7 @@ func (m *Manager) Stop(ctx context.Context, chatID string) error {
 	if err != nil {
 		return err
 	}
-	// Docker confirmed that no container can execute. Revoke the chat's own
+	// Docker confirmed that no machine can execute. Revoke the chat's own
 	// capability even when external removal left a saved binding behind.
 	missing := func() error {
 		m.EndActivity(chat.ContainerID)
@@ -856,7 +856,7 @@ func (m *Manager) Stop(ctx context.Context, chatID string) error {
 		info, err := m.engine.ContainerInspect(ctx, chat.ContainerID)
 		stopErr = err
 		if err == nil && info.State.Running {
-			stopErr = errors.New("container stop did not confirm a stopped container")
+			stopErr = errors.New("machine stop did not confirm a stopped machine")
 		}
 	}
 	if stopErr == nil {
@@ -886,8 +886,8 @@ func (m *Manager) activityLimit(ctx context.Context) (time.Duration, error) {
 	return time.Duration(p.ActivitySeconds) * time.Second, err
 }
 
-// Endpoint recovers the private runtime address of a running chat container,
-// including after a Flora restart, from the container's own configuration.
+// Endpoint recovers the private runtime address of a running machine,
+// including after a Flora restart, from the machine's own configuration.
 func (m *Manager) Endpoint(ctx context.Context, chatID string) (Endpoint, error) {
 	chat, err := m.store.Chat(ctx, chatID)
 	if err != nil {
@@ -900,7 +900,7 @@ func (m *Manager) Endpoint(ctx context.Context, chatID string) (Endpoint, error)
 	info, err := m.engine.ContainerInspect(ctx, lookup)
 	if err != nil {
 		if docker.IsNotFound(err) {
-			return Endpoint{}, &ExecutionEndedError{Reason: "The saved container is missing", Missing: true}
+			return Endpoint{}, &ExecutionEndedError{Reason: "The saved machine is missing", Missing: true}
 		}
 		return Endpoint{}, err
 	}
@@ -913,7 +913,7 @@ func (m *Manager) Endpoint(ctx context.Context, chatID string) (Endpoint, error)
 		return Endpoint{}, err
 	}
 	if m.cfg.ImageID != "" && image.ID != m.cfg.ImageID {
-		return Endpoint{}, errors.New("configured runtime image identity changed")
+		return Endpoint{}, errors.New("configured agent image identity changed")
 	}
 	if err := m.validateOwned(info, chat, paths, image.ID); err != nil {
 		return Endpoint{}, err
@@ -925,20 +925,20 @@ func (m *Manager) Endpoint(ctx context.Context, chatID string) (Endpoint, error)
 		chat.ContainerID = info.ID
 	}
 	if !info.State.Running {
-		reason := fmt.Sprintf("The container exited with code %d", info.State.ExitCode)
+		reason := fmt.Sprintf("The machine exited with code %d", info.State.ExitCode)
 		if info.State.OOMKilled {
-			reason = "Docker reports that the container was killed after running out of memory"
+			reason = "Docker reports that the machine was killed after running out of memory"
 		}
 		return Endpoint{}, &ExecutionEndedError{Reason: reason}
 	}
 	addr := info.LoopbackAddress(runtimePort)
 	if addr == "" {
-		return Endpoint{}, errors.New("container has no loopback runtime endpoint")
+		return Endpoint{}, errors.New("machine has no loopback agent endpoint")
 	}
 	return Endpoint{URL: "http://" + addr, Username: "opencode", Password: info.EnvValue("OPENCODE_SERVER_PASSWORD"), ProviderKey: containerProviderKey(info), ContainerID: chat.ContainerID}, nil
 }
 
-// ExecutionEndedError confirms that the saved container cannot still execute.
+// ExecutionEndedError confirms that the saved machine cannot still execute.
 // It does not establish whether commands made external changes before exit.
 type ExecutionEndedError struct {
 	Reason  string
@@ -956,13 +956,13 @@ func containerProviderKey(info docker.ContainerInfo) string {
 	return ""
 }
 
-// BeginActivity marks continuous agent activity on a container. Repeated
+// BeginActivity marks continuous agent activity on a machine. Repeated
 // calls while active do not extend the window: the continuous-activity limit
 // measures from the beginning of the active period. The chat
 // lifecycle must call this when agent work starts and EndActivity when it
-// finishes; without those calls no container is ever swept. Active periods
+// finishes; without those calls no machine is ever swept. Active periods
 // are process-local: after a Flora restart they restart from zero, so a
-// restarted process never stops a container early for activity it did not
+// restarted process never stops a machine early for activity it did not
 // observe.
 func (m *Manager) BeginActivity(containerID string) {
 	m.mu.Lock()
@@ -972,14 +972,14 @@ func (m *Manager) BeginActivity(containerID string) {
 	}
 }
 
-// EndActivity clears a container's active period when work finishes.
+// EndActivity clears a machine's active period when work finishes.
 func (m *Manager) EndActivity(containerID string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	delete(m.activeSince, containerID)
 }
 
-// SweepActivity stops containers whose continuous activity exceeds the
+// SweepActivity stops machines whose continuous activity exceeds the
 // configured limit and returns their IDs.
 func (m *Manager) SweepActivity(ctx context.Context) ([]string, error) {
 	limit, err := m.activityLimit(ctx)
@@ -1017,7 +1017,7 @@ func (m *Manager) SweepActivity(ctx context.Context) ([]string, error) {
 		}
 		if err := m.engine.ContainerStop(ctx, id, stopTimeout); err != nil {
 			m.mu.Unlock()
-			return stopped, fmt.Errorf("stop over-limit container %s: %w", id, err)
+			return stopped, fmt.Errorf("stop over-limit machine %s: %w", id, err)
 		}
 		delete(m.activeSince, id)
 		m.mu.Unlock()

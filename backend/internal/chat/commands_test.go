@@ -23,7 +23,7 @@ func TestCommandDeliveryStopResumeAndRetry(t *testing.T) {
 	var delivered runtimeMessage
 	_ = json.Unmarshal(f.history[0], &delivered)
 	f.mu.Unlock()
-	if f.commands.Load() != 1 || len(delivered.Parts) != 1 || delivered.Parts[0].Type != "subtask" || !strings.Contains(delivered.Parts[0].Text, "Runtime expanded review: main") {
+	if f.commands.Load() != 1 || len(delivered.Parts) != 1 || delivered.Parts[0].Type != "subtask" || !strings.Contains(delivered.Parts[0].Text, "Agent expanded review: main") {
 		t.Fatal(delivered)
 	}
 	a, err := s.Submit(ctx, c.ID, "command", "/review main")

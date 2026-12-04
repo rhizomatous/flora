@@ -206,7 +206,7 @@ func TestRecoveryDocker(t *testing.T) {
 		t.Fatal(err)
 	}
 	missing, err := store.Chat(ctx, c.ID)
-	if err != nil || missing.StatusReason != missingContainerRecovery || recovered.ContinuationBlock(ctx, missing) == "" {
+	if err != nil || missing.StatusReason != missingMachineRecovery || recovered.ContinuationBlock(ctx, missing) == "" {
 		t.Fatal("removed container advertised continuation")
 	}
 	if _, err := recovered.Submit(ctx, c.ID, "after-removal", "continue"); err == nil {

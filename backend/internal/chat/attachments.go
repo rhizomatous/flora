@@ -141,7 +141,7 @@ func (s *Service) runtimeParts(ctx context.Context, rt *runtime, message storage
 			continue
 		}
 		if strings.HasPrefix(a.MIME, "image/") && !input.Image || a.MIME == "application/pdf" && !input.PDF {
-			return nil, fmt.Errorf("runtime model does not support %s", a.MIME)
+			return nil, fmt.Errorf("selected model does not support %s", a.MIME)
 		}
 		parts = append(parts, map[string]string{"type": "file", "filename": a.Name, "mime": a.MIME, "url": "data:" + a.MIME + ";base64," + base64.StdEncoding.EncodeToString(data)})
 	}

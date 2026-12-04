@@ -66,7 +66,7 @@ type Diagnostic struct {
 }
 
 // Diagnose checks only metadata endpoints, never generates model responses or
-// starts containers. Transport errors and vendor response bodies stay private.
+// starts machines. Transport errors and vendor response bodies stay private.
 func (s *Service) Diagnose(ctx context.Context) []Diagnostic {
 	result := []Diagnostic{{"Storage", true, "Storage is writable."}}
 	if err := s.Store.CheckWritable(ctx); err != nil {
@@ -75,7 +75,7 @@ func (s *Service) Diagnose(ctx context.Context) []Diagnostic {
 	if s.RuntimeDiagnostics != nil {
 		result = append(result, s.RuntimeDiagnostics(ctx)...)
 	} else {
-		result = append(result, Diagnostic{"Runtime", false, "Chat execution is not configured. Set the pinned agent image and private GitHub transport startup options."})
+		result = append(result, Diagnostic{"Agent service", false, "The agent service is not configured. Set the pinned agent image and private GitHub transport startup options."})
 	}
 	c, err := s.Store.Credentials(ctx)
 	if err != nil && !errors.Is(err, storage.ErrNotFound) {
@@ -168,7 +168,7 @@ func (s *Service) SaveAndView(ctx context.Context, in Input) (View, error) {
 }
 
 func (s *Service) validate(ctx context.Context, name string, c storage.Credentials) Diagnostic {
-	d := Diagnostic{name, true, "Credential metadata is accessible. Runtime readiness has not been checked."}
+	d := Diagnostic{name, true, "Credential metadata is accessible. Agent readiness has not been checked."}
 	if err := s.Validate(ctx, c); err != nil {
 		d.OK = false
 		d.Message = name + " validation failed. Check the connection and host networking."

@@ -59,7 +59,7 @@ func (s *Service) Compaction(ctx context.Context, id string) (Compaction, error)
 	}
 	result := Compaction{Provider: e.Provider, Model: e.Model, Reason: options.Error}
 	if strings.TrimPrefix(c.HarnessVersion, "opencode/") != "1.2.27" {
-		result.Reason = "Custom compaction is not verified for this chat's runtime version."
+		result.Reason = "Custom compaction is not verified for this chat's OpenCode version."
 	} else if options.Error == "" {
 		for _, m := range options.Models {
 			if m.Provider == e.Provider && m.ID == e.Model {
@@ -88,7 +88,7 @@ func (s *Service) SetCompaction(ctx context.Context, id string, e storage.Execut
 	if threshold != nil && (options.Maximum == nil || *threshold < 1 || *threshold > *options.Maximum) {
 		reason := options.Reason
 		if reason == "" {
-			reason = "Choose a positive token threshold no later than the runtime default."
+			reason = "Choose a positive token threshold no later than the agent default."
 		}
 		return options, &ControlError{Reason: reason}
 	}
@@ -119,7 +119,7 @@ func (s *Service) applyCompaction(ctx context.Context, rt *runtime, c storage.Ch
 		return nil
 	}
 	if strings.TrimPrefix(c.HarnessVersion, "opencode/") != "1.2.27" {
-		return errors.New("compaction runtime version is unsupported")
+		return errors.New("OpenCode version does not support custom compaction")
 	}
 	var providers runtimeProviders
 	if err = rt.call(ctx, "GET", "/provider", nil, &providers); err != nil {
@@ -160,7 +160,7 @@ func (s *Service) applyCompaction(ctx context.Context, rt *runtime, c storage.Ch
 			return err
 		}
 		if config.Compaction.Reserved == nil || *config.Compaction.Reserved != reserved {
-			return errors.New("runtime did not apply compaction reserve")
+			return errors.New("agent did not apply compaction reserve")
 		}
 		return nil
 	}

@@ -60,7 +60,7 @@ const checkRunners = new Set([
 const checkScriptPattern = /^(?:lint|typecheck|test|format(?::check)?|check|build)(?::\S+)?$/u;
 const readOnlyGitSubcommands = new Set(["status", "diff", "log", "rev-parse", "branch", "show"]);
 
-/** Resolves workspace-relative `../` paths emitted by the runtime back into absolute container paths. */
+/** Resolves workspace-relative `../` paths emitted by the runtime back into absolute machine paths. */
 export function resolveContainerPath(raw: string): string {
   const trimmed = raw.trim();
   if (trimmed === "") return "";
@@ -74,7 +74,7 @@ export function resolveContainerPath(raw: string): string {
   return `/${segments.join("/")}`;
 }
 
-/** Formats a container path for display, removing `/workspace/` and `../home/flora/` prefixes. */
+/** Formats a machine path for display, removing `/workspace/` and `../home/flora/` prefixes. */
 export function formatWorkspacePath(raw: string): string {
   const trimmed = raw.trim();
   if (trimmed === "") return "";
@@ -255,7 +255,7 @@ function isCompletedWithoutError(part: Part): boolean {
   );
 }
 
-/** Completed reads of Flora's own container metadata files are internal harness bookkeeping. */
+/** Completed reads of Flora's own machine metadata files are internal harness bookkeeping. */
 export function isInternalPlumbingPart(part: Part): boolean {
   if (!isCompletedWithoutError(part)) return false;
   const target = fileToolPath(part);
@@ -436,7 +436,7 @@ function isReadOnlyGitBashCommand(command: string): boolean {
 
 export type WorkGroupKind = "exploration" | "checks" | "git" | "environment";
 
-/** Identifies completed container probing and runtime installation steps that can collapse together. */
+/** Identifies completed machine probing and runtime installation steps that can collapse together. */
 export function isEnvironmentSetupPart(part: Part): boolean {
   if (!isCompletedWithoutError(part)) return false;
   const target = fileToolPath(part);

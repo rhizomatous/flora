@@ -14,7 +14,7 @@ test("selected PR overview matches the compact chat and flat checks layout", asy
   await page.getByRole("button", { name: "Hide controls", exact: true }).click();
   const draft = page.getByLabel("Follow-up", { exact: true });
   await draft.fill("Keep my draft while checking CI");
-  const transcript = page.getByRole("region", { name: "Conversation", exact: true });
+  const transcript = page.getByRole("region", { name: "Chat messages", exact: true });
   await expect(transcript.locator("[data-pull-event]")).toHaveCount(2);
   await expect(transcript.locator("[data-pull-checks]")).toHaveCount(0);
   await inline.focus();

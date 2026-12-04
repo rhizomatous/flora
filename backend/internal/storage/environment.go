@@ -55,7 +55,7 @@ func ValidateEnvironment(changes []EnvironmentChange) error {
 	total := 0
 	for _, c := range changes {
 		if !environmentName.MatchString(c.Name) || reservedEnvironment(c.Name) {
-			return environmentInvalid("Use a variable name of at most 128 letters, numbers or underscores, starting with a letter or underscore, without reserved runtime names.")
+			return environmentInvalid("Use a variable name of at most 128 letters, numbers or underscores, starting with a letter or underscore, without reserved agent names.")
 		}
 		if seen[c.Name] {
 			return environmentInvalid("Configure each environment variable only once.")

@@ -112,7 +112,7 @@ test("new chats execute commands and active work cannot admit another command", 
   assert.deepEqual(available, { items: [
     { name: "review", description: "Review changes", source: "command" },
     { name: "init", description: "Create or update AGENTS.md", source: "command" },
-    { name: "audit", description: "Custom runtime command", source: "command" },
+    { name: "audit", description: "Custom agent command", source: "command" },
   ] });
   await page.getByRole("button", { name: "Interrupt", exact: true }).click();
   await expect(page.getByRole("button", { name: "Send message", exact: true })).toBeVisible();

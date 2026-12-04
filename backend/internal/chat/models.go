@@ -301,7 +301,7 @@ func validateRuntimeExecution(ctx context.Context, rt *runtime, selected storage
 	if err := rt.call(ctx, "GET", "/provider", nil, &providers); err != nil {
 		return err
 	}
-	unavailable := errors.New("selected model or reasoning effort is unavailable in this runtime")
+	unavailable := errors.New("selected model or reasoning effort is unavailable for this agent")
 	options := providerOptions(providers, ModelOptions{Default: selected, Error: unavailable.Error()})
 	if options.Error != "" {
 		return unavailable
@@ -327,7 +327,7 @@ func validModelRate(value *float64) *float64 {
 // authentication is checked separately before this model becomes a connection.
 func (s *Service) DiscoverProviderModel(ctx context.Context, c storage.Credentials) (string, error) {
 	if s.provisioner == nil {
-		return "", errors.New("runtime unavailable")
+		return "", errors.New("agent unavailable")
 	}
 	raw, err := s.provisioner.ModelMetadata(ctx, c)
 	if err != nil {

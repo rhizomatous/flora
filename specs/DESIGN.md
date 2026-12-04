@@ -2,7 +2,7 @@
 
 ## Overview 
 
-Flora is an autonomous self-hosted coding agent. With Flora you can describe a task, let an agent work asynchronously, return to a persistent conversation, review changes, and request a draft pull request. If more details are needed, see [specs/PRD.md](specs/PRD.md).
+Flora is an autonomous self-hosted coding agent. With Flora you can describe a task, let an agent work asynchronously, return to a persistent chat, review changes, and request a draft pull request. If more details are needed, see [specs/PRD.md](specs/PRD.md).
 
 ## Brand
 
@@ -13,7 +13,7 @@ Friendly, quiet, capable. The app uses restrained greyscale surfaces, system typ
 ### Design Principles
 
 - Make execution state and saved work easy to understand.
-- Keep persistent conversations and review central to the workflow.
+- Keep persistent chats and review central to the workflow.
 - Favor simple, familiar controls.
 - Absolutely no decorative text. Only include text content that helps the user achieve their goal.
 

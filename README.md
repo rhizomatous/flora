@@ -4,8 +4,8 @@ A self-hosted autonomous coding agent. Describe a task, let the agent work, then
 return to review its changes and open a draft pull request.
 
 **Status:** authenticated projects and persistent browser chats with full activity,
-follow-ups, runtime questions, reconnectable saved events, and separate interrupt
-and container stop controls. Chat execution uses the pinned agent image and
+follow-ups, agent questions, reconnectable saved events, and separate interrupt
+and machine stop controls. Agent execution uses the pinned agent image and
 private host-side GitHub transport. Changes review retains committed and uncommitted
 diffs and verified PR links. Restart reconciliation reconnects to surviving work;
 failed execution requires explicit new input and is never automatically replayed.
@@ -119,7 +119,7 @@ Choose a model and its supported reasoning effort in the chat composer. OpenCode
 supplies the available models, reasoning variants, and attachment capabilities.
 New-chat discovery uses a short-lived instance of the pinned image without a
 checkout or setup script, and caches its metadata. Running chats use their own
-runtime. Discovery creates no sessions and requests no inference. A selection
+runtime. Discovery creates no OpenCode sessions and requests no inference. A selection
 applies when the next message is accepted, and cannot change an active turn. Chats
 retain their last accepted selection. Automations can save a model and reasoning
 override in their Instructions panel. Without an override, new-chat automations
@@ -148,8 +148,8 @@ New chats use the project’s variables and can add or override values for **Thi
 **Chat defaults** controls CPU, memory, setup timeout, and Git author, with process
 limits under Advanced. These values are saved with each new chat. Existing chat
 snapshots are unchanged, including on restart. Older chats keep the original defaults.
-**System** controls container capacity and the continuous-work limit. Capacity
-applies to future starts without stopping running containers. An explicit
+**System** controls machine capacity and the continuous-work limit. Capacity
+applies to future starts without stopping running machines. An explicit
 `-max-running` flag overrides the saved cap until removed and Flora restarted.
 The continuous-work limit applies to all active work at the next check.
 **Security** controls passkeys and session duration; duration changes affect new
@@ -159,13 +159,13 @@ Message-size and inline-diff limits remain enforced by the backend.
 **Settings → System → Check dependencies** probes storage, Docker, the local agent image and credential
 metadata without generating model responses, pulling images or writing to GitHub.
 Successful metadata validation does not establish inference quota or repository
-write access. Setup and runtime failures remain visible in each chat's saved activity.
+write access. Setup and agent failures remain visible in each chat's saved activity.
 
 ### Automations
 
 Open **Automations** to schedule instructions for a project. Choose daily,
 weekdays, or selected weekdays, a local time and time zone, and either a fresh
-chat for each run or one dedicated chat that retains its workspace and conversation.
+chat for each run or one dedicated chat that retains its workspace and chat history.
 Run now starts real work, including while a schedule is paused. Pause prevents
 future scheduled runs; stop current work from its chat.
 
@@ -174,10 +174,10 @@ to each run in its chat. Overlapping runs are skipped. After downtime, Flora rec
 as skipped and moves to the next scheduled time, with a one-minute allowance
 for normal scheduling delays. Local
 times follow daylight saving changes: a nonexistent time is skipped, and a
-repeated time runs once. Flora must be running with its chat runtime configured.
+repeated time runs once. Flora must be running with its agent service configured.
 
-Completed automation containers stop after their changes are saved, freeing
-capacity while keeping their workspace and conversation for follow-ups. User
+Completed automation machines stop after their changes are saved, freeing
+capacity while keeping their workspace and chat history for follow-ups. User
 follow-ups prevent automatic cleanup from taking over that chat. Failed or waiting
 runs remain available for inspection and explicit recovery. Schedules and run
 records persist in SQLite; restarting Flora never resends a claimed run.
@@ -213,9 +213,9 @@ uses temporary HOME/XDG directories, disables project config and default plugins
 and supplies only a local provider with a fake key. It runs a bounded shell check
 and a missing-file read in its temporary workspace. No existing OpenCode sessions
 or credentials are used. Update the image, SDK pin, and captures together when
-changing the runtime version.
+changing the OpenCode version.
 
-### Enable chat execution
+### Enable agent execution
 
 Build the pinned image as described in `agent/README.md`, then supply
 `-agent-image` with its digest-pinned reference. For a local build, also supply
@@ -231,33 +231,33 @@ receive the private hostname mapping and public CA automatically. The
 App private key and installation tokens stay on the host. See the installation guide.
 
 After saving installation credentials and connecting a project with one core
-repository, choose **Start chat**. New containers receive the chat's saved model and its provider's key. Replacing a saved key does not change an existing
-container's environment. Follow-ups use the existing endpoint, workspace, and
+repository, choose **Start chat**. New machines receive the chat's saved model and its provider's key. Replacing a saved key does not change an existing
+machine's environment. Follow-ups use the existing endpoint, workspace, and
 OpenCode session without rotating its git/gh capability.
 
 Messages accept up to 128 KiB of decoded UTF-8 by default, editable in settings. An accepted request identity
 deduplicates retries, including after completion. New requests during active
 work are rejected instead of queued. Browser disconnection does not cancel work;
 saved events replay in order on reconnect. OpenCode has no upstream replay cursor,
-so a runtime stream disconnection records a visible capture gap. Uncertain
+so an agent stream disconnection records a visible capture gap. Uncertain
 delivery remains blocked and is never automatically resent. Saved status alone
-does not prove runtime liveness after an application restart. Before delivering a
-follow-up, Flora checks that the existing runtime session is idle. An uncertain
-or busy runtime remains blocked until an explicit interrupt or container stop.
+does not prove agent liveness after an application restart. Before delivering a
+follow-up, Flora checks that the existing OpenCode session is idle. An uncertain
+or busy agent remains blocked until an explicit interrupt or machine stop.
 
-**Interrupt current work** keeps the container running. Flora waits for terminal
-runtime parts, closes OpenCode's workspace resources including language-server
+**Interrupt current work** keeps the machine running. Flora waits for terminal
+OpenCode parts, closes OpenCode's workspace resources including language-server
 clients, and verifies that tool processes have exited before allowing new work.
 Language servers start again on demand in later work. Background jobs or custom
 services that survive resource shutdown can prevent confirmation. A service still
-starting during disposal may also survive and require a container stop. The chat
+starting during disposal may also survive and require a machine stop. The chat
 remains blocked until teardown is confirmed. Question replies are also blocked
 after capture has been abandoned, so they cannot restart unmonitored work. Interrupt during
-preparation requires a container stop because no runtime session exists to abort yet.
-**Stop container** frees capacity after Docker confirms the stop. Both controls
-preserve workspace, conversation, and saved activity. Send a new message to resume
-a stopped chat in the same container and session. Successful setup does not rerun,
-and the interrupted turn is never automatically replayed. Missing containers are
+preparation requires a machine stop because no OpenCode session exists to abort yet.
+**Stop machine** frees capacity after Docker confirms the stop. Both controls
+preserve workspace, chat history, and saved activity. Send a new message to resume
+a stopped chat in the same machine and OpenCode session. Successful setup does not rerun,
+and the interrupted turn is never automatically replayed. Missing machines are
 not automatically replaced.
 
 Setup progress uses bounded previews, capped at 1 MiB of saved progress plus a
@@ -280,7 +280,7 @@ agent image and run `FLORA_CHAT_TEST_IMAGE=<local-tag> go -C backend test -v
 -run TestChatDocker ./internal/chat` inside the Nix shell. It uses a local
 Anthropic-compatible fixture with the real pinned runtime, setup, Git workspace,
 bash tool, questions, and follow-ups. On native Linux, set
-`FLORA_CHAT_PROVIDER_HOST` to a host address reachable from the container.
+`FLORA_CHAT_PROVIDER_HOST` to a host address reachable from the machine.
 Set `FLORA_CHAT_TEST_LSP=1` to install Go and gopls during the fixture's setup and
 verify interruption with a real connected language server, followed by lazy LSP
 restart in the same saved session. CI enables this coverage.
@@ -307,8 +307,8 @@ change, rebuild the Go binary to update its embedded production assets.
 
 GitHub Actions uses Nx to select tasks from the whole PR diff. Main-branch pushes
 run every check. Florets and web changes run frontend, browser, and binary smoke
-checks without starting container or native packaging jobs. Backend changes run
-Go, browser, container, and packaging checks. Shared configuration and scripts
+checks without starting machine or native packaging jobs. Backend changes run
+Go, browser, machine, and packaging checks. Shared configuration and scripts
 trigger all checks. Documentation-only changes skip runtime checks, including
 edits to documents shipped in archives.
 
@@ -323,8 +323,8 @@ npx nx graph
 
 Nx caches web and styleguide builds locally in `.nx/cache`. Tests run fresh when
 selected. Task inputs are declared in `nx.json`, package manifests, and
-`project.json` files. Preview script changes no longer select container or packaging checks;
-container and release scripts still select their respective checks. Container and packaging tasks require a disposable native
+`project.json` files. Preview script changes no longer select machine or packaging checks;
+container and release scripts still select their respective checks. Machine and packaging tasks require a disposable native
 Linux runner with Docker; packaging also requires systemd, shellcheck, and sudo.
 The `result` CI job fails if task selection or any check fails or is cancelled.
 It can be used as the required branch check.
@@ -420,7 +420,7 @@ to check component rendering, keyboard navigation, and popup focus in Chromium.
 - `backend/`: Go module, HTTP server, executable, and embedded web assets.
 - `web/`: React/TypeScript application, built with Vite and Tailwind.
 - `florets/`: shared shadcn Base UI/Nova components, AI elements, and theme.
-- `agent/`: pinned agent image and container integration checks.
+- `agent/`: pinned agent image and machine integration checks.
 - `specs/`: authoritative product requirements and visual direction.
 - `scripts/`: release, installer, preview, and standalone-binary tooling and their tests.
 
@@ -434,7 +434,7 @@ missing frontend build.
 
 Vite outputs into `backend/internal/webassets/dist/`; Go embeds the complete build
 at compile time. Copying only `bin/flora-linux-amd64` (or the ARM64 equivalent) to
-a Linux host is sufficient to run the application. Chat execution also needs Docker,
+a Linux host is sufficient to run the application. Agent execution also needs Docker,
 the pinned agent image, and the configuration in the installation guide. No Node.js,
 source tree, external asset directory, C runtime, or SQLite shared library is needed
 at runtime.
@@ -444,7 +444,7 @@ SQLite uses [`modernc.org/sqlite`](https://pkg.go.dev/modernc.org/sqlite), a pur
 Embedded SQL migrations initialize the product schema at startup. Storage tests
 cover reopen persistence, immutable chat configuration, request deduplication,
 concurrent submissions, rollback, and migration failures. The health route is
-process liveness only; it does not claim runtime or container readiness.
+process liveness only; it does not claim agent or machine readiness.
 
 `flake.lock`, `package-lock.json`, and `backend/go.mod`/`go.sum` pin tooling and
 dependencies. Builds use `GOTOOLCHAIN=local` and readonly Go modules. To update,
@@ -454,18 +454,18 @@ The initial build downloads dependencies; it is not an offline Nix derivation.
 ## Context compaction
 
 Open Context in a chat's composer to choose an earlier token threshold or restore
-the runtime default. Choices are saved per chat and model, survive restart, and
+the agent default. Choices are saved per chat and model, survive restart, and
 apply to the next accepted message. Switching models uses that model's saved
-choice or its runtime default. Active work keeps its accepted setting. Subagents
-share the chat runtime's token reserve, so their threshold depends on their own
+choice or its agent default. Active work keeps its accepted setting. Subagents
+share the agent's token reserve, so their threshold depends on their own
 model's input limit.
 
 The pinned OpenCode 1.2.27 applies custom reserves only to models reporting an
-explicit input limit. Flora offers thresholds from 1 token through the runtime
+explicit input limit. Flora offers thresholds from 1 token through the agent
 default, preserving its default output reserve. Models with only a context limit
 ignore custom reserves; Flora displays their default threshold without an edit
 control. Models without a context limit show an unknown threshold. Reported
-context usage remains the latest main-session call, separate from the selected
+context usage remains the latest main-agent call, separate from the selected
 model and its compaction preference. Unknown context limits have no percentage.
 Supporting custom thresholds for context-only models requires a runtime change
 to apply the reserve in that branch of the overflow calculation.

@@ -137,12 +137,12 @@ func (p *recoveryProvisioner) Endpoint(ctx context.Context, id string) (provisio
 }
 
 func TestRecoveryDeadOrUnavailableExecution(t *testing.T) {
-	for _, reason := range []string{"connection unavailable", "container crash exit 1", "Docker reports out of memory", "host reboot: container exited", "container missing"} {
+	for _, reason := range []string{"connection unavailable", "machine crash exit 1", "Docker reports out of memory", "host reboot: machine exited", "machine missing"} {
 		t.Run(reason, func(t *testing.T) {
 			f := newFixture(t)
 			original, base, project := testService(t, f)
 			c, _ := savedRecoveryTurn(t, original, project)
-			var endpointErr error = &provisioning.ExecutionEndedError{Reason: reason, Missing: reason == "container missing"}
+			var endpointErr error = &provisioning.ExecutionEndedError{Reason: reason, Missing: reason == "machine missing"}
 			target := storage.Failed
 			if reason == "connection unavailable" {
 				endpointErr = errors.New(reason)
@@ -165,8 +165,8 @@ func TestRecoveryDeadOrUnavailableExecution(t *testing.T) {
 			if target == storage.Failed && current.ActiveMessageID != "" {
 				t.Fatal("confirmed exit did not allow explicit continuation")
 			}
-			if reason == "container missing" {
-				if current.StatusReason != missingContainerRecovery || recovered.ContinuationBlock(ctx, current) == "" {
+			if reason == "machine missing" {
+				if current.StatusReason != missingMachineRecovery || recovered.ContinuationBlock(ctx, current) == "" {
 					t.Fatal("missing container advertised continuation")
 				}
 				if _, err := recovered.Submit(ctx, c.ID, "futile-new-input", "continue"); err == nil {
@@ -379,7 +379,7 @@ func TestRecoveryRetainsPartialCoreCheckoutWithoutRestart(t *testing.T) {
 				t.Fatal(err)
 			}
 			if status == storage.Failed {
-				if err := original.Store.Transition(ctx, c.ID, accepted.Message.ID, status, "Checkout failed before runtime startup; no message was delivered."); err != nil {
+				if err := original.Store.Transition(ctx, c.ID, accepted.Message.ID, status, "Checkout failed before agent startup; no message was delivered."); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -496,7 +496,7 @@ func TestRecoveryDoesNotReplaceUnconfirmedControlWithTerminalResponse(t *testing
 	f := newFixture(t)
 	original, p, project := testService(t, f)
 	c, message := savedRecoveryTurn(t, original, project)
-	if err := original.Store.Transition(context.Background(), c.ID, message.ID, storage.Working, "Stopping container"); err != nil {
+	if err := original.Store.Transition(context.Background(), c.ID, message.ID, storage.Working, "Stopping machine"); err != nil {
 		t.Fatal(err)
 	}
 	f.mu.Lock()

@@ -101,7 +101,7 @@ func (s *Service) StartAutomation(ctx context.Context, id, requestID string, at 
 		}
 	} else {
 		if s.provisioner == nil {
-			err = errors.New("chat runtime is not configured")
+			err = errors.New("agent service is not configured")
 		} else {
 			// New chats use the installation default unless the automation overrides it.
 			image, harness := s.provisioner.Identity()

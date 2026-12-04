@@ -1,6 +1,6 @@
 #!/bin/sh
-# Flora agent container entrypoint. Runs setup once per container before
-# OpenCode starts, then starts the private authenticated runtime.
+# Flora machine entrypoint. Runs setup once per machine before
+# OpenCode starts, then starts the private authenticated agent service.
 set -eu
 : "${OPENCODE_SERVER_PASSWORD:?a private endpoint password is required}"
 : "${FLORA_UID:?the storage owner uid is required}"
@@ -10,7 +10,7 @@ if [ "$FLORA_UID" = "0" ] || [ "$FLORA_GID" = "0" ]; then
     exit 1
 fi
 if [ -z "${ANTHROPIC_API_KEY:-}${OPENAI_API_KEY:-}${GOOGLE_GENERATIVE_AI_API_KEY:-}" ]; then
-    printf 'No model-provider key is set; model calls will fail until a new container receives credentials.\n' >&2
+    printf 'No model-provider key is set; model calls will fail until a new machine receives credentials.\n' >&2
 fi
 # Map the agent user onto the storage owner's uid/gid. The bind-mounted
 # workspace and home stay owned by the backend's service account on the host,
@@ -23,14 +23,14 @@ fi
 mkdir -p /workspace /home/flora
 chown "$FLORA_UID:$FLORA_GID" /workspace /home/flora
 # Checkout runs through Docker exec as the storage owner. Setup cannot run
-# until the host has saved the resolved commit and released this container.
+# until the host has saved the resolved commit and released this machine.
 if [ "${FLORA_CHECKOUT_REQUIRED:-}" = "1" ]; then
     while [ ! -f /var/lib/flora-checkout.ready ]; do sleep 0.1; done
     . /home/flora/.flora-github.env
 fi
-# The done marker lives on this container's writable layer, never on the
-# persisted home mount: starting the same stopped container skips setup, and a
-# replacement container runs it again. A failed or timed-out setup leaves no
+# The done marker lives on this machine's writable layer, never on the
+# persisted home mount: starting the same stopped machine skips setup, and a
+# replacement machine runs it again. A failed or timed-out setup leaves no
 # marker, so the next start retries it.
 if [ ! -f /var/lib/flora-setup.done ]; then
     mkdir -p /var/lib /home/flora/setup
@@ -47,7 +47,7 @@ if [ ! -f /var/lib/flora-setup.done ]; then
     set -e
     printf '%s\n' "$status" > /home/flora/setup/exit-status
     if [ "$status" -ne 0 ]; then
-        printf 'Setup failed (exit %s). Output is saved in setup/output.log on the persisted home mount. Fix the setup command and start the container again to retry.\n' "$status" >&2
+        printf 'Setup failed (exit %s). Output is saved in setup/output.log on the persisted home mount. Fix the setup command and start the machine again to retry.\n' "$status" >&2
         exit "$status"
     fi
     touch /var/lib/flora-setup.done

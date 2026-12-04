@@ -1,4 +1,4 @@
-// Package changes captures Git trees in the container and retains review data
+// Package changes captures Git trees in the machine and retains review data
 // outside the workspace. Failed captures never replace a successful snapshot.
 package changes
 
@@ -106,7 +106,7 @@ func quote(v string) string { return "'" + strings.ReplaceAll(v, "'", "'\"'\"'")
 
 var hash = regexp.MustCompile(`^(?:[0-9a-f]{40}|[0-9a-f]{64})$`)
 var errCapture = errors.New("Changes could not be refreshed. The last successful review is retained. Check Docker and the repository, then retry.")
-var errStopped = errors.New("The container is stopped or removed. The last successful review is retained.")
+var errStopped = errors.New("The machine is stopped or removed. The last successful review is retained.")
 
 type limitedBuffer struct {
 	bytes.Buffer
@@ -286,7 +286,7 @@ git write-tree
 }
 
 // Save uses one fsynced rename for the list and every full diff. Artifacts are
-// never mounted into the container. A failed write leaves the old file intact.
+// never mounted into the machine. A failed write leaves the old file intact.
 func save(root *os.Root, name string, v any) error {
 	return saveWithBudget(root, name, v, snapshotLimit)
 }

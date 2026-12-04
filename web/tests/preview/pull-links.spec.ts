@@ -78,7 +78,7 @@ test("linked PRs refresh from the feed without reloading the chat", async ({ pag
   await page.getByRole("button", { name: "Linked pull requests (2)", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("link", { name: /example\/fieldnotes #19 Open/ })).toBeVisible();
-  const inline = page.getByRole("region", { name: "Conversation", exact: true });
+  const inline = page.getByRole("region", { name: "Chat messages", exact: true });
   await expect(
     inline.getByRole("link", { name: "example/fieldnotes #19 Open", exact: true }),
   ).toBeVisible();
@@ -97,7 +97,7 @@ test("transcript PR links show status and react to hover and keyboard focus", as
   const base = process.env.FLORA_PREVIEW_URL ?? "http://127.0.0.1:5199";
   await page.goto(`${base}/#chats/${await publicChatID(page, "pagination")}`);
   await page.getByRole("button", { name: "Hide controls", exact: true }).click();
-  const transcript = page.getByRole("region", { name: "Conversation", exact: true });
+  const transcript = page.getByRole("region", { name: "Chat messages", exact: true });
   const closed = transcript.getByRole("link", {
     name: "example/fieldnotes #18 Closed",
     exact: true,

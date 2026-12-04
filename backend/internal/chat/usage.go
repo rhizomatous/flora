@@ -185,7 +185,7 @@ func usageCall(ctx context.Context, rt *runtime, method, path string, in, out an
 }
 
 // RunUsage collects saved history independently of turn delivery and browser
-// connections. It never starts a container, submits a prompt, or changes status.
+// connections. It never starts a machine, submits a prompt, or changes status.
 func (s *Service) RunUsage(ctx context.Context) {
 	ticker := time.NewTicker(5 * time.Second)
 	defer ticker.Stop()
@@ -247,7 +247,7 @@ func (s *Service) reconcileChatUsage(ctx context.Context, c storage.Chat) {
 	if !needsLimit && c.ActiveMessageID == "" && usage.Collection == "complete" && usage.ReconciledRevision == c.UpdatedAt {
 		return
 	}
-	// Failed endpoints are retried without inspecting every stopped container on
+	// Failed endpoints are retried without inspecting every stopped machine on
 	// each live-usage tick. A newly changed chat bypasses this delay.
 	checked, _ := time.Parse(time.RFC3339Nano, usage.CheckedAt)
 	if (usage.Collection != "complete" || c.ActiveMessageID == "") && usage.ReconciledRevision == c.UpdatedAt && time.Since(checked) < s.usageRetryInterval {

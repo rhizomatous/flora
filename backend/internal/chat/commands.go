@@ -20,7 +20,7 @@ type CommandOption struct {
 // the installed runtime without creating a session or waking the chat.
 func (s *Service) Commands(ctx context.Context, chatID string) ([]CommandOption, error) {
 	if s.provisioner == nil {
-		return nil, errors.New("chat runtime is not configured")
+		return nil, errors.New("agent service is not configured")
 	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
@@ -43,7 +43,7 @@ func (s *Service) Commands(ctx context.Context, chatID string) ([]CommandOption,
 		} else {
 			image, version := s.provisioner.Identity()
 			if c.ImageDigest != image || c.HarnessVersion != version {
-				return nil, errors.New("chat runtime differs from the installed runtime")
+				return nil, errors.New("chat agent differs from the installed agent")
 			}
 		}
 	}

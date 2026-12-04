@@ -24,7 +24,7 @@ func TestNotificationsRecordAttentionOnceAndSkipRetries(t *testing.T) {
 	must(t, s.AppendActivity(ctx, c.ID, "stream-2", "runtime.question.asked", question))
 	must(t, s.AppendActivity(ctx, c.ID, "poll", "question.snapshot", json.RawMessage(`{"questions":[{"id":"question-1"},{"id":"question-2"}]}`)))
 	must(t, s.AppendActivity(ctx, c.ID, "approval", "runtime.permission.asked", json.RawMessage(`{"properties":{"id":"approval-1"}}`)))
-	must(t, s.Transition(ctx, c.ID, a.Message.ID, Failed, "Runtime unavailable"))
+	must(t, s.Transition(ctx, c.ID, a.Message.ID, Failed, "Agent unavailable"))
 	must(t, s.Transition(ctx, c.ID, "", Failed, "Still unavailable"))
 	events, next, err := s.Notifications(ctx, &cursor)
 	must(t, err)

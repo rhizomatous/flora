@@ -13,7 +13,7 @@ func (s *Service) Runtime(ctx context.Context, id string) (provisioning.RuntimeS
 	if _, err := s.Store.Chat(ctx, id); err != nil {
 		return provisioning.RuntimeState{}, err
 	}
-	r := provisioning.RuntimeState{State: "unknown", ObservedAt: time.Now().UTC(), CollectionError: "This server does not support chat container status checks."}
+	r := provisioning.RuntimeState{State: "unknown", ObservedAt: time.Now().UTC(), CollectionError: "This server does not support machine status checks."}
 	if p, ok := s.provisioner.(interface {
 		Runtime(context.Context, string) (provisioning.RuntimeState, error)
 	}); ok {
@@ -29,7 +29,7 @@ func (s *Service) Runtime(ctx context.Context, id string) (provisioning.RuntimeS
 	return r, nil
 }
 
-// Wake starts only the saved container, without creating a message or session.
+// Wake starts only the saved machine, without creating a message or session.
 // Stop cancels readiness before waiting for the operation lock. Cancellation
 // leaves any uncertain Docker start for Stop to inspect and confirm.
 func (s *Service) Wake(ctx context.Context, id string) error {
@@ -54,26 +54,26 @@ func (s *Service) Wake(ctx context.Context, id string) error {
 		return storage.ErrActive
 	}
 	if s.provisioner == nil {
-		return errors.New("chat runtime is not configured")
+		return errors.New("agent service is not configured")
 	}
 	r, err := s.Runtime(ctx, id)
 	if err != nil {
 		return err
 	}
 	if r.State == "missing" {
-		return &ControlError{Reason: "The saved container is missing. Restore it before waking this workspace."}
+		return &ControlError{Reason: "The saved machine is missing. Restore it before waking this workspace."}
 	}
 	if r.State == "unknown" {
-		return &ControlError{Reason: "Container state could not be verified. Refresh before waking this workspace."}
+		return &ControlError{Reason: "Machine state could not be verified. Refresh before waking this workspace."}
 	}
 	p, ok := s.provisioner.(interface {
 		Wake(context.Context, string) (provisioning.Endpoint, error)
 	})
 	if !ok {
-		return &ControlError{Reason: "Waking an existing container is unavailable from this runtime."}
+		return &ControlError{Reason: "Waking an existing machine is unavailable."}
 	}
 	if _, err = p.Wake(wakeCtx, id); err != nil {
 		return err
 	}
-	return s.Store.Transition(ctx, id, "", storage.Idle, "Container awake")
+	return s.Store.Transition(ctx, id, "", storage.Idle, "Machine awake")
 }

@@ -33,7 +33,7 @@ func main() {
 	agentImage := flag.String("agent-image", releaseImage, "required pinned Flora agent image reference (embedded in release builds)")
 	agentDigest := flag.String("agent-image-digest", "", "recorded name@sha256 image identity (defaults to agent-image)")
 	agentID := flag.String("agent-image-id", "", "expected sha256 content ID, required for a local image tag")
-	maxRunning := flag.Int("max-running", provisioning.DefaultMaxRunning, "maximum running chat containers, including idle; lowering it does not stop existing containers")
+	maxRunning := flag.Int("max-running", provisioning.DefaultMaxRunning, "maximum running machines, including idle; lowering it does not stop existing machines")
 	dockerSocket := flag.String("docker-socket", docker.DefaultSocket, "Docker Engine socket on this host")
 	keyFile := flag.String("credential-key-file", "", "private encryption key file outside data-dir (defaults to data-dir.key)")
 	rotateKey := flag.String("rotate-credential-key-to", "", "offline: re-encrypt credentials using this separate key file, then exit")
@@ -77,7 +77,7 @@ func main() {
 		}
 	})
 	if *maxRunning <= 0 {
-		slog.Error("Set -max-running to a positive number of chat containers")
+		slog.Error("Set -max-running to a positive number of machines")
 		os.Exit(1)
 	}
 	origin, err := publicOrigin(*publicURL)
@@ -86,7 +86,7 @@ func main() {
 		os.Exit(1)
 	}
 	if *agentImage == "" && *setupLink == "" {
-		slog.Error("An agent image is required for the managed private runtime")
+		slog.Error("An agent image is required for the private agent service")
 		os.Exit(1)
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -205,14 +205,14 @@ func main() {
 		defer func() { stopReview(); <-reviewDone }()
 		access, _, err := startGitHub(ctx, store, engine, githubbroker.CheckoutConfig{Host: githubHost, CACert: string(ca), UseChatAuthor: true}, githubListen, brokerOption)
 		if err != nil {
-			slog.Error("Cannot configure container GitHub access", "error", err)
+			slog.Error("Cannot configure machine GitHub access", "error", err)
 			os.Exit(1)
 		}
 		cfg := provisioning.Config{NetworkID: networkID, BrokerGateway: brokerGateway, ImageRef: *agentImage, ImageDigest: *agentDigest, ImageID: *agentID, HarnessVersion: "1.2.27", MaxRunning: *maxRunning, UseSettings: true, MaxRunningOverride: maxOverride}
 		cfg.AgentUID, cfg.AgentGID = automatic.AgentUID, automatic.AgentGID
 		manager, err := provisioning.New(engine, store, cfg, access)
 		if err != nil {
-			slog.Error("Cannot configure pinned agent runtime", "error", err)
+			slog.Error("Cannot configure pinned agent service", "error", err)
 			os.Exit(1)
 		}
 		chats = chat.New(ctx, store, manager)
@@ -312,7 +312,7 @@ func serveGitHub(ctx context.Context, broker *githubbroker.Broker, addr string, 
 	}()
 	go func() {
 		if err := srv.Serve(tls.NewListener(listener, srv.TLSConfig)); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			slog.Error("GitHub transport stopped; container GitHub access is unavailable")
+			slog.Error("GitHub transport stopped; machine GitHub access is unavailable")
 		}
 	}()
 	return listener.Addr(), nil

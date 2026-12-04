@@ -23,11 +23,11 @@ export const preferenceFields: {
   step?: number;
   units?: Unit[];
 }[] = [
-  { name: "maxRunning", label: "Maximum running containers", page: "system", min: 1, max: 1000 },
-  { name: "cpus", label: "CPUs per chat", page: "chats", min: 0.1, max: 256, step: 0.1 },
+  { name: "maxRunning", label: "Maximum running machines", page: "system", min: 1, max: 1000 },
+  { name: "cpus", label: "CPUs per machine", page: "chats", min: 0.1, max: 256, step: 0.1 },
   {
     name: "memoryBytes",
-    label: "Memory per chat",
+    label: "Memory per machine",
     page: "chats",
     min: 67_108_864,
     max: 1_099_511_627_776,
@@ -37,7 +37,7 @@ export const preferenceFields: {
       { label: "bytes", factor: 1 },
     ],
   },
-  { name: "pidsLimit", label: "Processes per chat", page: "chats", min: 16, max: 65_536 },
+  { name: "pidsLimit", label: "Processes per machine", page: "chats", min: 16, max: 65_536 },
   {
     name: "setupSeconds",
     label: "Setup timeout",

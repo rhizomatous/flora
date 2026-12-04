@@ -74,7 +74,7 @@ test("settings persistence, credential rotation, and completion sounds", async (
   await page.getByLabel("Follow-up", { exact: true }).fill("interrupt control work");
   await page.getByRole("button", { name: "Send message", exact: true }).click();
   await page
-    .getByLabel("Conversation")
+    .getByLabel("Chat messages")
     .getByText("interrupt control work", { exact: true })
     .waitFor();
   await page.waitForTimeout(1200);
@@ -114,11 +114,11 @@ test("settings persistence, credential rotation, and completion sounds", async (
   await expect(page.getByRole("button", { name: "Update Anthropic key", exact: true })).toBeFocused();
   await openSettings(page);
   await page.getByRole("link", { name: "Chat defaults", exact: true }).click();
-  assert.equal(await page.getByLabel("CPUs per chat", { exact: true }).inputValue(), "2");
+  assert.equal(await page.getByLabel("CPUs per machine", { exact: true }).inputValue(), "2");
   const initial = await page.request.get("/api/settings");
   const initialSettings = settingsSchema.parse(await initial.json());
   await page.request.put("/api/settings", { headers: { Origin: backend.url }, data: { preferences: { ...initialSettings.preferences, messageBytes: 1024 } } });
-  await page.getByLabel("CPUs per chat", { exact: true }).fill("3");
+  await page.getByLabel("CPUs per machine", { exact: true }).fill("3");
   await page.getByLabel("Git author name", { exact: true }).fill("Browser Author");
   await page.getByLabel("Git author email", { exact: true }).fill("browser@example.test");
   await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -149,7 +149,7 @@ test("settings persistence, credential rotation, and completion sounds", async (
   await page.getByRole("link", { name: "Chat defaults", exact: true }).click();
   await page.reload();
   await page.getByRole("heading", { name: "Chat defaults", exact: true }).waitFor();
-  assert.equal(await page.getByLabel("CPUs per chat", { exact: true }).inputValue(), "3");
+  assert.equal(await page.getByLabel("CPUs per machine", { exact: true }).inputValue(), "3");
   assert.equal(
     await page.getByLabel("Git author name", { exact: true }).inputValue(),
     "Browser Author",

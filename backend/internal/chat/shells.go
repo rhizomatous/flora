@@ -25,7 +25,7 @@ type runtimeShell struct {
 
 func shellPath(id string) string { return "/pty/" + url.PathEscape(id) + "?directory=%2Fworkspace" }
 
-// Shells reconciles saved terminals without waking or replacing a container.
+// Shells reconciles saved terminals without waking or replacing a machine.
 // A stopped/restarted runtime permanently ends its old tabs. Unknown Docker
 // state leaves records unchanged so an outage cannot be mistaken for an exit.
 func (s *Service) Shells(ctx context.Context, id string) ([]storage.Shell, error) {
@@ -126,7 +126,7 @@ func (s *Service) CreateShell(ctx context.Context, id string) (storage.Shell, er
 	}
 	endpoint, err := s.provisioner.Endpoint(ctx, id)
 	if err != nil {
-		return storage.Shell{}, &ControlError{Reason: "Wake the saved machine before opening a shell. Missing containers must be restored."}
+		return storage.Shell{}, &ControlError{Reason: "Wake the saved machine before opening a shell. Missing machines must be restored."}
 	}
 	rt := newRuntime(endpoint)
 	defer rt.client.CloseIdleConnections()
@@ -144,7 +144,7 @@ func (s *Service) CreateShell(ctx context.Context, id string) (storage.Shell, er
 }
 
 // ShellEndpoint authorizes the browser's opaque shell ID through its saved chat
-// binding and freshly verified container. It never calls Start or Wake.
+// binding and freshly verified machine. It never calls Start or Wake.
 func (s *Service) ShellEndpoint(ctx context.Context, chatID, id string) (storage.Shell, provisioning.Endpoint, error) {
 	shells, err := s.Shells(ctx, chatID)
 	if err != nil {
@@ -206,15 +206,15 @@ func (s *Service) CloseShell(ctx context.Context, chatID, id string) error {
 	return storage.ErrNotFound
 }
 
-// ShellRequestTimeout bounds shell management requests to the running container.
+// ShellRequestTimeout bounds shell management requests to the running machine.
 const ShellRequestTimeout = 10 * time.Second
 
-// shellCall bounds responses from the container, including list metadata and
+// shellCall bounds responses from the machine, including list metadata and
 // unexpected error bodies. Shell input, output and paths use separate routes.
 func shellCall(rt *runtime, ctx context.Context, method, path string, in, out any) error {
 	res, err := rt.request(ctx, method, path, in)
 	if err != nil {
-		return errors.New("Shell runtime connection unavailable. Refresh before retrying.")
+		return errors.New("Shell connection unavailable. Refresh before retrying.")
 	}
 	defer res.Body.Close()
 	if res.StatusCode < http.StatusOK || res.StatusCode >= http.StatusMultipleChoices {
@@ -222,7 +222,7 @@ func shellCall(rt *runtime, ctx context.Context, method, path string, in, out an
 	}
 	raw, err := io.ReadAll(io.LimitReader(res.Body, 65537))
 	if err != nil || len(raw) > 65536 {
-		return errors.New("Shell runtime response exceeded its limit")
+		return errors.New("Shell response exceeded its limit")
 	}
 	if out == nil {
 		return nil

@@ -13,7 +13,7 @@ func capabilityDigest(secret string) string {
 }
 
 // ReplaceGitHubCapability revokes the chat's previous credential atomically.
-// Only a digest is saved; the caller delivers the secret to the container.
+// Only a digest is saved; the caller delivers the secret to the machine.
 func (s *Store) ReplaceGitHubCapability(ctx context.Context, chatID, secret string, expires time.Time) error {
 	if len(secret) < 32 || !expires.After(time.Now()) {
 		return ErrInvalid

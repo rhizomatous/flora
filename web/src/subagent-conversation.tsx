@@ -58,7 +58,7 @@ export function SubagentConversation({
   return (
     <MessageScrollerProvider autoScroll>
       <MessageScroller className="min-h-0 flex-1">
-        <MessageScrollerViewport aria-label={`${subagentLabel(agent)} conversation`}>
+        <MessageScrollerViewport aria-label={`${subagentLabel(agent)} chat`}>
           <MessageScrollerContent className="mx-auto w-full max-w-[900px] gap-6 px-4 py-6">
             <div className="space-y-2">
               <h2 className="text-sm font-medium">{agent.title || "Delegated task"}</h2>
@@ -70,7 +70,7 @@ export function SubagentConversation({
               )}
             </div>
             {error && <p role="alert">{error}</p>}
-            {!loaded && !error && <p role="status">Loading conversation…</p>}
+            {!loaded && !error && <p role="status">Loading chat…</p>}
             {loaded && messages.length === 0 && (
               <p className="text-sm text-muted-foreground">No messages captured yet.</p>
             )}

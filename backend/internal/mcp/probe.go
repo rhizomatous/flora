@@ -204,7 +204,7 @@ func Probe(ctx context.Context, server storage.MCPServer) (d Diagnostic) {
 		for _, tool := range list.Tools {
 			key := normalize.ReplaceAllString(tool.Name, "_")
 			if tool.Name == "" || len(tool.Name) > 128 || seen[key] {
-				d.Message = "Tool names collide or are invalid after runtime normalization. Rename the tools on the server."
+				d.Message = "Tool names collide or are invalid after agent normalization. Rename the tools on the server."
 				d.Tools = []string{}
 				return d
 			}

@@ -16,13 +16,13 @@ func (m *Manager) ConfirmInterrupt(ctx context.Context, chatID string) error {
 		Exec(context.Context, string, string, []string, io.Reader, io.Writer, io.Writer) (int, error)
 	})
 	if !ok {
-		return errors.New("container process verification unavailable")
+		return errors.New("machine process verification unavailable")
 	}
 	c, err := m.store.Chat(ctx, chatID)
 	if err != nil {
 		return err
 	}
-	// The check runs in the container's PID namespace. Exclude only its own
+	// The check runs in the machine's PID namespace. Exclude only its own
 	// shell and the image's PID 1 sudo with its direct OpenCode child. Tool
 	// descendants and orphaned background jobs are not part of that chain.
 	const check = `self=$$; runtime=0; init=0; for entry in /proc/[0-9]*; do
@@ -43,14 +43,14 @@ done
 	for {
 		exit, err := e.Exec(ctx, c.ContainerID, "0", []string{"/bin/sh", "-c", check}, nil, io.Discard, io.Discard)
 		if err != nil {
-			return errors.New("container process verification unavailable")
+			return errors.New("machine process verification unavailable")
 		}
 		if exit == 0 {
 			return nil
 		}
 		select {
 		case <-ctx.Done():
-			return errors.New("tool process teardown could not be confirmed; stop the container")
+			return errors.New("tool process teardown could not be confirmed; stop the machine")
 		case <-time.After(100 * time.Millisecond):
 		}
 	}

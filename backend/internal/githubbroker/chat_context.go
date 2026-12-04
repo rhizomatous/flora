@@ -10,7 +10,7 @@ import (
 )
 
 // readChat uses the agent's existing revocable credential. Authorization comes from
-// accepted user references in its own conversation; no browser credential enters the container.
+// accepted user references in its own conversation; no browser credential enters the machine.
 func (b *Broker) readChat(w http.ResponseWriter, r *http.Request, reader, credential string) {
 	if r.Method != http.MethodGet {
 		w.WriteHeader(http.StatusMethodNotAllowed)
@@ -32,7 +32,7 @@ func (b *Broker) readChat(w http.ResponseWriter, r *http.Request, reader, creden
 	}
 	page, err := b.store.ReadReferencedChat(r.Context(), reader, target, before)
 	if err != nil {
-		http.Error(w, "Chat is missing or was not referenced in this conversation", 404)
+		http.Error(w, "Chat is missing or was not referenced in this chat", 404)
 		return
 	}
 	c, err := b.store.Chat(r.Context(), target)

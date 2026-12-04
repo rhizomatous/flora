@@ -117,7 +117,7 @@ test.describe("failed attention", () => {
   test("reading a failed chat keeps its failure indicator", async ({ page, backend }) => {
     await logIn(page);
     await page.goto(`${backend.url}/#chats`);
-    const row = page.getByRole("main").getByRole("link", { name: "Open chat: Missing container", exact: true });
+    const row = page.getByRole("main").getByRole("link", { name: "Open chat: Missing machine", exact: true });
     await expect(row.getByRole("img", { name: "Unread activity" })).toBeVisible();
     await page.getByRole("main").getByRole("button", { name: "Mark all as read", exact: true }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
