@@ -188,7 +188,7 @@ export function PullOverview({
         </dl>
         <div className="mt-6">
           <details open className="group">
-            <summary className="mb-2 flex w-fit cursor-pointer list-none items-center gap-1.5 rounded-sm text-[13px] leading-5 text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring">
+            <summary className="mb-2 flex w-fit cursor-pointer list-none items-center gap-1.5 rounded-sm text-[13px] leading-5 text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
               Description{" "}
               <ChevronRightIcon
                 className="size-3 rotate-0 group-open:rotate-90"

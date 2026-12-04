@@ -3,6 +3,10 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import {
   Alert,
   Button,
+  ChevronRightIcon,
+  Collapsible,
+  CollapsibleTrigger,
+  CollapsibleContent,
   ToggleGroup,
   ToggleGroupItem,
   Table,
@@ -333,29 +337,43 @@ function UsageResults({
           </CardContent>
         </Card>
       </div>
-      <details className="mt-4 text-sm text-muted-foreground">
-        <summary className="cursor-pointer">
-          Token breakdown ({count(report.total.tokens)} tokens)
-        </summary>
-        <dl className="mt-3 grid max-w-md grid-cols-2 gap-2">
-          {[
-            ["Input", report.total.input],
-            ["Output", report.total.output],
-            ["Reasoning", report.total.reasoning],
-            ["Cache read", report.total.cacheRead],
-            ["Cache write", report.total.cacheWrite],
-          ].map(([label, value]) => (
-            <div key={label} className="contents">
-              <dt>{label}</dt>
-              <dd className="text-right tabular-nums">{value?.toLocaleString()}</dd>
-            </div>
-          ))}
-        </dl>
-        <p className="mt-3 text-xs">
-          Total includes input, output, and cache tokens. Reasoning is shown separately because it
-          may already be included in output.
-        </p>
-      </details>
+      <Collapsible className="mt-4 text-sm text-muted-foreground">
+        <CollapsibleTrigger
+          render={
+            <Button
+              variant="ghost"
+              size="sm"
+              className="group/disclosure -ml-2 h-auto max-w-full justify-start text-left font-normal whitespace-normal text-muted-foreground"
+            />
+          }
+        >
+          <ChevronRightIcon
+            aria-hidden="true"
+            className="size-3.5 transition-transform group-aria-expanded/disclosure:rotate-90"
+          />
+          <span>Token breakdown ({count(report.total.tokens)} tokens)</span>
+        </CollapsibleTrigger>
+        <CollapsibleContent keepMounted>
+          <dl className="mt-3 grid max-w-md grid-cols-2 gap-2">
+            {[
+              ["Input", report.total.input],
+              ["Output", report.total.output],
+              ["Reasoning", report.total.reasoning],
+              ["Cache read", report.total.cacheRead],
+              ["Cache write", report.total.cacheWrite],
+            ].map(([label, value]) => (
+              <div key={label} className="contents">
+                <dt>{label}</dt>
+                <dd className="text-right tabular-nums">{value?.toLocaleString()}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="mt-3 text-xs">
+            Total includes input, output, and cache tokens. Reasoning is shown separately because it
+            may already be included in output.
+          </p>
+        </CollapsibleContent>
+      </Collapsible>
       <History rows={report.chats} />
     </>
   );

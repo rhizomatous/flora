@@ -4,6 +4,10 @@ import { z } from "zod";
 import {
   Alert,
   Button,
+  ChevronRightIcon,
+  Collapsible,
+  CollapsibleTrigger,
+  CollapsibleContent,
   buttonVariants,
   Heading,
   FieldLabel,
@@ -233,16 +237,32 @@ export function MCPs({ path, onExpired }: { path: string; onExpired: () => void 
                         {diagnostic.message}
                       </Text>
                       {diagnostic.tools.length > 0 && (
-                        <details className="mt-2 text-xs text-muted-foreground">
-                          <summary className="cursor-pointer">Discovered tools</summary>
-                          <ul className="mt-2 space-y-1">
-                            {diagnostic.tools.map((tool) => (
-                              <li key={tool} className="font-mono break-all">
-                                {tool}
-                              </li>
-                            ))}
-                          </ul>
-                        </details>
+                        <Collapsible className="mt-2 text-xs text-muted-foreground">
+                          <CollapsibleTrigger
+                            render={
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="group/disclosure -ml-2 h-auto max-w-full justify-start text-left font-normal whitespace-normal text-muted-foreground"
+                              />
+                            }
+                          >
+                            <ChevronRightIcon
+                              aria-hidden="true"
+                              className="size-3.5 transition-transform group-aria-expanded/disclosure:rotate-90"
+                            />
+                            <span>Discovered tools</span>
+                          </CollapsibleTrigger>
+                          <CollapsibleContent keepMounted>
+                            <ul className="mt-2 space-y-1">
+                              {diagnostic.tools.map((tool) => (
+                                <li key={tool} className="font-mono break-all">
+                                  {tool}
+                                </li>
+                              ))}
+                            </ul>
+                          </CollapsibleContent>
+                        </Collapsible>
                       )}
                     </div>
                   )}
