@@ -339,18 +339,18 @@ func NewBrowserInstance(scenario string) (_ *BrowserInstance, err error) {
 		instance.OtherChatID = other.ID
 	}
 	if scenario == "chat" {
-		missing, createErr := store.CreateChat(ctx, fixture.Project.ID, "Missing machine", "flora@sha256:"+strings.Repeat("a", 64), "1.2.27")
+		missing, createErr := store.CreateChat(ctx, fixture.Project.ID, "Missing container", "flora@sha256:"+strings.Repeat("a", 64), "1.2.27")
 		if createErr != nil {
 			return nil, createErr
 		}
-		accepted, acceptErr := store.AcceptMessage(ctx, missing.ID, "missing-saved", "Saved input from the missing machine")
+		accepted, acceptErr := store.AcceptMessage(ctx, missing.ID, "missing-saved", "Saved input from the missing container")
 		if acceptErr != nil {
 			return nil, acceptErr
 		}
 		if err = store.BindRuntime(ctx, missing.ID, "missing-browser-container", "saved-session"); err != nil {
 			return nil, err
 		}
-		if err = store.Transition(ctx, missing.ID, accepted.Message.ID, storage.Failed, "The saved machine is missing. Saved history remains available."); err != nil {
+		if err = store.Transition(ctx, missing.ID, accepted.Message.ID, storage.Failed, "The saved container is missing. Saved history remains available."); err != nil {
 			return nil, err
 		}
 		gapCtx, stopGap := context.WithCancel(ctx)
@@ -362,7 +362,7 @@ func NewBrowserInstance(scenario string) (_ *BrowserInstance, err error) {
 				if readErr == nil {
 					for _, c := range chats {
 						if c.Title == "First browser prompt 🌸" {
-							_ = store.AppendActivity(gapCtx, c.ID, "browser-capture-gap", "capture.gap", json.RawMessage(`{"reason":"Transient agent events cannot be recovered."}`))
+							_ = store.AppendActivity(gapCtx, c.ID, "browser-capture-gap", "capture.gap", json.RawMessage(`{"reason":"Transient runtime events cannot be recovered."}`))
 							return
 						}
 					}

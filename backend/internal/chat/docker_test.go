@@ -203,7 +203,7 @@ func TestChatDocker(t *testing.T) {
 	}
 	svc := New(ctx, store, manager)
 	svc.promptAdmissionTimeout = time.Second
-	c, err := svc.Create(ctx, project.ID, "Real agent", "initial", "initial marker: inspect the workspace without editing")
+	c, err := svc.Create(ctx, project.ID, "Real runtime", "initial", "initial marker: inspect the workspace without editing")
 	if err != nil {
 		t.Fatal(err)
 	}

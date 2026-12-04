@@ -222,7 +222,7 @@ func (f *fakeEngine) lookup(idOrName string) (*fakeContainer, error) {
 			return c, nil
 		}
 	}
-	return nil, fmt.Errorf("no such machine: %w", errdefs.ErrNotFound)
+	return nil, fmt.Errorf("no such container: %w", errdefs.ErrNotFound)
 }
 
 func (f *fakeEngine) ContainerStart(_ context.Context, id string) error {
@@ -288,7 +288,7 @@ func (f *fakeEngine) ContainerList(_ context.Context, running bool, labels map[s
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if labels[labelManaged] != "true" {
-		return nil, errors.New("capacity listing must filter to managed machines")
+		return nil, errors.New("capacity listing must filter to managed containers")
 	}
 	var list []docker.ContainerSummary
 	for _, c := range f.containers {
@@ -895,7 +895,7 @@ func TestStaleSetupSuccessIsNotSetupFailure(t *testing.T) {
 		exitCode int
 		want     string
 	}{
-		{"agent crash", 1, "runtime"},
+		{"runtime crash", 1, "runtime"},
 		{"external stop", 143, "stopped"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

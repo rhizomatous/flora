@@ -17,14 +17,14 @@ import (
 
 const uncertainRecovery = "Execution cannot be confirmed. The accepted message will not be resent. External effects may already have happened. Interrupt current work or stop the machine before sending new input."
 const pendingRecoveryControl = "A previous execution control was not confirmed. Retry interrupt or stop the machine before continuing. External effects may already have happened."
-const missingMachineRecovery = "The saved machine is missing. Continuation is unavailable because Flora cannot recreate this machine. Workspace files and saved history are retained. Output may be missing and external effects are uncertain. Prior actions will not be replayed."
+const missingContainerRecovery = "The saved machine is missing. Continuation is unavailable because Flora cannot recreate this machine. Workspace files and saved history are retained. Output may be missing and external effects are uncertain. Prior actions will not be replayed."
 const idleConnectionUnavailable = "The machine or OpenCode connection is unavailable. No turn is active. Workspace files and saved history are retained; new input is paused until the connection is restored or the machine is stopped."
 
-// ContinuationBlock reports a confirmed missing machine, not a transient
+// ContinuationBlock reports a confirmed missing container, not a transient
 // inspection failure. Existing accepted requests remain available for lookup.
 func (s *Service) ContinuationBlock(ctx context.Context, c storage.Chat) string {
-	if c.StatusReason == missingMachineRecovery {
-		return missingMachineRecovery
+	if c.StatusReason == missingContainerRecovery {
+		return missingContainerRecovery
 	}
 	if c.ContainerID == "" || s.provisioner == nil {
 		return ""
@@ -34,7 +34,7 @@ func (s *Service) ContinuationBlock(ctx context.Context, c storage.Chat) string 
 	_, err := s.provisioner.Endpoint(check, c.ID)
 	var ended *provisioning.ExecutionEndedError
 	if errors.As(err, &ended) && ended.Missing {
-		return missingMachineRecovery
+		return missingContainerRecovery
 	}
 	return ""
 }
@@ -49,7 +49,7 @@ func recoveryControlPending(reason string) bool {
 }
 
 // Reconcile attaches read-only observers to saved active turns. Call it before
-// serving requests and periodically afterward. It never starts machines,
+// serving requests and periodically afterward. It never starts containers,
 // creates sessions, submits prompts, or replays tool actions.
 func (s *Service) Reconcile(ctx context.Context) error {
 	chats, err := s.Store.Chats(ctx)
@@ -99,7 +99,7 @@ func (s *Service) reconcileChat(ctx context.Context, chatID string) error {
 			}
 			err = rt.call(check, "GET", "/global/health", nil, &health)
 			if err == nil && !health.Healthy {
-				err = errors.New("agent unhealthy")
+				err = errors.New("runtime unhealthy")
 			}
 			rt.client.CloseIdleConnections()
 		}
@@ -108,7 +108,7 @@ func (s *Service) reconcileChat(ctx context.Context, chatID string) error {
 		if errors.As(err, &ended) {
 			reason := ended.Reason + ". Workspace and saved history are retained. Send new input to continue; prior actions are not replayed."
 			if ended.Missing {
-				reason = missingMachineRecovery
+				reason = missingContainerRecovery
 			}
 			return s.Store.Transition(ctx, c.ID, "", storage.Failed, reason)
 		}
@@ -227,7 +227,7 @@ func (s *Service) observeRecovery(ctx context.Context, c storage.Chat) {
 			cancel()
 			reason := ended.Reason + ". Execution ended unexpectedly. Workspace and saved history are retained; output may be missing and external effects are uncertain. Send explicit new input to continue with saved context. Prior actions will not be replayed."
 			if ended.Missing {
-				reason = missingMachineRecovery
+				reason = missingContainerRecovery
 			}
 			if err := s.transition(c.ID, c.ActiveMessageID, storage.Failed, reason); err == nil || errors.Is(err, storage.ErrStale) {
 				return

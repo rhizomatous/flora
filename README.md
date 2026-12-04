@@ -119,7 +119,7 @@ Choose a model and its supported reasoning effort in the chat composer. OpenCode
 supplies the available models, reasoning variants, and attachment capabilities.
 New-chat discovery uses a short-lived instance of the pinned image without a
 checkout or setup script, and caches its metadata. Running chats use their own
-runtime. Discovery creates no OpenCode sessions and requests no inference. A selection
+runtime. Discovery creates no sessions and requests no inference. A selection
 applies when the next message is accepted, and cannot change an active turn. Chats
 retain their last accepted selection. Automations can save a model and reasoning
 override in their Instructions panel. Without an override, new-chat automations
@@ -213,7 +213,7 @@ uses temporary HOME/XDG directories, disables project config and default plugins
 and supplies only a local provider with a fake key. It runs a bounded shell check
 and a missing-file read in its temporary workspace. No existing OpenCode sessions
 or credentials are used. Update the image, SDK pin, and captures together when
-changing the OpenCode version.
+changing the runtime version.
 
 ### Enable agent execution
 
@@ -231,19 +231,19 @@ receive the private hostname mapping and public CA automatically. The
 App private key and installation tokens stay on the host. See the installation guide.
 
 After saving installation credentials and connecting a project with one core
-repository, choose **Start chat**. New machines receive the chat's saved model and its provider's key. Replacing a saved key does not change an existing
-machine's environment. Follow-ups use the existing endpoint, workspace, and
+repository, choose **Start chat**. New containers receive the chat's saved model and its provider's key. Replacing a saved key does not change an existing
+container's environment. Follow-ups use the existing endpoint, workspace, and
 OpenCode session without rotating its git/gh capability.
 
 Messages accept up to 128 KiB of decoded UTF-8 by default, editable in settings. An accepted request identity
 deduplicates retries, including after completion. New requests during active
 work are rejected instead of queued. Browser disconnection does not cancel work;
 saved events replay in order on reconnect. OpenCode has no upstream replay cursor,
-so an agent stream disconnection records a visible capture gap. Uncertain
+so a runtime stream disconnection records a visible capture gap. Uncertain
 delivery remains blocked and is never automatically resent. Saved status alone
-does not prove agent liveness after an application restart. Before delivering a
-follow-up, Flora checks that the existing OpenCode session is idle. An uncertain
-or busy agent remains blocked until an explicit interrupt or machine stop.
+does not prove runtime liveness after an application restart. Before delivering a
+follow-up, Flora checks that the existing runtime session is idle. An uncertain
+or busy runtime remains blocked until an explicit interrupt or container stop.
 
 **Interrupt current work** keeps the machine running. Flora waits for terminal
 OpenCode parts, closes OpenCode's workspace resources including language-server
@@ -280,7 +280,7 @@ agent image and run `FLORA_CHAT_TEST_IMAGE=<local-tag> go -C backend test -v
 -run TestChatDocker ./internal/chat` inside the Nix shell. It uses a local
 Anthropic-compatible fixture with the real pinned runtime, setup, Git workspace,
 bash tool, questions, and follow-ups. On native Linux, set
-`FLORA_CHAT_PROVIDER_HOST` to a host address reachable from the machine.
+`FLORA_CHAT_PROVIDER_HOST` to a host address reachable from the container.
 Set `FLORA_CHAT_TEST_LSP=1` to install Go and gopls during the fixture's setup and
 verify interruption with a real connected language server, followed by lazy LSP
 restart in the same saved session. CI enables this coverage.
@@ -307,8 +307,8 @@ change, rebuild the Go binary to update its embedded production assets.
 
 GitHub Actions uses Nx to select tasks from the whole PR diff. Main-branch pushes
 run every check. Florets and web changes run frontend, browser, and binary smoke
-checks without starting machine or native packaging jobs. Backend changes run
-Go, browser, machine, and packaging checks. Shared configuration and scripts
+checks without starting container or native packaging jobs. Backend changes run
+Go, browser, container, and packaging checks. Shared configuration and scripts
 trigger all checks. Documentation-only changes skip runtime checks, including
 edits to documents shipped in archives.
 
@@ -323,8 +323,8 @@ npx nx graph
 
 Nx caches web and styleguide builds locally in `.nx/cache`. Tests run fresh when
 selected. Task inputs are declared in `nx.json`, package manifests, and
-`project.json` files. Preview script changes no longer select machine or packaging checks;
-container and release scripts still select their respective checks. Machine and packaging tasks require a disposable native
+`project.json` files. Preview script changes no longer select container or packaging checks;
+container and release scripts still select their respective checks. Container and packaging tasks require a disposable native
 Linux runner with Docker; packaging also requires systemd, shellcheck, and sudo.
 The `result` CI job fails if task selection or any check fails or is cancelled.
 It can be used as the required branch check.
@@ -420,7 +420,7 @@ to check component rendering, keyboard navigation, and popup focus in Chromium.
 - `backend/`: Go module, HTTP server, executable, and embedded web assets.
 - `web/`: React/TypeScript application, built with Vite and Tailwind.
 - `florets/`: shared shadcn Base UI/Nova components, AI elements, and theme.
-- `agent/`: pinned agent image and machine integration checks.
+- `agent/`: pinned agent image and container integration checks.
 - `specs/`: authoritative product requirements and visual direction.
 - `scripts/`: release, installer, preview, and standalone-binary tooling and their tests.
 
@@ -434,7 +434,7 @@ missing frontend build.
 
 Vite outputs into `backend/internal/webassets/dist/`; Go embeds the complete build
 at compile time. Copying only `bin/flora-linux-amd64` (or the ARM64 equivalent) to
-a Linux host is sufficient to run the application. Agent execution also needs Docker,
+a Linux host is sufficient to run the application. Chat execution also needs Docker,
 the pinned agent image, and the configuration in the installation guide. No Node.js,
 source tree, external asset directory, C runtime, or SQLite shared library is needed
 at runtime.
@@ -444,7 +444,7 @@ SQLite uses [`modernc.org/sqlite`](https://pkg.go.dev/modernc.org/sqlite), a pur
 Embedded SQL migrations initialize the product schema at startup. Storage tests
 cover reopen persistence, immutable chat configuration, request deduplication,
 concurrent submissions, rollback, and migration failures. The health route is
-process liveness only; it does not claim agent or machine readiness.
+process liveness only; it does not claim runtime or container readiness.
 
 `flake.lock`, `package-lock.json`, and `backend/go.mod`/`go.sum` pin tooling and
 dependencies. Builds use `GOTOOLCHAIN=local` and readonly Go modules. To update,
@@ -461,11 +461,11 @@ share the agent's token reserve, so their threshold depends on their own
 model's input limit.
 
 The pinned OpenCode 1.2.27 applies custom reserves only to models reporting an
-explicit input limit. Flora offers thresholds from 1 token through the agent
+explicit input limit. Flora offers thresholds from 1 token through the runtime
 default, preserving its default output reserve. Models with only a context limit
 ignore custom reserves; Flora displays their default threshold without an edit
 control. Models without a context limit show an unknown threshold. Reported
-context usage remains the latest main-agent call, separate from the selected
+context usage remains the latest main-session call, separate from the selected
 model and its compaction preference. Unknown context limits have no percentage.
 Supporting custom thresholds for context-only models requires a runtime change
 to apply the reserve in that branch of the overflow calculation.

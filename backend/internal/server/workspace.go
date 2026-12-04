@@ -35,7 +35,7 @@ func (a *api) workspaceRoutes(mux *http.ServeMux) {
 			return
 		}
 		// Repository identity and checkout location always come from the saved chat.
-		// The request can choose a repository, never a host or machine root.
+		// The request can choose a repository, never a host or container root.
 		if !r.URL.Query().Has("repository") {
 			jsonResponse(w, 200, map[string]any{"repositories": c.Configuration.Repositories})
 			return

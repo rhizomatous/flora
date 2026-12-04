@@ -120,7 +120,7 @@ test("chat creation, recovery, controls, and logout", async ({ page, context }) 
   await expect(page.getByRole("dialog", { name: "Sidebar", exact: true })).toBeVisible();
   await page.getByRole("link", { name: "All chats", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Sidebar", exact: true })).toHaveCount(0);
-  await page.getByRole("link", { name: "Open chat: Missing machine", exact: true }).click();
+  await page.getByRole("link", { name: "Open chat: Missing container", exact: true }).click();
   await page.getByRole("button", { name: "Continuation unavailable", exact: true }).waitFor();
   assert.equal(await page.getByLabel("Follow-up", { exact: true }).isDisabled(), true);
   assert.equal(
@@ -130,7 +130,7 @@ test("chat creation, recovery, controls, and logout", async ({ page, context }) 
   assert.equal(await page.getByRole("button", { name: "Stop machine", exact: true }).count(), 0);
   await page
     .getByLabel("Chat messages")
-    .getByText("Saved input from the missing machine", { exact: true })
+    .getByText("Saved input from the missing container", { exact: true })
     .waitFor();
   assert.doesNotMatch(
     await page.locator("body").innerText(),

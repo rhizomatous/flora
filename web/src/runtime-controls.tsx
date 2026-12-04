@@ -30,7 +30,7 @@ function stateLabel(runtime: Runtime | undefined, pending: string, error: string
   return error ? "Unknown" : "Loading…";
 }
 
-/** Reads machine state separately from the saved chat's status. */
+/** Reads machine state separately from the saved conversation's status. */
 export function RuntimeMenu({
   id,
   onStop,
@@ -109,7 +109,7 @@ export function RuntimeMenu({
           {sample && (
             <p
               className="mt-1 text-xs text-muted-foreground"
-              title={`Sampled ${sample.sampledAt}. CPU time is cumulative. Disk is the writable layer, excluding workspace and agent state mounts.`}
+              title={`Sampled ${sample.sampledAt}. CPU time is cumulative. Disk is the writable layer, excluding workspace and runtime mounts.`}
             >
               Used: CPU time {sample.cpuSeconds.toFixed(1)} s, Memory {bytes(sample.memoryBytes)},{" "}
               Disk layer {sample.diskBytes === null ? "unavailable" : bytes(sample.diskBytes)},{" "}

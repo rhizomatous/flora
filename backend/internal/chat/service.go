@@ -71,7 +71,7 @@ func (s *Service) CreateWithContext(ctx context.Context, project, title, request
 func (s *Service) CreateWithEnvironment(ctx context.Context, project, title, requestID, text string, selection *storage.Execution, branches map[string]string, references []storage.ContextReference, environment []storage.EnvironmentChange, attachments ...string) (storage.Chat, error) {
 
 	if s.provisioner == nil {
-		return storage.Chat{}, errors.New("agent service is not configured")
+		return storage.Chat{}, errors.New("chat runtime is not configured")
 	}
 	if strings.TrimSpace(title) == "" || len(title) > 200 {
 		return storage.Chat{}, storage.ErrInvalid
@@ -134,7 +134,7 @@ func (s *Service) SubmitWithContext(ctx context.Context, chatID, requestID, text
 	unlock := s.lockOperation(chatID)
 	defer unlock()
 	if s.provisioner == nil {
-		return storage.Acceptance{}, errors.New("agent service is not configured")
+		return storage.Acceptance{}, errors.New("chat runtime is not configured")
 	}
 	c, err := s.Store.Chat(ctx, chatID)
 	if err != nil {
@@ -316,14 +316,14 @@ func (s *Service) run(ctx context.Context, chatID string, message storage.Messag
 			return
 		}
 	}
-	// Installation settings enter the machine before boot. Runtime config
+	// Installation settings enter the container before boot. Runtime config
 	// mutation writes project config, which this pinned image deliberately ignores.
 	var configuration struct {
 		Model string `json:"model"`
 	}
 	err = rt.call(setupCtx, "GET", "/config", nil, &configuration)
 	if err == nil && !strings.HasPrefix(configuration.Model, credentials.Provider+"/") {
-		err = errors.New("agent provider differs from saved chat")
+		err = errors.New("runtime provider differs from saved chat")
 	}
 	if err == nil && c.SessionID == "" {
 		var session struct {
@@ -497,7 +497,7 @@ func (s *Service) run(ctx context.Context, chatID string, message storage.Messag
 		}
 		err := rt.call(promptCtx, "POST", route, input, &response)
 		if err == nil && (response.Info.ID == "" || response.Info.Role != "assistant") {
-			err = errors.New("agent completion response was incomplete")
+			err = errors.New("runtime completion response was incomplete")
 		}
 		result <- err
 	}()
@@ -714,7 +714,7 @@ func (s *Service) captureHistory(ctx context.Context, rt *runtime, c storage.Cha
 		}
 	}
 	if unknownUsers > 1 {
-		return false, errors.New("ambiguous agent message history")
+		return false, errors.New("ambiguous runtime message history")
 	}
 	var acceptedText string
 	var acceptedFiles []string
@@ -767,13 +767,13 @@ func (s *Service) captureHistory(ctx context.Context, rt *runtime, c storage.Cha
 				}
 			}
 			if command != nil && m.Info.ID != command.MessageID {
-				return false, errors.New("agent command message identity does not match accepted input")
+				return false, errors.New("runtime command message identity does not match accepted input")
 			}
 			if command == nil && (text.String() != redaction.Text(acceptedText, secrets...) || strings.Join(files, "\x01") != strings.Join(acceptedFiles, "\x01")) {
-				return false, errors.New("agent user message does not match accepted input")
+				return false, errors.New("runtime user message does not match accepted input")
 			}
 			if *runtimeID != "" && *runtimeID != m.Info.ID {
-				return false, errors.New("unexpected concurrent agent user message")
+				return false, errors.New("unexpected concurrent runtime user message")
 			}
 			if err := s.Store.LinkRuntimeMessage(ctx, c.ID, messageID, m.Info.ID); err != nil {
 				return false, err
@@ -851,7 +851,7 @@ func (s *Service) Questions(ctx context.Context, chatID string) ([]Question, err
 	}
 	e, err := s.provisioner.Endpoint(ctx, chatID)
 	if err != nil {
-		return nil, errors.New("agent questions unavailable; saved questions may be stale")
+		return nil, errors.New("runtime questions unavailable; saved questions may be stale")
 	}
 	rt := newRuntime(e)
 	defer rt.client.CloseIdleConnections()

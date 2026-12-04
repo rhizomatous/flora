@@ -42,7 +42,7 @@ Flora is inspired by autonomous coding agents like [Google Jules](https://jules.
 
 ### 2. Agent environment
 
-2.1 Flora shall provide a Linux machine with OpenCode, Git, and the GitHub CLI installed.
+2.1 Flora shall provide a Linux container with OpenCode, Git, and the GitHub CLI installed.
 
 2.2 Setup and agent commands shall be able to install system packages, tools, and dependencies inside the machine using passwordless sudo. This makes it possible for users to develop using any language, framework, or dev tool of their choice.
 
@@ -92,9 +92,9 @@ Flora is inspired by autonomous coding agents like [Google Jules](https://jules.
 
 4.1 Each chat shall have its own machine and an independent repository workspace within that machine. Concurrently running chats shall not share writable repository metadata, agent state, or workspace files.
 
-4.2 Machines shall run without privileged mode, the host Docker socket, host namespaces, host devices, or access to other chats' storage. Docker shall enforce configurable CPU, memory, and process-count limits.
+4.2 Containers shall run without privileged mode, the host Docker socket, host namespaces, host devices, or access to other chats' storage. Docker shall enforce configurable CPU, memory, and process-count limits.
 
-4.3 Flora shall provide `git` and `gh` in machines, allowing authenticated access to the chat's repositories without interactive login. Authentication shall use an administrator-supplied fine-grained GitHub token restricted to selected repositories. Flora shall keep its GitHub token outside agent-accessible machines and persisted repository configuration.
+4.3 Flora shall provide `git` and `gh` in agent containers, allowing authenticated access to the chat's repositories without interactive login. Authentication shall use an administrator-supplied fine-grained GitHub token restricted to selected repositories. Flora shall keep its GitHub token outside agent-accessible containers and persisted repository configuration.
 
 4.4 Endpoints shall be private to the execution/application boundary and authenticated.
 
@@ -104,7 +104,7 @@ Flora is inspired by autonomous coding agents like [Google Jules](https://jules.
 
 4.7 Flora shall stop an agent's machine if the agent remains active beyond a configurable time limit.
 
-4.8 Machines shall have unrestricted outbound network access, subject to the host’s network configuration.
+4.8 Agent containers shall have unrestricted outbound network access, subject to the host’s network configuration.
 
 
 ### 5. Progress, persistence, and recovery
@@ -146,18 +146,18 @@ All defaults are editable.
 
 ### Components
 
-1. `Flora Web`: user-facing UI for projects and chats, messages, live progress, code review, and notifications.
+1. `Flora Web`: user-facing UI for projects and chats, conversation, live progress, code review, and notifications.
 2. `Florets`: design system component library for web UI
 3. `Flora Backend`: API supporting authentication, HTTP actions, static asset serving, SSE, and request validation.
-4. `Machine`: Linux container running the agent, with OpenCode and the other Flora essentials installed.
+4. `Agent Container`: container packaging OpenCode and the other Flora essentials into an isolated sandbox environment.
 
 ### Tech Stack
 - Backend: Go, with a SQLite driver distributable inside the application binary.
 - Frontend: TypeScript and React. ShadCN and Tailwind for component library. Compiled at release time and embedded using Go's asset embedding.
 - Persistence: SQLite plus application-owned directories on a local Linux filesystem.
-- Machines: Docker Engine API or equivalent container runtime. No dependency on the Docker CLI.
-- Agent image: a Flora-provided Linux image, pinned by digest for each release. It contains a headless OpenCode HTTP server and Git utilities.
-- Git operations: Git inside the machine, invoked through Docker.
+- Containers: Docker Engine API or equivalent container runtime. No dependency on the Docker CLI.
+- Container image: a Flora-provided Linux image, pinned by digest for each release. It contains a headless OpenCode HTTP server and Git utilities.
+- Git operations: Git inside the chat container, invoked through Docker.
 - Deployment: one Flora process, normally managed by systemd, behind an HTTPS reverse proxy.
 - Build tools & repo setup: Nix for dependency management, monorepo with dedicated folders for separate components, polyglot monorepo build tools as needed
 
@@ -177,7 +177,7 @@ Out of scope for the initial release:
 - App previews, companion services, browser automation, interactive terminals, or desktop streaming.
 - Per-chat model selection and model switching.
 - Automatic workspace expiration and retention policies.
-- Application upgrades with existing chats, including cross-release agent compatibility and migration.
+- Application upgrades with existing chats, including cross-release runtime compatibility and migration.
 - Local model support.
 - Remote workers, high availability, and multi-host scaling.
 

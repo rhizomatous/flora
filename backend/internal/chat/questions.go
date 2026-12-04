@@ -19,7 +19,7 @@ const maxQuestionSnapshotBytes = 1 << 20
 func (rt *runtime) pendingQuestions(ctx context.Context) ([]Question, error) {
 	response, err := rt.request(ctx, "GET", "/question", nil)
 	if err != nil {
-		return nil, errors.New("agent questions unavailable")
+		return nil, errors.New("runtime questions unavailable")
 	}
 	defer response.Body.Close()
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
@@ -29,15 +29,15 @@ func (rt *runtime) pendingQuestions(ctx context.Context) ([]Question, error) {
 	decoder := json.NewDecoder(limited)
 	var questions []Question
 	if decoder.Decode(&questions) != nil || questions == nil {
-		return nil, errors.New("agent question list was incomplete")
+		return nil, errors.New("runtime question list was incomplete")
 	}
 	if decoder.Decode(new(any)) != io.EOF || limited.N <= 0 {
-		return nil, errors.New("agent question list was incomplete or oversized")
+		return nil, errors.New("runtime question list was incomplete or oversized")
 	}
 	seen := map[string]bool{}
 	for _, q := range questions {
 		if q.ID == "" || q.SessionID == "" || q.Questions == nil || seen[q.ID] {
-			return nil, errors.New("agent question list was invalid")
+			return nil, errors.New("runtime question list was invalid")
 		}
 		seen[q.ID] = true
 	}
@@ -64,7 +64,7 @@ func (s *Service) reconcileQuestions(ctx context.Context, chatID, sessionID stri
 		return false, snapshot.err
 	}
 	if snapshot.questions == nil {
-		return false, errors.New("agent question list was incomplete")
+		return false, errors.New("runtime question list was incomplete")
 	}
 	s.turnMu.Lock()
 	defer s.turnMu.Unlock()

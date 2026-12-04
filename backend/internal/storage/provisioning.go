@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-// LockContainer serializes one chat's machine start and stop across handles
+// LockContainer serializes one chat's container start and stop across handles
 // using the same local storage. The returned release must be called once.
 func (s *Store) LockContainer(ctx context.Context, chatID string) (func(), error) {
 	return s.lockProvisioning(ctx, fmt.Sprintf("chat-%x", sha256.Sum256([]byte(chatID))))

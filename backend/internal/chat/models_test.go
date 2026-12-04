@@ -230,7 +230,7 @@ func TestRunningChatUsesItsOwnModels(t *testing.T) {
 	original := f.server.Config.Handler
 	f.server.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/provider" {
-			io.WriteString(w, `{"connected":["anthropic"],"all":[{"id":"anthropic","models":{"runtime-only-model":{"name":"Agent model","variants":{"careful":{}},"capabilities":{"toolcall":true,"input":{"image":true}}}}}]}`)
+			io.WriteString(w, `{"connected":["anthropic"],"all":[{"id":"anthropic","models":{"runtime-only-model":{"name":"Runtime model","variants":{"careful":{}},"capabilities":{"toolcall":true,"input":{"image":true}}}}}]}`)
 			return
 		}
 		original.ServeHTTP(w, r)

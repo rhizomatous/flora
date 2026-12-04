@@ -29,7 +29,7 @@ func (s *Service) Runtime(ctx context.Context, id string) (provisioning.RuntimeS
 	return r, nil
 }
 
-// Wake starts only the saved machine, without creating a message or session.
+// Wake starts only the saved container, without creating a message or session.
 // Stop cancels readiness before waiting for the operation lock. Cancellation
 // leaves any uncertain Docker start for Stop to inspect and confirm.
 func (s *Service) Wake(ctx context.Context, id string) error {
@@ -54,7 +54,7 @@ func (s *Service) Wake(ctx context.Context, id string) error {
 		return storage.ErrActive
 	}
 	if s.provisioner == nil {
-		return errors.New("agent service is not configured")
+		return errors.New("chat runtime is not configured")
 	}
 	r, err := s.Runtime(ctx, id)
 	if err != nil {

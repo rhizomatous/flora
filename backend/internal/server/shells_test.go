@@ -56,7 +56,7 @@ func TestShellOwnershipLifecycleAndBounds(t *testing.T) {
 	runtime := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		user, password, _ := r.BasicAuth()
 		if user != "opencode" || password != "shell-password" {
-			t.Error("missing agent authentication")
+			t.Error("missing runtime authentication")
 		}
 		if r.URL.Query().Get("directory") != "/workspace" {
 			t.Error("wrong directory")

@@ -63,7 +63,7 @@ func (m *Manager) runtimeMetadata(ctx context.Context, credentials storage.Crede
 		removeErr := m.engine.ContainerRemove(cleanup, id, true)
 		if removeErr != nil && !docker.IsNotFound(removeErr) {
 			result = nil
-			err = errors.New("agent discovery cleanup failed")
+			err = errors.New("runtime discovery cleanup failed")
 		}
 	}()
 	if err = m.engine.ContainerStart(ctx, id); err != nil {
@@ -74,7 +74,7 @@ func (m *Manager) runtimeMetadata(ctx context.Context, credentials storage.Crede
 	for {
 		info, inspectErr := m.engine.ContainerInspect(ctx, id)
 		if inspectErr != nil || !info.State.Running {
-			return nil, errors.New("agent discovery is unavailable")
+			return nil, errors.New("runtime discovery runtime is unavailable")
 		}
 		if address := info.LoopbackAddress(runtimePort); address != "" && m.health(ctx, "http://"+address, password) {
 			req, requestErr := http.NewRequestWithContext(ctx, "GET", "http://"+address+route, nil)
@@ -84,15 +84,15 @@ func (m *Manager) runtimeMetadata(ctx context.Context, credentials storage.Crede
 			req.SetBasicAuth("opencode", password)
 			response, callErr := client.Do(req)
 			if callErr != nil {
-				return nil, errors.New("agent discovery response is unavailable")
+				return nil, errors.New("runtime discovery response is unavailable")
 			}
 			defer response.Body.Close()
 			if response.StatusCode != 200 {
-				return nil, errors.New("agent discovery request failed")
+				return nil, errors.New("runtime discovery request failed")
 			}
 			raw, readErr := io.ReadAll(io.LimitReader(response.Body, (16<<20)+1))
 			if readErr != nil || len(raw) > 16<<20 || !json.Valid(raw) {
-				return nil, errors.New("agent discovery response is incomplete")
+				return nil, errors.New("runtime discovery response is incomplete")
 			}
 			return json.RawMessage(raw), nil
 		}

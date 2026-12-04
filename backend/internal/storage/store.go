@@ -562,8 +562,8 @@ func (s *Store) Chat(ctx context.Context, chatID string) (Chat, error) {
 	return c, err
 }
 
-// Paths creates no runtime or machine. Only the caller chooses which one of
-// these directories to mount. Never mount the storage root into a machine.
+// Paths creates no runtime or container. Only the caller chooses which one of
+// these directories to mount. Never mount the storage root into an agent.
 func (s *Store) Paths(ctx context.Context, chatID string) (Paths, error) {
 	p, err := s.SavedPaths(ctx, chatID)
 	if err != nil {
@@ -593,8 +593,8 @@ func (s *Store) SavedPaths(ctx context.Context, chatID string) (Paths, error) {
 	return p, nil
 }
 
-// BindRuntime records the machine and OpenCode session once. The session may
-// be empty until OpenCode starts, so provisioning can save the machine first.
+// BindRuntime records the container and OpenCode session once. The session may
+// be empty until OpenCode starts, so provisioning can save the container first.
 // An identical retry succeeds; replacing either identity needs an explicit policy.
 func (s *Store) BindRuntime(ctx context.Context, chatID, containerID, sessionID string) error {
 	if containerID == "" {

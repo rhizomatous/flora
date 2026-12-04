@@ -11,7 +11,7 @@ import (
 )
 
 // ShellDirectories reads working directories only inside the freshly verified
-// saved machine. Process IDs come from that runtime's PTY metadata, never
+// saved container. Process IDs come from that runtime's PTY metadata, never
 // browser input. A missing process leaves its last observed folder unchanged.
 func (m *Manager) ShellDirectories(ctx context.Context, chatID, containerID string, pids []int) (map[int]string, error) {
 	if len(pids) > 8 {
@@ -22,7 +22,7 @@ func (m *Manager) ShellDirectories(ctx context.Context, chatID, containerID stri
 		return nil, err
 	}
 	if endpoint.ContainerID != containerID {
-		return nil, errors.New("shell machine changed")
+		return nil, errors.New("shell container changed")
 	}
 	engine, ok := m.engine.(interface {
 		Exec(context.Context, string, string, []string, io.Reader, io.Writer, io.Writer) (int, error)

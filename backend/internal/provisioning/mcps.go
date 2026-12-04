@@ -14,7 +14,7 @@ import (
 )
 
 // disposeMCPs asks the running runtime to close its owned MCP connections before
-// Docker stops it. Failure never prevents stopping the machine itself.
+// Docker stops it. Failure never prevents stopping the container itself.
 func (m *Manager) disposeMCPs(ctx context.Context, chatID string, info docker.ContainerInfo) {
 	servers, err := m.store.RuntimeMCPServers(ctx, chatID)
 	if err != nil || len(servers) == 0 || !info.State.Running {
@@ -40,7 +40,7 @@ func (m *Manager) disposeMCPs(ctx context.Context, chatID string, info docker.Co
 }
 
 // prepareMCPs replaces the runtime's managed configuration before a stopped
-// machine starts. Running machines keep their active connections until stop.
+// container starts. Running containers keep their active connections until stop.
 func (m *Manager) prepareMCPs(ctx context.Context, paths storage.Paths, uid, gid int) error {
 	servers, err := m.store.MCPServers(ctx)
 	if err != nil {

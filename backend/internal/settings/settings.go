@@ -66,7 +66,7 @@ type Diagnostic struct {
 }
 
 // Diagnose checks only metadata endpoints, never generates model responses or
-// starts machines. Transport errors and vendor response bodies stay private.
+// starts containers. Transport errors and vendor response bodies stay private.
 func (s *Service) Diagnose(ctx context.Context) []Diagnostic {
 	result := []Diagnostic{{"Storage", true, "Storage is writable."}}
 	if err := s.Store.CheckWritable(ctx); err != nil {

@@ -44,7 +44,7 @@ func (c *runtime) request(ctx context.Context, method, path string, in any) (*ht
 	}
 	r, err := http.NewRequestWithContext(ctx, method, c.endpoint.URL+path, body)
 	if err != nil {
-		return nil, errors.New("cannot prepare agent request")
+		return nil, errors.New("cannot prepare runtime request")
 	}
 	r.SetBasicAuth(c.endpoint.Username, c.endpoint.Password)
 	r.Header.Set("Content-Type", "application/json")
@@ -54,7 +54,7 @@ func (c *runtime) request(ctx context.Context, method, path string, in any) (*ht
 func (c *runtime) call(ctx context.Context, method, path string, in, out any) error {
 	res, err := c.request(ctx, method, path, in)
 	if err != nil {
-		return errors.New("agent connection lost; delivery may be uncertain")
+		return errors.New("runtime connection lost; delivery may be uncertain")
 	}
 	defer res.Body.Close()
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
@@ -65,7 +65,7 @@ func (c *runtime) call(ctx context.Context, method, path string, in, out any) er
 		return err
 	}
 	if err := json.NewDecoder(res.Body).Decode(out); err != nil {
-		return errors.New("agent response was incomplete")
+		return errors.New("runtime response was incomplete")
 	}
 	return nil
 }
@@ -78,7 +78,7 @@ func (c *runtime) abort(ctx context.Context, session string) error {
 		return err
 	}
 	if !confirmed {
-		return errors.New("agent did not confirm interruption")
+		return errors.New("runtime did not confirm interruption")
 	}
 	questions, err := c.pendingQuestions(ctx)
 	if err != nil {
@@ -140,7 +140,7 @@ func (c *runtime) abort(ctx context.Context, session string) error {
 				return err
 			}
 			if !disposed {
-				return errors.New("agent workspace resource shutdown unconfirmed")
+				return errors.New("runtime workspace resource shutdown unconfirmed")
 			}
 			return nil
 		}
@@ -214,12 +214,12 @@ func (c *runtime) stream(ctx context.Context, session string, ready chan<- error
 	defer streamClient.client.CloseIdleConnections()
 	res, err := streamClient.request(ctx, "GET", "/event", nil)
 	if err != nil {
-		ready <- errors.New("agent activity connection unavailable")
+		ready <- errors.New("runtime activity connection unavailable")
 		return err
 	}
 	defer res.Body.Close()
 	if res.StatusCode != 200 || !strings.HasPrefix(res.Header.Get("Content-Type"), "text/event-stream") {
-		err = errors.New("agent activity stream unavailable")
+		err = errors.New("runtime activity stream unavailable")
 		ready <- err
 		return err
 	}
@@ -230,7 +230,7 @@ func (c *runtime) stream(ctx context.Context, session string, ready chan<- error
 		}
 		var envelope runtimeEvent
 		if json.Unmarshal([]byte(event.Data), &envelope) != nil {
-			return errors.New("invalid agent event")
+			return errors.New("invalid runtime event")
 		}
 		p := envelope.Properties
 		if p.SessionID != session && p.Info.SessionID != session && p.Part.SessionID != session {

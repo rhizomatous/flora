@@ -9,7 +9,7 @@ import (
 )
 
 // GitHubApp contains host-only credentials. Never serialize it to browser or
-// machine responses. An inactive App retains its registration but denies access.
+// container responses. An inactive App retains its registration but denies access.
 type GitHubApp struct {
 	ID             int64
 	Slug           string

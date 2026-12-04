@@ -103,7 +103,7 @@ func TestDurableRecordsAndImmutableSnapshot(t *testing.T) {
 	runtime := Message{ChatID: c.ID, RuntimeMessageID: "runtime-message-1", Role: "assistant", Text: "Done", Provider: "anthropic", Model: "claude-sonnet-4-6", Payload: json.RawMessage(`{"info":{"cost":0.0123},"parts":[{"type":"tool","output":"full output"},{"id":"step-1","type":"step-finish","cost":0.0123,"tokens":{"input":123,"output":45,"reasoning":6,"cache":{"read":78,"write":9}}}]}`)}
 	must(t, s.SaveRuntimeMessage(ctx, "runtime-event-1", runtime))
 	must(t, s.AppendActivity(ctx, c.ID, "question-1", "question", json.RawMessage(`{"request_id":"question-local-only"}`)))
-	must(t, s.Transition(ctx, c.ID, accepted.Message.ID, Waiting, "Agent requested input"))
+	must(t, s.Transition(ctx, c.ID, accepted.Message.ID, Waiting, "Runtime requested input"))
 	// Closing storage must not infer success, resume, or erase process-local state.
 	before, err := s.Activities(ctx, c.ID, 0, 1000)
 	must(t, err)
@@ -264,7 +264,7 @@ func TestAcceptanceRollbackAndTurnOwnership(t *testing.T) {
 	if saved.ActiveMessageID != b.Message.ID {
 		t.Fatal("stale completion cleared newer turn")
 	}
-	must(t, s.Transition(ctx, c.ID, b.Message.ID, Failed, "Agent died; effects uncertain"))
+	must(t, s.Transition(ctx, c.ID, b.Message.ID, Failed, "Runtime died; effects uncertain"))
 	next, err := s.AcceptMessage(ctx, c.ID, "explicit-new-input", "Continue from saved context")
 	must(t, err)
 	must(t, s.Transition(ctx, c.ID, next.Message.ID, Stopped, "Stop confirmed"))
@@ -495,7 +495,7 @@ func TestChatScopedRequestsAndLifecycleWork(t *testing.T) {
 		t.Fatal("cross-chat active message reference was allowed")
 	}
 	must(t, s.Transition(ctx, one.ID, a.Message.ID, Idle, "Complete"))
-	must(t, s.Transition(ctx, one.ID, "", Working, "Stopping machine"))
+	must(t, s.Transition(ctx, one.ID, "", Working, "Stopping container"))
 	_, err = s.AcceptMessage(ctx, one.ID, "request-2", "follow-up")
 	wantError(t, err, ErrActive)
 	must(t, s.Transition(ctx, one.ID, "", Stopped, "Stop confirmed"))

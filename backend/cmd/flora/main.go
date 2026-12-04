@@ -77,7 +77,7 @@ func main() {
 		}
 	})
 	if *maxRunning <= 0 {
-		slog.Error("Set -max-running to a positive number of machines")
+		slog.Error("Set -max-running to a positive number of chat containers")
 		os.Exit(1)
 	}
 	origin, err := publicOrigin(*publicURL)
@@ -86,7 +86,7 @@ func main() {
 		os.Exit(1)
 	}
 	if *agentImage == "" && *setupLink == "" {
-		slog.Error("An agent image is required for the private agent service")
+		slog.Error("An agent image is required for the managed private runtime")
 		os.Exit(1)
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -205,14 +205,14 @@ func main() {
 		defer func() { stopReview(); <-reviewDone }()
 		access, _, err := startGitHub(ctx, store, engine, githubbroker.CheckoutConfig{Host: githubHost, CACert: string(ca), UseChatAuthor: true}, githubListen, brokerOption)
 		if err != nil {
-			slog.Error("Cannot configure machine GitHub access", "error", err)
+			slog.Error("Cannot configure container GitHub access", "error", err)
 			os.Exit(1)
 		}
 		cfg := provisioning.Config{NetworkID: networkID, BrokerGateway: brokerGateway, ImageRef: *agentImage, ImageDigest: *agentDigest, ImageID: *agentID, HarnessVersion: "1.2.27", MaxRunning: *maxRunning, UseSettings: true, MaxRunningOverride: maxOverride}
 		cfg.AgentUID, cfg.AgentGID = automatic.AgentUID, automatic.AgentGID
 		manager, err := provisioning.New(engine, store, cfg, access)
 		if err != nil {
-			slog.Error("Cannot configure pinned agent service", "error", err)
+			slog.Error("Cannot configure pinned agent runtime", "error", err)
 			os.Exit(1)
 		}
 		chats = chat.New(ctx, store, manager)
@@ -312,7 +312,7 @@ func serveGitHub(ctx context.Context, broker *githubbroker.Broker, addr string, 
 	}()
 	go func() {
 		if err := srv.Serve(tls.NewListener(listener, srv.TLSConfig)); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			slog.Error("GitHub transport stopped; machine GitHub access is unavailable")
+			slog.Error("GitHub transport stopped; container GitHub access is unavailable")
 		}
 	}()
 	return listener.Addr(), nil

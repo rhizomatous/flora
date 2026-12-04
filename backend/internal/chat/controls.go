@@ -89,12 +89,12 @@ func (s *Service) quiesce(ctx context.Context, chatID string) error {
 
 // Interrupt cancels local delivery, then asks OpenCode to abort the persisted
 // session. The pinned abort endpoint reports idle before tools finish, so saved
-// terminal parts and a machine-side process check must also confirm teardown.
+// terminal parts and a container-side process check must also confirm teardown.
 func (s *Service) Interrupt(ctx context.Context, chatID string) error {
 	return s.control(ctx, chatID, false, false)
 }
 
-// Stop keeps the existing machine and both persistent mounts. Only a confirmed
+// Stop keeps the existing container and both persistent mounts. Only a confirmed
 // Docker stop releases admission; an uncertain stop remains blocked for retry.
 func (s *Service) Stop(ctx context.Context, chatID string) error {
 	if cancel, ok := s.wakes.Load(chatID); ok {
@@ -140,7 +140,7 @@ func (s *Service) controlObserved(_ context.Context, observed storage.Chat, stop
 	unlock := s.lockOperation(chatID)
 	defer unlock()
 	if s.provisioner == nil {
-		return errors.New("agent service is not configured")
+		return errors.New("chat runtime is not configured")
 	}
 	// Browser disconnection must not abandon an already requested teardown.
 	ctx, cancel := context.WithTimeout(s.ctx, 45*time.Second)
@@ -219,7 +219,7 @@ func (s *Service) controlObserved(_ context.Context, observed storage.Chat, stop
 			Stop(context.Context, string) error
 		})
 		if !ok {
-			err = errors.New("machine stop unavailable")
+			err = errors.New("container stop unavailable")
 		} else {
 			err = p.Stop(ctx, chatID)
 		}
@@ -237,7 +237,7 @@ func (s *Service) controlObserved(_ context.Context, observed storage.Chat, stop
 				}
 			}
 			if readErr != nil || !linked {
-				err = errors.New("agent admission is uncertain; stop the machine before new work")
+				err = errors.New("runtime admission is uncertain; stop the container before new work")
 				failureReason = "Agent acceptance is uncertain. Stop the machine before starting new work."
 			}
 		}
@@ -253,7 +253,7 @@ func (s *Service) controlObserved(_ context.Context, observed storage.Chat, stop
 					ConfirmInterrupt(context.Context, string) error
 				})
 				if !ok {
-					err = errors.New("agent teardown verification unavailable")
+					err = errors.New("runtime teardown verification unavailable")
 				} else {
 					err = p.ConfirmInterrupt(ctx, chatID)
 				}
@@ -264,7 +264,7 @@ func (s *Service) controlObserved(_ context.Context, observed storage.Chat, stop
 			rt.client.CloseIdleConnections()
 		}
 	} else {
-		err = errors.New("preparation has no OpenCode session to abort; stop the machine to confirm teardown")
+		err = errors.New("preparation has no runtime session to abort; stop the container to confirm teardown")
 		failureReason = "Preparation has no OpenCode session to interrupt. Stop the machine to confirm teardown."
 	}
 	if err != nil {

@@ -284,7 +284,7 @@ func TestUsageReconciliationDoesNotStartStoppedRuntime(t *testing.T) {
 	if err := s.Store.Transition(ctx, c.ID, accepted.ID, storage.Idle, "Finished"); err != nil {
 		t.Fatal(err)
 	}
-	s.provisioner = &recoveryProvisioner{testProvisioner: base, err: &provisioning.ExecutionEndedError{Reason: "machine stopped"}}
+	s.provisioner = &recoveryProvisioner{testProvisioner: base, err: &provisioning.ExecutionEndedError{Reason: "container stopped"}}
 	if err := s.ReconcileUsage(ctx); err != nil {
 		t.Fatal(err)
 	}

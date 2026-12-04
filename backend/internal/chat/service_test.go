@@ -99,7 +99,7 @@ func newFixture(t *testing.T) *runtimeFixture {
 			if f.commandRegistry != nil {
 				w.Write(f.commandRegistry)
 			} else {
-				fmt.Fprint(w, `[{"name":"review","description":"Review changes","source":"command"},{"name":"init","description":"Create or update AGENTS.md","source":"command"},{"name":"audit","description":"Custom agent command","source":"command"}]`)
+				fmt.Fprint(w, `[{"name":"review","description":"Review changes","source":"command"},{"name":"init","description":"Create or update AGENTS.md","source":"command"},{"name":"audit","description":"Custom runtime command","source":"command"}]`)
 			}
 		case r.URL.Path == "/provider":
 			fmt.Fprint(w, `{"all":[]}`)
@@ -234,7 +234,7 @@ func newFixture(t *testing.T) *runtimeFixture {
 				in.Parts = []struct {
 					Type string `json:"type"`
 					Text string `json:"text"`
-				}{{Type: "text", Text: "Agent expanded " + in.Command + ": " + in.Arguments}}
+				}{{Type: "text", Text: "Runtime expanded " + in.Command + ": " + in.Arguments}}
 				if in.Command == "review" {
 					in.Parts[0].Type = "subtask"
 				}

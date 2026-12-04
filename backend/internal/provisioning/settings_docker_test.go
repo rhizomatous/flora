@@ -12,7 +12,7 @@ import (
 )
 
 // Uses local setup commands and the real image, without any provider or GitHub
-// requests. Cleanup removes only the random machines created by this test.
+// requests. Cleanup removes only the random chat containers created by this test.
 func TestSettingsDocker(t *testing.T) {
 	image := os.Getenv("FLORA_PROVISIONING_TEST_IMAGE")
 	if image == "" {

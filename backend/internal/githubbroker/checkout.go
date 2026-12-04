@@ -24,7 +24,7 @@ type Executor interface {
 
 type CheckoutConfig struct {
 	UseChatAuthor bool
-	// Host must resolve to the private TLS broker on port 443 from machines.
+	// Host must resolve to the private TLS broker on port 443 from containers.
 	// Stock gh uses this hostname to match repository remotes to API credentials.
 	Host                    string
 	CACert                  string
@@ -40,7 +40,7 @@ type Access struct {
 }
 
 // NewAccess wires the broker's repository helper. Call it before serving the
-// broker; the same broker must handle the machine's git and gh requests.
+// broker; the same broker must handle the container's git and gh requests.
 func NewAccess(broker *Broker, engine Executor, cfg CheckoutConfig) (*Access, error) {
 	u, err := url.Parse("https://" + cfg.Host)
 	if err != nil || u.Host != cfg.Host || u.Hostname() == "" || u.Port() != "" || u.User != nil || u.Path != "" || u.RawQuery != "" || strings.ContainsAny(cfg.Host, "\r\n\t '") || cfg.CACert == "" || broker == nil || engine == nil {
@@ -89,7 +89,7 @@ func (b *tailBuffer) Write(p []byte) (int, error) {
 }
 
 // Checkout configures ordinary git/gh, resolves all core repositories in
-// the machine, saves their immutable bases, then allows setup to start. Existing
+// the container, saves their immutable bases, then allows setup to start. Existing
 // repositories are never reset on retry, even if the remote branch has moved.
 func (a *Access) Checkout(ctx context.Context, chat storage.Chat, paths storage.Paths, containerID string) (err error) {
 	ctx, cancel := context.WithTimeout(ctx, a.cfg.Timeout)
@@ -120,7 +120,7 @@ func (a *Access) Checkout(ctx context.Context, chat storage.Chat, paths storage.
 		payload, _ := json.Marshal(map[string]string{"error": err.Error(), "output_tail": tail, "log": "checkout.log"})
 		_ = a.broker.store.AppendActivity(clean, chat.ID, "checkout-"+rand.Text(), "checkout", payload)
 	}()
-	// Only the revocable credential enters the machine. GitHub's token is
+	// Only the revocable credential enters the container. GitHub's token is
 	// retrieved by the host proxy, never included in scripts, env or config.
 	authorName, authorEmail := a.cfg.AuthorName, a.cfg.AuthorEmail
 	if a.cfg.UseChatAuthor {

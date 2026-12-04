@@ -107,7 +107,7 @@ func TestPrivateBrokerTrust(t *testing.T) {
 		t.Fatal("renewal changed private trust", err)
 	}
 	if strings.Contains(string(public), "PRIVATE KEY") {
-		t.Error("private key in machine trust")
+		t.Error("private key in container trust")
 	}
 	if err := os.Chmod(filepath.Join(dir, "broker-ca.pem"), 0644); err != nil {
 		t.Fatal(err)

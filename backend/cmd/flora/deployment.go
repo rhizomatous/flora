@@ -58,7 +58,7 @@ type deployment struct {
 }
 
 // prepareDeployment saves the app's bridge and numeric agent
-// identity. Missing recorded networks fail closed, since saved machines still
+// identity. Missing recorded networks fail closed, since saved containers still
 // refer to their original ID.
 // Docker allocates the subnet from its configured address pools. No daemon,
 // host DNS, firewall, package or service settings are changed.
@@ -189,7 +189,7 @@ func privateRead(path string) ([]byte, error) {
 }
 
 // Only the public CA leaves this private directory. Saved trust is never rotated
-// automatically because retained machines still use that CA.
+// automatically because retained containers still use that CA.
 func brokerAuthority(dir string) ([]byte, *x509.Certificate, *ecdsa.PrivateKey, error) {
 	path := filepath.Join(dir, "broker-ca.pem")
 	data, err := privateRead(path)
@@ -238,7 +238,7 @@ func serial() *big.Int {
 // process or application restart. Containers retain the same public CA trust.
 func brokerTLS(ca *x509.Certificate, key *ecdsa.PrivateKey) *tls.Config {
 	var cert *tls.Certificate
-	// GetCertificate may run concurrently for different machines.
+	// GetCertificate may run concurrently for different containers.
 	var lock sync.Mutex
 	return &tls.Config{MinVersion: tls.VersionTLS12, GetCertificate: func(hello *tls.ClientHelloInfo) (*tls.Certificate, error) {
 		if hello.ServerName != brokerName {

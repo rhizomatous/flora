@@ -80,7 +80,7 @@ func newShellBrowserInstance() (_ *BrowserInstance, err error) {
 		return nil, err
 	}
 	// Cleanup is registered before start because readiness may fail after Docker
-	// creates the uniquely named machine.
+	// creates the uniquely named container.
 	cleanup = append(cleanup, func() {
 		stop, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()

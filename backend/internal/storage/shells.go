@@ -3,7 +3,7 @@ package storage
 import "context"
 
 // Shell binds a user terminal to one chat and one concrete runtime. Runtime IDs
-// are never accepted from browser input or reassigned after machine restart.
+// are never accepted from browser input or reassigned after container restart.
 type Shell struct {
 	ID          string `json:"id"`
 	ChatID      string `json:"-"`

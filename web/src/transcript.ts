@@ -15,7 +15,7 @@ export type TranscriptRow =
       timing?: WorkTiming | undefined;
     };
 
-/** Runtime bookkeeping stays in the saved payload but does not appear in the chat. */
+/** Runtime bookkeeping stays in the saved payload but does not appear in the conversation. */
 export function isVisiblePart(part: Part) {
   return !["step-start", "step-finish", "patch", "snapshot"].includes(part.type);
 }
@@ -57,7 +57,7 @@ function expandTimingWithHidden(
 
 /**
  * Groups saved work across runtime messages. Only visible prose, user messages, and message errors end a group.
- * Empty completed reasoning, superseded todo snapshots, and internal machine metadata reads are omitted from
+ * Empty completed reasoning, superseded todo snapshots, and internal container metadata reads are omitted from
  * visible steps while still contributing their timestamps to group duration and preserving group identity.
  */
 export function buildTranscript(messages: Message[], status: string): TranscriptRow[] {

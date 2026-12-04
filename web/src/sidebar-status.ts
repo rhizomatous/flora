@@ -38,7 +38,7 @@ export function isChatSeen(chat: Chat) {
   return (chat.LastViewedRevision ?? 0) >= (chat.ActivityRevision ?? 0);
 }
 
-/** A visible, successfully loaded chat acknowledges only its delivered revision. */
+/** A visible, successfully loaded conversation acknowledges only its delivered revision. */
 export function useMarkViewed(chat: Chat | undefined) {
   const id = chat?.ID;
   const revision = chat?.ActivityRevision;

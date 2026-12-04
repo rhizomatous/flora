@@ -48,7 +48,7 @@ func (p *Provisioner) Endpoint(ctx context.Context, id string) (provisioning.End
 		return provisioning.Endpoint{}, err
 	}
 	if c.ContainerID == "missing-browser-container" {
-		return provisioning.Endpoint{}, &provisioning.ExecutionEndedError{Reason: "The saved machine is missing", Missing: true}
+		return provisioning.Endpoint{}, &provisioning.ExecutionEndedError{Reason: "The saved container is missing", Missing: true}
 	}
 	return provisioning.Endpoint{URL: p.url, Username: "opencode", Password: "test-runtime-password", ContainerID: "browser-container"}, nil
 }
@@ -63,7 +63,7 @@ func (p *Provisioner) Runtime(ctx context.Context, id string) (provisioning.Runt
 	if c.ContainerID == "workspace-stopped" {
 		state = "stopped"
 	}
-	return provisioning.RuntimeState{State: state, ObservedAt: time.Now().UTC(), CollectionError: "Fixture agent; Docker is not connected."}, err
+	return provisioning.RuntimeState{State: state, ObservedAt: time.Now().UTC(), CollectionError: "Fixture runtime; Docker is not connected."}, err
 }
 func (*Provisioner) BeginActivity(string)                           {}
 func (*Provisioner) EndActivity(string)                             {}
@@ -120,7 +120,7 @@ func New(ctx context.Context, directory string, interactive bool, compaction ...
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
 		case "/command":
-			fmt.Fprint(w, `[{"name":"review","description":"Review changes","source":"command"},{"name":"init","description":"Create or update AGENTS.md","source":"command"},{"name":"audit","description":"Custom agent command","source":"command"}]`)
+			fmt.Fprint(w, `[{"name":"review","description":"Review changes","source":"command"},{"name":"init","description":"Create or update AGENTS.md","source":"command"},{"name":"audit","description":"Custom runtime command","source":"command"}]`)
 		case "/provider":
 			metadata := `{"connected":["anthropic"],"all":[{"id":"anthropic","models":{"model":{"name":"Installation default","limit":{"context":200000,"output":64000},"variants":{},"capabilities":{"toolcall":true,"input":{"image":true,"pdf":true}}},"claude-sonnet-4-6":{"name":"Claude Sonnet 4.6","cost":{"input":3,"output":15},"variants":{"low":{},"medium":{},"high":{},"max":{}},"capabilities":{"toolcall":true,"input":{"image":true,"pdf":true}}},"claude-haiku-4-5":{"name":"Claude Haiku 4.5","cost":{"input":1,"output":5},"capabilities":{"toolcall":true,"input":{"image":true,"pdf":true}}}}}]}`
 			if len(compaction) > 0 && compaction[0] {
@@ -222,7 +222,7 @@ func New(ctx context.Context, directory string, interactive bool, compaction ...
 					Filename string `json:"filename,omitempty"`
 					MIME     string `json:"mime,omitempty"`
 					URL      string `json:"url,omitempty"`
-				}{Type: "text", Text: "Agent expanded " + input.Command + ": " + input.Arguments})
+				}{Type: "text", Text: "Runtime expanded " + input.Command + ": " + input.Arguments})
 			}
 			mu.Lock()
 			turn++

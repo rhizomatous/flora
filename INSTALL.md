@@ -5,7 +5,7 @@ Linux amd64 or arm64, with persistent local disk. Install Docker Engine 25+ with
 API 1.44 support before starting. Rootless or remote Docker, user-namespace
 remapping, network storage and native macOS are not supported production setups.
 Docker access is effectively root authority. Agents have passwordless sudo inside
-their own machines. Do not share the host with untrusted workloads.
+their own containers. Do not share the host with untrusted workloads.
 
 ## One-command installation
 
@@ -112,7 +112,7 @@ host-only, so a different browser hostname requires login there; old database
 sessions are not automatically revoked. Remove access to the old endpoint and use
 logout to revoke its session before changing endpoints when needed.
 
-## Private agent service and first-run setup
+## Private runtime and first-run setup
 
 Every startup manages the same private infrastructure, regardless of browser TLS.
 Flora creates an owner-labeled Docker bridge, saves its immutable ID and inspected
@@ -126,7 +126,7 @@ bridge device with `SO_BINDTODEVICE`. Foreign-interface ingress cannot reach it,
 even when a route exists. Flora still requires root or `CAP_NET_BIND_SERVICE` and
 `CAP_NET_RAW`, plus Docker socket access. Loopback browser HTTP does not remove
 these privileges. A root process gives agents a saved non-root UID/GID of 1000.
-Only their workspace and agent state directories receive that ownership.
+Only their workspace/runtime directories receive that ownership.
 
 The private CA, signing key, network identity and setup link are persisted in
 `data-dir/deployment` with private permissions. The online signer renews short-lived
@@ -198,16 +198,16 @@ curl --fail http://127.0.0.1:8080/api/health
 ```
 
 Health is liveness, not dependency readiness. Before downtime or removal, stop
-every machine through Flora to revoke its capability. Stopping Flora alone does not
-stop machines. Remove only the binary and service you installed, retaining the
-data directory, numeric ownership, owned network, image and stopped machines.
+every chat through Flora to revoke its capability. Stopping Flora alone does not
+stop containers. Remove only the binary and service you installed, retaining the
+data directory, numeric ownership, owned network, image and stopped containers.
 Restart the same release with the same data path. Cross-release upgrades and
-reconstruction of missing machines are not supported.
+reconstruction of missing chat containers are not supported.
 
-For backup, stop machines through Flora, stop the app, and archive its entire private
+For backup, stop chats through Flora, stop the app, and archive its entire private
 data directory and verified binary/identity with numeric ownership intact. Keep a
-cold host/volume snapshot of the Docker data root, including stopped machines,
-images and the owned network. Writable machine layers are not in the data tar.
+cold host/volume snapshot of the Docker data root, including stopped containers,
+images and the owned network. Writable container layers are not in the data tar.
 Never copy a live Docker data root or running workspace. Backups contain encrypted
 credentials, login sessions, repository data and signing keys. Back up the matching
 credential encryption key separately as described below. Keep backups encrypted
@@ -224,7 +224,7 @@ using a fresh random 96-bit nonce per value and authenticated record/field ident
 The versioned ciphertext lives in SQLite. Administrator passwords remain one-way
 hashes and browser session handling is unchanged. This protects credentials in a
 copied database when the key was not also copied. It does not protect a compromised
-running host, process memory, or a machine that receives a provider key or MCP header for use.
+running host, process memory, or a container that receives a provider key or MCP header for use.
 
 On first startup, Flora generates a random 32-byte key at `data-dir.key`, outside
 the data directory. With the installer default this is `/var/lib/flora.key`.
@@ -275,7 +275,7 @@ source key. On success, set `-credential-key-file /var/lib/flora-next.key` in th
 service's ExecStart, reload systemd and restart.
 Verify settings and dependencies before removing any old key from active storage.
 This changes encryption at rest; it does not replace upstream tokens or keys
-already in machine environments.
+already in container environments.
 
 If interrupted, retain both keys. Before the transaction commits, the source key
 still opens the database; after commit, only the destination does. Retry with the
@@ -308,21 +308,21 @@ Open **MCP servers** in the workspace menu to configure servers for all chats.
 Flora supports Streamable HTTP endpoints with optional secret headers. Local
 stdio commands, legacy SSE-only endpoints, OAuth sign-in, URL credentials, query
 parameters, and OpenCode configuration substitutions are unavailable. MCP headers
-belong to their server record; they do not configure the machine environment.
+belong to their server record; they do not configure the container environment.
 Use HTTPS for remote servers and put tokens in secret headers rather than URLs.
 
-Every agent loads the current server list when it starts. Editing, disabling or
-removing a server applies to new chats and to existing chats when their machine
+Every runtime loads the current server list when it starts. Editing, disabling or
+removing a server applies to new chats and to existing chats when their container
 next starts. Running chats keep their active connections until stopped and started
 again. No per-chat MCP settings or credential history is stored in the database.
 Header values are never returned to the browser. A blank saved header input keeps
 its value; remove its row to delete the header. Active headers are delivered to
-the agent through its private managed configuration file.
+the runtime through its private managed configuration file.
 
 **Check connection** initializes a temporary session from the Flora host and lists
 tools without invoking them. Each enabled chat connection is checked again before
-message delivery, followed by the agent's own connection status inside the
-machine. Both the host and machine must be able to reach the endpoint. Failures
+message delivery, followed by the runtime's own connection status inside the
+container. Both the host and container must be able to reach the endpoint. Failures
 block message delivery and identify the affected server. Checks distinguish rejected
 credentials, unreachable endpoints, timeouts, missing tools and normalized tool-name
 collisions, without displaying server response bodies or secret headers.
@@ -332,8 +332,8 @@ The name `new` is reserved. Tool names are prefixed with the server name. Flora
 rejects duplicate tool identities after OpenCode's normalization. Each connection
 has a 1 to 30 second timeout. Configure at most 16 servers and 16 headers per server.
 
-Connections belong to the agent. Stop requests close the agent's MCP
-connections before stopping its machine; restart loads the latest settings.
+Connections belong to the chat runtime. Stop requests close the runtime's MCP
+connections before stopping its container; restart loads the latest settings.
 OpenCode 1.2.27 closes HTTP streams on disposal but does not explicitly terminate
 remote sessions. Servers should expire abandoned sessions. Flora's temporary
 connection checks send session termination requests on completion.
