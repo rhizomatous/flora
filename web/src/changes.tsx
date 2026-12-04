@@ -22,8 +22,8 @@ import { ChangeCounts, DiffFiles } from "./diff-files";
 import { isExpired, request } from "./request";
 
 function contentNote(file: FileChange) {
-  if (file.binary) return " · Binary";
-  if (file.undisplayable) return " · Cannot display contents";
+  if (file.binary) return " (Binary)";
+  if (file.undisplayable) return " (Cannot display contents)";
   return "";
 }
 

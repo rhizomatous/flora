@@ -2,7 +2,7 @@ const bar = document.createElement("nav");
 bar.setAttribute("aria-label", "Preview controls");
 bar.style.cssText =
   "position:fixed;right:16px;top:8px;z-index:1000;display:flex;align-items:center;gap:8px;background:#222;color:#eee;padding:8px 12px;border:1px solid #555;border-radius:8px;font:12px system-ui;max-width:calc(100vw - 32px);flex-wrap:wrap";
-bar.innerHTML = `<span>Demo · GitHub checks and automation runs are simulated</span><button data-action="restart">Replay chat</button><button data-action="pause">Pause</button><button data-action="play">Play</button><label>Checks <select aria-label="Preview checks"><option value="saved">Saved scenario</option><option value="pending">Pending</option><option value="success">Passing</option><option value="failure">Failing</option><option value="stale">Previous head</option></select></label><button data-action="hide">Hide controls</button>`;
+bar.innerHTML = `<span>Demo: GitHub checks and automation runs are simulated</span><button data-action="restart">Replay chat</button><button data-action="pause">Pause</button><button data-action="play">Play</button><label>Checks <select aria-label="Preview checks"><option value="saved">Saved scenario</option><option value="pending">Pending</option><option value="success">Passing</option><option value="failure">Failing</option><option value="stale">Previous head</option></select></label><button data-action="hide">Hide controls</button>`;
 /** @param {string} chat @param {string} state */
 const changeChecks = async (chat, state) => {
   try {

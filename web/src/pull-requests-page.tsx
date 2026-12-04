@@ -54,7 +54,7 @@ function ChatLink({ chat, expanded = false }: { chat: Chat; expanded?: boolean }
     >
       <MessageSquareIcon className="size-3 shrink-0" aria-hidden="true" />
       <span className={expanded ? "break-words" : "truncate"}>
-        {chat.PublicID} · {chat.Title || "Untitled chat"}
+        {chat.PublicID}, {chat.Title || "Untitled chat"}
       </span>
     </a>
   );

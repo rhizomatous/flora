@@ -101,7 +101,7 @@ func (a *api) referenceRoutes(mux *http.ServeMux) {
 			}
 			for _, c := range chats {
 				if c.ID != chat && strings.Contains(strings.ToLower(c.Title+" "+c.PublicID), query) {
-					items = append(items, contextSource{Kind: kind, ChatID: c.PublicID, Label: c.PublicID + " · " + c.Title})
+					items = append(items, contextSource{Kind: kind, ChatID: c.PublicID, Label: c.PublicID + ", " + c.Title})
 					if len(items) == 30 {
 						break
 					}
@@ -240,7 +240,7 @@ func (a *api) referenceRoutes(mux *http.ServeMux) {
 				failure(w, 400, "Choose another chat.")
 				return
 			}
-			ref = storage.ContextReference{Kind: "chat", Label: c.PublicID + " · " + c.Title, ChatID: c.PublicID}
+			ref = storage.ContextReference{Kind: "chat", Label: c.PublicID + ", " + c.Title, ChatID: c.PublicID}
 		case "pr":
 			known := false
 			for _, repo := range config.Repositories {

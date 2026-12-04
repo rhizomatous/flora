@@ -199,7 +199,7 @@ export function ChatBranchPicker({
                         <span className="block truncate">{repo.name}</span>
                         <span className="block truncate text-xs text-muted-foreground">
                           {overrides[repo.name] ?? repo.baseBranch}
-                          {overrides[repo.name] === undefined ? " · Project default" : ""}
+                          {overrides[repo.name] === undefined ? " (Project default)" : ""}
                         </span>
                       </span>
                     </DropdownMenuItem>
@@ -332,7 +332,7 @@ function RepositoryBranches({
             ) : (
               <span className="min-w-0 flex-1 truncate">
                 Project default{" "}
-                <span className="text-muted-foreground">· {repository.baseBranch}</span>
+                <span className="text-muted-foreground">({repository.baseBranch})</span>
               </span>
             )}
           </DropdownMenuItem>

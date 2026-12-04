@@ -82,7 +82,7 @@ test("search matches model IDs and providers in an always-grouped picker", async
   await expect(page.getByRole("menuitem")).toHaveCount(1);
   await expect(sonnet).toContainText("$3 / $15");
   await expect(sonnet).toHaveAttribute("aria-description", "Input $3, output $15 per million tokens, USD.");
-  await expect(page.getByText("Input / output · USD per 1M tokens", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Input / output, USD per 1M tokens", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Group models by provider", exact: true })).toHaveCount(0);
   await expect(page.getByText("Anthropic", { exact: true })).toBeVisible();
   await search.press("Escape");

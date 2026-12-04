@@ -874,7 +874,7 @@ function ChatDetail({
                         >
                           Automation run
                         </a>
-                        {" · "}
+                        {", "}
                         {new Date(run.scheduledAt).toLocaleString()}
                       </div>
                     ))}

@@ -30,7 +30,7 @@ function ViewsMenu({ many = false }: { many?: boolean }) {
     ...(many
       ? Array.from({ length: 40 }, (_, index) => ({
           id: `file:${index}`,
-          label: `File ${index + 1} · workspace/src/long-directory-name/component.tsx`,
+          label: `File ${index + 1}, workspace/src/long-directory-name/component.tsx`,
           Icon: FilesIcon,
         }))
       : []),

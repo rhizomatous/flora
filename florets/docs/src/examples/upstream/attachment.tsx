@@ -69,7 +69,7 @@ function AttachmentFiles() {
             </AttachmentMedia>
             <AttachmentContent>
               <AttachmentTitle>sales-dashboard.pdf</AttachmentTitle>
-              <AttachmentDescription>PDF · 2.4 MB</AttachmentDescription>
+              <AttachmentDescription>PDF, 2.4 MB</AttachmentDescription>
             </AttachmentContent>
             <AttachmentActions>
               <AttachmentAction aria-label="Remove sales-dashboard.pdf">
@@ -83,7 +83,7 @@ function AttachmentFiles() {
             </AttachmentMedia>
             <AttachmentContent>
               <AttachmentTitle>customer-import.csv</AttachmentTitle>
-              <AttachmentDescription>CSV · 18 KB</AttachmentDescription>
+              <AttachmentDescription>CSV, 18 KB</AttachmentDescription>
             </AttachmentContent>
             <AttachmentActions>
               <AttachmentAction aria-label="Remove customer-import.csv">
@@ -97,7 +97,7 @@ function AttachmentFiles() {
             </AttachmentMedia>
             <AttachmentContent>
               <AttachmentTitle>message-renderer.tsx</AttachmentTitle>
-              <AttachmentDescription>TypeScript · 12 KB</AttachmentDescription>
+              <AttachmentDescription>TypeScript, 12 KB</AttachmentDescription>
             </AttachmentContent>
             <AttachmentActions>
               <AttachmentAction aria-label="Remove message-renderer.tsx">
@@ -116,7 +116,7 @@ function AttachmentFiles() {
             </AttachmentMedia>
             <AttachmentContent>
               <AttachmentTitle>sales-dashboard.pdf</AttachmentTitle>
-              <AttachmentDescription>PDF · 2.4 MB</AttachmentDescription>
+              <AttachmentDescription>PDF, 2.4 MB</AttachmentDescription>
             </AttachmentContent>
             <AttachmentActions>
               <AttachmentAction aria-label="Remove sales-dashboard.pdf">
@@ -130,7 +130,7 @@ function AttachmentFiles() {
             </AttachmentMedia>
             <AttachmentContent>
               <AttachmentTitle>customer-import.csv</AttachmentTitle>
-              <AttachmentDescription>CSV · 18 KB</AttachmentDescription>
+              <AttachmentDescription>CSV, 18 KB</AttachmentDescription>
             </AttachmentContent>
             <AttachmentActions>
               <AttachmentAction aria-label="Remove customer-import.csv">
@@ -144,7 +144,7 @@ function AttachmentFiles() {
             </AttachmentMedia>
             <AttachmentContent>
               <AttachmentTitle>message-renderer.tsx</AttachmentTitle>
-              <AttachmentDescription>TypeScript · 12 KB</AttachmentDescription>
+              <AttachmentDescription>TypeScript, 12 KB</AttachmentDescription>
             </AttachmentContent>
             <AttachmentActions>
               <AttachmentAction aria-label="Remove message-renderer.tsx">
@@ -158,7 +158,7 @@ function AttachmentFiles() {
             </AttachmentMedia>
             <AttachmentContent>
               <AttachmentTitle>source-assets.zip</AttachmentTitle>
-              <AttachmentDescription>ZIP · 4.2 MB</AttachmentDescription>
+              <AttachmentDescription>ZIP, 4.2 MB</AttachmentDescription>
             </AttachmentContent>
             <AttachmentActions>
               <AttachmentAction aria-label="Remove source-assets.zip">
@@ -172,7 +172,7 @@ function AttachmentFiles() {
             </AttachmentMedia>
             <AttachmentContent>
               <AttachmentTitle>quarterly-review.key</AttachmentTitle>
-              <AttachmentDescription>Keynote · 9 MB</AttachmentDescription>
+              <AttachmentDescription>Keynote, 9 MB</AttachmentDescription>
             </AttachmentContent>
             <AttachmentActions>
               <AttachmentAction aria-label="Remove quarterly-review.key">
@@ -235,7 +235,7 @@ function AttachmentContentOnly() {
           <Attachment className="w-full">
             <AttachmentContent>
               <AttachmentTitle>Building accessible components</AttachmentTitle>
-              <AttachmentDescription>react.dev · 8 min read</AttachmentDescription>
+              <AttachmentDescription>react.dev, 8 min read</AttachmentDescription>
             </AttachmentContent>
             <AttachmentActions>
               <AttachmentAction aria-label="Remove Building accessible components">
@@ -302,7 +302,7 @@ function AttachmentStates() {
             </AttachmentMedia>
             <AttachmentContent>
               <AttachmentTitle>design-system.zip</AttachmentTitle>
-              <AttachmentDescription>Uploading · 64%</AttachmentDescription>
+              <AttachmentDescription>Uploading, 64%</AttachmentDescription>
             </AttachmentContent>
             <AttachmentActions>
               <AttachmentAction aria-label="Remove design-system.zip">
@@ -347,7 +347,7 @@ function AttachmentStates() {
             </AttachmentMedia>
             <AttachmentContent>
               <AttachmentTitle>uploaded-report.pdf</AttachmentTitle>
-              <AttachmentDescription>Uploaded · 1.8 MB</AttachmentDescription>
+              <AttachmentDescription>Uploaded, 1.8 MB</AttachmentDescription>
             </AttachmentContent>
             <AttachmentActions>
               <AttachmentAction aria-label="Remove uploaded-report.pdf">
@@ -454,7 +454,7 @@ function AttachmentImages() {
             </AttachmentMedia>
             <AttachmentContent>
               <AttachmentTitle>workspace.png</AttachmentTitle>
-              <AttachmentDescription>PNG · 820 KB</AttachmentDescription>
+              <AttachmentDescription>PNG, 820 KB</AttachmentDescription>
             </AttachmentContent>
             <AttachmentActions>
               <AttachmentAction aria-label="Remove workspace.png">
@@ -481,7 +481,7 @@ function AttachmentImages() {
             </AttachmentMedia>
             <AttachmentContent>
               <AttachmentTitle>desk-reference.jpg</AttachmentTitle>
-              <AttachmentDescription>JPG · 1.1 MB</AttachmentDescription>
+              <AttachmentDescription>JPG, 1.1 MB</AttachmentDescription>
             </AttachmentContent>
             <AttachmentActions>
               <AttachmentAction aria-label="Remove desk-reference.jpg">
@@ -508,7 +508,7 @@ function AttachmentImages() {
             </AttachmentMedia>
             <AttachmentContent>
               <AttachmentTitle>office-reference.jpg</AttachmentTitle>
-              <AttachmentDescription>JPG · 940 KB</AttachmentDescription>
+              <AttachmentDescription>JPG, 940 KB</AttachmentDescription>
             </AttachmentContent>
             <AttachmentActions>
               <AttachmentAction aria-label="Remove office-reference.jpg">
@@ -540,7 +540,7 @@ function AttachmentImages() {
             </AttachmentMedia>
             <AttachmentContent>
               <AttachmentTitle>workspace.png</AttachmentTitle>
-              <AttachmentDescription>PNG · 820 KB</AttachmentDescription>
+              <AttachmentDescription>PNG, 820 KB</AttachmentDescription>
             </AttachmentContent>
             <AttachmentActions>
               <AttachmentAction aria-label="Remove workspace.png">
@@ -567,7 +567,7 @@ function AttachmentImages() {
             </AttachmentMedia>
             <AttachmentContent>
               <AttachmentTitle>desk-reference.jpg</AttachmentTitle>
-              <AttachmentDescription>JPG · 1.1 MB</AttachmentDescription>
+              <AttachmentDescription>JPG, 1.1 MB</AttachmentDescription>
             </AttachmentContent>
             <AttachmentActions>
               <AttachmentAction aria-label="Remove desk-reference.jpg">
@@ -594,7 +594,7 @@ function AttachmentImages() {
             </AttachmentMedia>
             <AttachmentContent>
               <AttachmentTitle>office-reference.jpg</AttachmentTitle>
-              <AttachmentDescription>JPG · 940 KB</AttachmentDescription>
+              <AttachmentDescription>JPG, 940 KB</AttachmentDescription>
             </AttachmentContent>
             <AttachmentActions>
               <AttachmentAction aria-label="Remove office-reference.jpg">
@@ -621,7 +621,7 @@ function AttachmentImages() {
             </AttachmentMedia>
             <AttachmentContent>
               <AttachmentTitle>patio-reference.jpg</AttachmentTitle>
-              <AttachmentDescription>JPG · 1.6 MB</AttachmentDescription>
+              <AttachmentDescription>JPG, 1.6 MB</AttachmentDescription>
             </AttachmentContent>
             <AttachmentActions>
               <AttachmentAction aria-label="Remove patio-reference.jpg">
@@ -648,7 +648,7 @@ function AttachmentImages() {
             </AttachmentMedia>
             <AttachmentContent>
               <AttachmentTitle>house-exterior.jpg</AttachmentTitle>
-              <AttachmentDescription>JPG · 1.4 MB</AttachmentDescription>
+              <AttachmentDescription>JPG, 1.4 MB</AttachmentDescription>
             </AttachmentContent>
             <AttachmentActions>
               <AttachmentAction aria-label="Remove house-exterior.jpg">
@@ -704,7 +704,7 @@ function AttachmentImageStates() {
             </AttachmentMedia>
             <AttachmentContent>
               <AttachmentTitle>workspace.png</AttachmentTitle>
-              <AttachmentDescription>Uploading · 72%</AttachmentDescription>
+              <AttachmentDescription>Uploading, 72%</AttachmentDescription>
             </AttachmentContent>
             <AttachmentActions>
               <AttachmentAction aria-label="Remove workspace.png">
@@ -758,7 +758,7 @@ function AttachmentImageStates() {
             </AttachmentMedia>
             <AttachmentContent>
               <AttachmentTitle>workspace.png</AttachmentTitle>
-              <AttachmentDescription>Uploaded · 1.2 MB</AttachmentDescription>
+              <AttachmentDescription>Uploaded, 1.2 MB</AttachmentDescription>
             </AttachmentContent>
             <AttachmentActions>
               <AttachmentAction aria-label="Remove workspace.png">
@@ -874,7 +874,7 @@ function AttachmentSizes() {
         </AttachmentMedia>
         <AttachmentContent>
           <AttachmentTitle>Default attachment</AttachmentTitle>
-          <AttachmentDescription>PDF · 2.4 MB</AttachmentDescription>
+          <AttachmentDescription>PDF, 2.4 MB</AttachmentDescription>
         </AttachmentContent>
       </Attachment>
       <Attachment size="sm" className="w-full">
@@ -883,7 +883,7 @@ function AttachmentSizes() {
         </AttachmentMedia>
         <AttachmentContent>
           <AttachmentTitle>Small attachment</AttachmentTitle>
-          <AttachmentDescription>PDF · 2.4 MB</AttachmentDescription>
+          <AttachmentDescription>PDF, 2.4 MB</AttachmentDescription>
         </AttachmentContent>
       </Attachment>
       <Attachment size="xs" className="w-full">
@@ -908,7 +908,7 @@ function AttachmentScrollableGroup() {
           </AttachmentMedia>
           <AttachmentContent>
             <AttachmentTitle>briefing-notes.pdf</AttachmentTitle>
-            <AttachmentDescription>PDF · 1.4 MB</AttachmentDescription>
+            <AttachmentDescription>PDF, 1.4 MB</AttachmentDescription>
           </AttachmentContent>
           <AttachmentActions>
             <AttachmentAction aria-label="Remove briefing-notes.pdf">
@@ -925,7 +925,7 @@ function AttachmentScrollableGroup() {
           </AttachmentMedia>
           <AttachmentContent>
             <AttachmentTitle>workspace.png</AttachmentTitle>
-            <AttachmentDescription>PNG · 820 KB</AttachmentDescription>
+            <AttachmentDescription>PNG, 820 KB</AttachmentDescription>
           </AttachmentContent>
           <AttachmentActions>
             <AttachmentAction aria-label="Remove workspace.png">
@@ -939,7 +939,7 @@ function AttachmentScrollableGroup() {
           </AttachmentMedia>
           <AttachmentContent>
             <AttachmentTitle>customers.csv</AttachmentTitle>
-            <AttachmentDescription>CSV · 18 KB</AttachmentDescription>
+            <AttachmentDescription>CSV, 18 KB</AttachmentDescription>
           </AttachmentContent>
           <AttachmentActions>
             <AttachmentAction aria-label="Remove customers.csv">
@@ -953,7 +953,7 @@ function AttachmentScrollableGroup() {
           </AttachmentMedia>
           <AttachmentContent>
             <AttachmentTitle>renderer.tsx</AttachmentTitle>
-            <AttachmentDescription>TSX · 12 KB</AttachmentDescription>
+            <AttachmentDescription>TSX, 12 KB</AttachmentDescription>
           </AttachmentContent>
           <AttachmentActions>
             <AttachmentAction aria-label="Remove renderer.tsx">
@@ -1056,7 +1056,7 @@ function AttachmentTriggers() {
           </AttachmentMedia>
           <AttachmentContent>
             <AttachmentTitle>contract-review.pdf</AttachmentTitle>
-            <AttachmentDescription>PDF · 820 KB</AttachmentDescription>
+            <AttachmentDescription>PDF, 820 KB</AttachmentDescription>
           </AttachmentContent>
           <AttachmentActions>
             <AttachmentAction aria-label="Download attachment">

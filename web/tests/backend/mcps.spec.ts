@@ -17,7 +17,7 @@ test("MCP connections, failures, secret edits and drafts", async ({ page }) => {
     .getByRole("listitem")
     .filter({ has: page.getByRole("link", { name: "credentials-fixture", exact: true }) });
   await garden.getByRole("button", { name: "Check connection", exact: true }).click();
-  await expect(garden.getByRole("status")).toContainText("Connected · 2 tools");
+  await expect(garden.getByRole("status")).toContainText("Connected, 2 tools");
   await garden.getByText("Discovered tools", { exact: true }).click();
   await expect(garden).toContainText("garden-fixture_read_notes");
   await denied.getByRole("button", { name: "Check connection", exact: true }).click();

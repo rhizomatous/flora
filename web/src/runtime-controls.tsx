@@ -63,7 +63,7 @@ export function RuntimeMenu({
       memory =
         runtime.memoryLimit === 0 ? "Memory uncapped" : `${bytes(runtime.memoryLimit)} memory`;
     }
-    summary = `Limits · ${cpu} · ${memory}`;
+    summary = `Limits: ${cpu}, ${memory}`;
   } else if (error) summary = "Machine state unavailable";
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
@@ -112,8 +112,8 @@ export function RuntimeMenu({
               className="mt-1 text-xs text-muted-foreground"
               title={`Sampled ${sample.sampledAt}. CPU time is cumulative. Disk is the writable layer, excluding workspace and runtime mounts.`}
             >
-              Used · CPU time {sample.cpuSeconds.toFixed(1)} s · Memory {bytes(sample.memoryBytes)}{" "}
-              · Disk layer {sample.diskBytes === null ? "unavailable" : bytes(sample.diskBytes)} ·{" "}
+              Used: CPU time {sample.cpuSeconds.toFixed(1)} s, Memory {bytes(sample.memoryBytes)},{" "}
+              Disk layer {sample.diskBytes === null ? "unavailable" : bytes(sample.diskBytes)},{" "}
               {age(sample.sampledAt)}
             </p>
           )}
