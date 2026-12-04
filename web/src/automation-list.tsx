@@ -175,7 +175,7 @@ export function AutomationList({
                           <span className="block">{a.description}</span>
                         )}
                         <span className="block">
-                          {schedule(a)} · {a.timeZone}
+                          {schedule(a)}, {a.timeZone}
                         </span>
                       </span>
                     </TooltipContent>
@@ -196,7 +196,7 @@ export function AutomationList({
                         {schedule(a)}
                       </TooltipTrigger>
                       <TooltipContent>
-                        {schedule(a)} · {a.timeZone}
+                        {schedule(a)}, {a.timeZone}
                       </TooltipContent>
                     </Tooltip>
                     <span className="w-20 shrink-0 text-right text-xs text-muted-foreground">

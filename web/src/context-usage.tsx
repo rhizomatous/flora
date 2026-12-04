@@ -194,12 +194,12 @@ export function ContextUsagePopover({
               title={
                 used === null
                   ? undefined
-                  : `${used.toLocaleString()} / ${limit?.toLocaleString() ?? "Unknown"} tokens · ${usage?.provider}/${usage?.model}`
+                  : `${used.toLocaleString()} / ${limit?.toLocaleString() ?? "Unknown"} tokens, ${usage?.provider}/${usage?.model}`
               }
             >
               {used === null
                 ? "No usage yet"
-                : `${tokens(used)} / ${limit === null ? "—" : tokens(limit)}${percentage === null ? "" : ` (${percentage}%)`}`}
+                : `${tokens(used)} / ${limit === null ? "Unknown" : tokens(limit)}${percentage === null ? "" : ` (${percentage}%)`}`}
             </span>
           </div>
           {percentage !== null && (

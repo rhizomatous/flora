@@ -84,13 +84,13 @@ test("subagent links, menus, and restored tabs share a saved conversation", asyn
     .locator(".chat-main-pane")
     .getByRole("button", { name: "Subagent 1", exact: true });
   await link.hover();
-  await expect(page.getByText("Finished · 2s", { exact: true })).toBeVisible();
+  await expect(page.getByText("Finished, 2s", { exact: true })).toBeVisible();
   await page.mouse.move(0, 0);
-  await expect(page.getByText("Finished · 2s", { exact: true })).toBeHidden();
+  await expect(page.getByText("Finished, 2s", { exact: true })).toBeHidden();
   await link.focus();
-  await expect(page.getByText("Finished · 2s", { exact: true })).toBeVisible();
+  await expect(page.getByText("Finished, 2s", { exact: true })).toBeVisible();
   await link.click();
-  await expect(page.getByText("Finished · 2s", { exact: true })).toBeHidden();
+  await expect(page.getByText("Finished, 2s", { exact: true })).toBeHidden();
   await expect(main.getByText("The saved result is available.", { exact: true })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(main).toBeVisible();

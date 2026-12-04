@@ -92,7 +92,7 @@ export function WorkspaceTabs({ chatID }: { chatID: string }) {
               <span className="florets-control-label truncate">
                 {basename}
                 {ambiguous && (
-                  <span className="ml-1 text-muted-foreground">· {file.repository}</span>
+                  <span className="ml-1 text-muted-foreground">({file.repository})</span>
                 )}
               </span>
             </TabsTrigger>

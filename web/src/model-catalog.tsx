@@ -107,7 +107,7 @@ export function ModelCatalog({
                           <Text size="xs" tone="muted" className="mt-0.5 sm:hidden">
                             {providerName(model.provider)}
                             {model.contextLimit > 0 && (
-                              <span> · {amount(model.contextLimit)} context</span>
+                              <span>, {amount(model.contextLimit)} context</span>
                             )}
                           </Text>
                           {(model.inputPrice !== null || model.outputPrice !== null) && (
@@ -116,7 +116,7 @@ export function ModelCatalog({
                               tone="muted"
                               className="mt-0.5 whitespace-normal sm:hidden"
                             >
-                              Input {price(model.inputPrice)} · Output {price(model.outputPrice)} /
+                              Input {price(model.inputPrice)}, Output {price(model.outputPrice)} /
                               1M
                             </Text>
                           )}

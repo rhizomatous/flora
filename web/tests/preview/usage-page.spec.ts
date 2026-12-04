@@ -17,7 +17,7 @@ test("usage ranges, breakdowns, metrics and chat links", async ({ page }) => {
   await page.getByRole("combobox", { name: "Sort chats" }).click();
   await page.getByRole("option", { name: "Most tokens", exact: true }).click();
   await page.getByRole("button", { name: "24h", exact: true }).click();
-  await expect(page.getByText("UTC · Hourly", { exact: true })).toBeVisible();
+  await expect(page.getByText("UTC, Hourly", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Custom", exact: true }).click();
   await page.getByLabel("From", { exact: true }).fill("");
   await expect(page.getByRole("alert")).toContainText("Choose a date range");

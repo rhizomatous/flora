@@ -341,7 +341,7 @@ export function Guide() {
     }
   }, [dark]);
   useEffect(() => {
-    document.title = `${title} · Florets`;
+    document.title = `${title} | Florets`;
     window.scrollTo(0, 0);
     const container = nav.current;
     if (!container) return;
