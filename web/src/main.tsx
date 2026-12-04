@@ -240,7 +240,6 @@ function App() {
 
   const layout = (
     <Layout className="min-h-svh">
-      <Toaster id="chat-organization" position="bottom-right" closeButton />
       <Sidebar path={path} chats={notifications.chats} onExpired={onExpired}>
         <WorkspaceMenu busy={busy} onLogout={logout} />
       </Sidebar>
@@ -326,5 +325,6 @@ if (root === null) throw new Error("Flora cannot start: index.html has no #root 
 createRoot(root).render(
   <StrictMode>
     <App />
+    <Toaster position="bottom-right" />
   </StrictMode>,
 );

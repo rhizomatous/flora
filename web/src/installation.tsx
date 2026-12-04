@@ -193,7 +193,7 @@ export function Installation({
       setBaseline(next.preferences);
       setDraft({});
       setRevision((value) => value + 1);
-      toast.success("Settings saved", { toasterId: "chat-organization" });
+      toast.success("Settings saved");
     } catch (cause) {
       setError(errorMessage(cause, "Could not save settings."));
       if (isExpired(cause)) onExpired();

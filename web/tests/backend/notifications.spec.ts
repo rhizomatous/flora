@@ -132,7 +132,8 @@ test("completion notifications, reconnects, and sound preferences", async ({ pag
     .setChecked(false);
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
-  await page.getByRole("button", { name: "Close toast", exact: true }).click();
+  await page.mouse.move(0, 0);
+  await expect(chatToasts).toHaveCount(0);
 
   await page.goto(chatURL);
   const before = detailSchema.parse(await (await page.request.get(`/api/chats/${chatID}`)).json()).chat.ActivityRevision ?? 0;
@@ -168,7 +169,8 @@ test("completion notifications, reconnects, and sound preferences", async ({ pag
     .setChecked(true);
   await realPage.getByRole("button", { name: "Save", exact: true }).click();
   await expect(realPage.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
-  await realPage.getByRole("button", { name: "Close toast", exact: true }).click();
+  await realPage.mouse.move(0, 0);
+  await expect(realPage.locator("[data-sonner-toast]")).toHaveCount(0);
   await realPage.getByRole("button", {name:"Preview sound",exact:true}).click();
   await expect(realPage.getByRole("alert")).toHaveCount(0);
   await realAudio.close();

@@ -62,9 +62,7 @@ export function DefaultModel({
     try {
       await onSave({ provider: model.provider, model: model.id });
     } catch (cause) {
-      toast.error(errorMessage(cause, "Could not save the default model."), {
-        toasterId: "chat-organization",
-      });
+      toast.error(errorMessage(cause, "Could not save the default model."));
     }
   }
   async function saveManual(event: React.SubmitEvent<HTMLFormElement>) {

@@ -77,7 +77,7 @@ export function useRuntime(id: string, open: boolean) {
       if (revision === actionRevision.current) {
         const message = errorMessage(e, "Machine action failed.");
         setError(message);
-        toast.error(message, { toasterId: "chat-organization" });
+        toast.error(message);
       }
     } finally {
       if (revision === actionRevision.current) {

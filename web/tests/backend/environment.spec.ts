@@ -224,3 +224,32 @@ test("project variables remain compact with long names on desktop and phone",asy
   await expect(page.getByRole("heading", {name:"Settings",exact:true,level:1})).toBeVisible();
   await expect(page.getByRole("link", {name:"Environment variables",exact:true})).toHaveCount(0);
 });
+
+test("saved environment feedback survives navigation and dismisses automatically", async ({ page }) => {
+  await logIn(page);
+  const project = await projectID(page);
+  await page.goto(`/#projects/${project}`);
+  await page.getByRole("link", { name: "Environment variables", exact: true }).click();
+  await page.getByRole("button", { name: "Add variable", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Key", { exact: true }).fill("FEEDBACK_TOKEN");
+  await dialog.getByLabel("Value", { exact: true }).fill("fixture_feedback_token");
+  await dialog.getByRole("button", { name: "Add variable", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+
+  const toasts = page.locator("[data-sonner-toast]");
+  const saved = toasts.filter({ hasText: "Environment variables saved" });
+  await expect(toasts).toHaveCount(1);
+  await expect(saved).toBeVisible();
+  await expect(saved).toHaveAttribute("data-type", "success");
+  await expect(saved.getByRole("button", { name: "Close toast", exact: true })).toHaveCount(0);
+  await page
+    .getByRole("navigation", { name: "Page breadcrumb", exact: true })
+    .getByRole("link")
+    .click();
+  await expect(page.getByLabel("Project name", { exact: true })).toBeVisible();
+  await expect(saved).toBeVisible();
+  await expect(toasts).toHaveCount(1);
+  await page.mouse.move(0, 0);
+  await expect(toasts).toHaveCount(0);
+});
