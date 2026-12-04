@@ -106,16 +106,15 @@ func (s *Service) Stop(ctx context.Context, chatID string) error {
 // EnforceTimeouts uses the same cancellation and admission ordering as an
 // explicit stop. Question waits are excluded by the provisioner's active clock.
 func (s *Service) EnforceTimeouts(ctx context.Context) error {
-	leaseErr := s.enforceLeases(ctx)
 	p, ok := s.provisioner.(interface{ ActivityExpired(string) bool })
 	if !ok {
-		return leaseErr
+		return nil
 	}
 	chats, err := s.Store.Chats(ctx)
 	if err != nil {
 		return err
 	}
-	failures := []error{leaseErr}
+	var failures []error
 	for _, c := range chats {
 		if p.ActivityExpired(c.ContainerID) {
 			if err := s.control(ctx, c.ID, true, true); err != nil {
@@ -152,20 +151,6 @@ func (s *Service) controlObserved(_ context.Context, observed storage.Chat, stop
 	}
 	if len(onlyIdle) > 0 && onlyIdle[0] && (c.Status != storage.Idle || c.ActiveMessageID != "" || c.UpdatedAt != observed.UpdatedAt) {
 		return storage.ErrStale
-	}
-	if len(onlyIdle) > 0 && onlyIdle[0] {
-		until, err := s.Store.RuntimeLease(ctx, chatID)
-		if err != nil {
-			return err
-		}
-		if until.After(time.Now()) {
-			return storage.ErrStale
-		}
-	}
-	if stop {
-		if err := s.Store.SetRuntimeLease(ctx, chatID, time.Time{}); err != nil {
-			return err
-		}
 	}
 	if stop && c.Status == storage.Stopped {
 		p, ok := s.provisioner.(interface {

@@ -127,7 +127,6 @@ test("shared composer stays compact and preserves drafts", async ({ page }) => {
         memoryLimit: 4 * 2 ** 30,
         usage: null,
         collectionError: "",
-        keepAwakeUntil: null,
       }),
     }),
   );

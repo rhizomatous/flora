@@ -9,7 +9,6 @@ import {
   ServerIcon,
   PlayIcon,
   SquareIcon,
-  ClockIcon,
 } from "@flora/florets";
 
 import { useRuntime, type Runtime } from "./runtime-state";
@@ -149,48 +148,6 @@ export function RuntimeMenu({
         )}
       </DropdownMenuContent>
     </DropdownMenu>
-  );
-}
-
-/** Each label names the lease action; the expiry is reported as machine status. */
-export function KeepAwakeItem({
-  id,
-  open,
-  onSelect,
-}: {
-  id: string;
-  open: boolean;
-  onSelect: () => void;
-}) {
-  const { runtime, pending, error, now, act } = useRuntime(id, open);
-  const until = runtime?.keepAwakeUntil;
-  const active = until !== undefined && until !== null && new Date(until).getTime() > now;
-  let status = stateLabel(runtime, pending, error);
-  if (runtime?.state === "running") {
-    status = active
-      ? `Awake until ${new Date(until).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
-      : "Awake";
-  }
-  if (runtime?.state === "stopped") status = "Asleep";
-  return (
-    <DropdownMenuItem
-      value="keep-awake"
-      className="min-h-7 py-1"
-      disabled={!!pending || (!active && runtime?.state !== "running")}
-      onSelect={() => {
-        onSelect();
-        void act("keep-awake", active ? 0 : 14_400);
-      }}
-    >
-      <ClockIcon />
-      <span className="shrink-0">{active ? "Cancel keep-awake" : "Keep awake 4h"}</span>
-      <span className="ml-auto flex items-center gap-1.5 whitespace-nowrap text-muted-foreground">
-        <span
-          className={`size-[5px] rounded-full ${runtime?.state === "running" ? "bg-green-500" : "bg-muted-foreground"}`}
-        />
-        {status}
-      </span>
-    </DropdownMenuItem>
   );
 }
 

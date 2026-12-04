@@ -263,27 +263,6 @@ func (a *api) chatRoutes(mux *http.ServeMux) {
 		}
 		jsonResponse(w, 200, state)
 	})
-	mux.HandleFunc("POST /api/chats/{id}/keep-awake", func(w http.ResponseWriter, r *http.Request) {
-		if a.chats == nil {
-			failure(w, 503, chatServiceUnavailable)
-			return
-		}
-		var body struct {
-			Seconds *int `json:"seconds"`
-		}
-		if !decodeLimit(w, r, &body, 1024) {
-			return
-		}
-		if body.Seconds == nil || (*body.Seconds != 0 && *body.Seconds != 1800 && *body.Seconds != 3600 && *body.Seconds != 14400) {
-			failure(w, 400, "Choose a keep-awake duration.")
-			return
-		}
-		if err := a.chats.KeepAwake(r.Context(), r.PathValue("id"), *body.Seconds); err != nil {
-			chatError(w, err)
-			return
-		}
-		jsonResponse(w, 200, map[string]bool{"ok": true})
-	})
 	for _, action := range []string{"interrupt", "stop", "wake"} {
 		mux.HandleFunc("POST /api/chats/{id}/"+action, func(w http.ResponseWriter, r *http.Request) {
 			if a.chats == nil {
