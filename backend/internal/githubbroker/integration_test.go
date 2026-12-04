@@ -358,7 +358,7 @@ func TestCheckoutDocker(t *testing.T) {
 		t.Log("Live private repository: container clone, resolved/stored main SHA, gh metadata and fetch passed; no GitHub writes")
 	} else {
 		run("printf local > local.txt && git add local.txt && git commit -m local && git push -u origin HEAD")
-		run("gh pr create --draft --base main --head " + quote("flora/"+chat.ID) + " --title fixture --body fixture")
+		run("gh pr create --draft --base main --head " + quote("flora/"+chat.PublicID) + " --title fixture --body fixture")
 		if mutations.Load() != 1 {
 			t.Fatal("stock gh did not create one fixture draft PR")
 		}

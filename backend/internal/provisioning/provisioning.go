@@ -519,13 +519,13 @@ func containerName(chatID string) string { return "flora-chat-" + chatID }
 // silently adopted, used, or stopped.
 func validateOwned(info docker.ContainerInfo, chat storage.Chat, paths storage.Paths, imageID string) error {
 	if info.Name != "/"+containerName(chat.ID) {
-		return fmt.Errorf("provisioning: container name %q does not match chat %s", info.Name, chat.ID)
+		return errors.New("provisioning: container does not belong to this chat; refusing access")
 	}
 	if info.Config.Labels[labelManaged] != "true" || info.Config.Labels[labelChatID] != chat.ID {
-		return fmt.Errorf("provisioning: container %s lacks this chat's ownership labels; refusing access", info.Name)
+		return errors.New("provisioning: container lacks this chat's ownership labels; refusing access")
 	}
 	if info.Image != imageID {
-		return fmt.Errorf("provisioning: container %s runs image %s, expected %s; refusing access", info.Name, info.Image, imageID)
+		return errors.New("provisioning: container does not use the expected image; refusing access")
 	}
 	want := map[string]bool{
 		paths.Workspace + ":/workspace":     false,
@@ -533,13 +533,13 @@ func validateOwned(info docker.ContainerInfo, chat storage.Chat, paths storage.P
 	}
 	for _, bind := range info.HostConfig.Binds {
 		if _, ok := want[bind]; !ok {
-			return fmt.Errorf("provisioning: container %s has unexpected mount %q; refusing access", info.Name, bind)
+			return errors.New("provisioning: container has an unexpected mount; refusing access")
 		}
 		want[bind] = true
 	}
-	for bind, seen := range want {
+	for _, seen := range want {
 		if !seen {
-			return fmt.Errorf("provisioning: container %s is missing mount %q; refusing access", info.Name, bind)
+			return errors.New("provisioning: container is missing a required mount; refusing access")
 		}
 	}
 	return nil

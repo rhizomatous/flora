@@ -43,6 +43,9 @@ func TestCheckoutPersistenceBeforeReleaseAndRetry(t *testing.T) {
 		}
 		if strings.Contains(script, "git clone") || strings.Contains(script, "clone --no-checkout") {
 			clones++
+			if !strings.Contains(script, "checkout -B "+quote("flora/"+chat.PublicID)) || strings.Contains(script, chat.ID) {
+				t.Fatal("checkout branch must use the public chat reference", script)
+			}
 			io.WriteString(out, resolved+"\n")
 		} else if strings.Contains(script, "git cat-file") {
 			if strings.Contains(script, "fetch") || strings.Contains(script, "checkout -B") {
@@ -223,6 +226,11 @@ func TestCheckoutCoreCountsAndExtraMaterialization(t *testing.T) {
 			}
 			if _, err := a.Materialize(ctx, chat.ID, "octo/extra"); err != nil {
 				t.Fatal(err)
+			}
+			for _, script := range scripts {
+				if strings.Contains(script, "clone --single-branch") && (!strings.Contains(script, "checkout -b "+quote("flora/"+chat.PublicID)) || strings.Contains(script, chat.ID)) {
+					t.Fatal("core and extra branches must use the public chat reference", script)
+				}
 			}
 			saved, _ = s.Chat(ctx, chat.ID)
 			if len(saved.StartingCommits) != count+1 {

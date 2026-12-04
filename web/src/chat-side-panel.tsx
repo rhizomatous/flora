@@ -234,12 +234,7 @@ export function ChatSidePanel({
                 keepMounted
                 className="chat-view-panel flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
               >
-                <PullOverview
-                  pull={pull}
-                  chatID={chatID}
-                  chatTitle={chatTitle}
-                  error={pulls?.error ?? ""}
-                />
+                <PullOverview pull={pull} chatTitle={chatTitle} error={pulls?.error ?? ""} />
               </TabsContent>
             ))}
             {diffOpen && (

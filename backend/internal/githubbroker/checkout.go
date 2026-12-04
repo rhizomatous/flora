@@ -219,7 +219,7 @@ func (a *Access) checkoutOne(ctx context.Context, chat storage.Chat, r storage.R
 		script += "if [ ! -e " + quote(path) + " ]; then\n" +
 			"tmp=$(mktemp -d /workspace/.flora-clone.XXXXXXXX)\ntrap 'rm -rf -- \"$tmp\"' EXIT\n" +
 			"git -c http.followRedirects=false clone --single-branch --branch " + quote(r.BaseBranch) + " " + quote(url) + " \"$tmp\" >&2\n" +
-			"git -C \"$tmp\" checkout -b " + quote("flora/"+chat.ID) + " >&2\n" +
+			"git -C \"$tmp\" checkout -b " + quote("flora/"+chat.PublicID) + " >&2\n" +
 			"git -C \"$tmp\" rev-parse HEAD > \"$tmp/.git/flora-starting-commit\"\n" +
 			"mkdir -p " + quote(filepath.Dir(path)) + "\nmv -- \"$tmp\" " + quote(path) + "\ntrap - EXIT\nfi\n"
 	}
@@ -235,7 +235,7 @@ func (a *Access) checkoutOne(ctx context.Context, chat storage.Chat, r storage.R
 			"if [ ! -d .git ]; then git -c http.followRedirects=false clone --no-checkout --single-branch --branch " + quote(r.BaseBranch) + " " + quote(url) + " . >&2; fi\n" +
 			"git -c http.followRedirects=false fetch --no-tags origin " + quote("+refs/heads/"+r.BaseBranch+":refs/remotes/origin/"+r.BaseBranch) + " >&2\n" +
 			"sha=$(git rev-parse --verify 'FETCH_HEAD^{commit}')\n" +
-			"git checkout -B " + quote("flora/"+chat.ID) + " \"$sha\" >&2\n" +
+			"git checkout -B " + quote("flora/"+chat.PublicID) + " \"$sha\" >&2\n" +
 			"printf '%s\\n' \"$sha\" > .git/flora-starting-commit.tmp\nmv .git/flora-starting-commit.tmp .git/flora-starting-commit\nfi\n" +
 			"sha=$(cat .git/flora-starting-commit)\ngit cat-file -e \"$sha^{commit}\"\nprintf '%s\\n' \"$sha\"\n"
 	}
