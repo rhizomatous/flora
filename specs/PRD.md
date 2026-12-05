@@ -44,15 +44,15 @@ Flora is inspired by autonomous coding agents like [Google Jules](https://jules.
 
 2.1 Flora shall provide a Linux container with OpenCode, Git, and the GitHub CLI installed.
 
-2.2 Setup and agent commands shall be able to install system packages, tools, and dependencies inside the machine using passwordless sudo. This makes it possible for users to develop using any language, framework, or dev tool of their choice.
+2.2 Setup and agent commands shall be able to install system packages, tools, and dependencies inside the container using passwordless sudo. This makes it possible for users to develop using any language, framework, or dev tool of their choice.
 
-2.3 Setup shall run once per machine before OpenCode starts, with a configurable timeout and visible output and exit status. Failure or timeout shall block agent startup; diagnostic output shall be retained and setup may be retried.
+2.3 Setup shall run once per container before OpenCode starts, with a configurable timeout and visible output and exit status. Failure or timeout shall block agent startup; diagnostic output shall be retained and setup may be retried.
 
-2.4 The agent shall execute commands and edit files within the machine without requiring per-action approval.
+2.4 The agent shall execute commands and edit files within the agent container without requiring per-action approval.
 
 2.5 The agent shall have a system prompt instructing it of its identity as Flora and any behavioral guidelines and tool pointers necessary for proper function.
 
-2.6 Flora shall enforce a configurable limit on running machines. When capacity is full, requests to start another machine shall be rejected with an explanation.
+2.6 Flora shall enforce a configurable limit on running agent containers. When capacity is full, requests to start another container shall be rejected with an explanation.
 
 ### 2. Projects
 
@@ -60,7 +60,7 @@ Flora is inspired by autonomous coding agents like [Google Jules](https://jules.
 
 2.2 Flora shall support several independent projects at the same time.
 
-2.3 Each of a project's repositories shall be designated "core" or "extra". Core repositories are automatically downloaded on machine start. Extra repositories are fetched at will.
+2.3 Each of a project's repositories shall be designated "core" or "extra". Core repositories are automatically downloaded on container start. Extra repositories are fetched at will.
 
 2.4 Each chat shall record its starting commit, environment image identity, and agent harness version.
 
@@ -90,7 +90,7 @@ Flora is inspired by autonomous coding agents like [Google Jules](https://jules.
 
 ### 4. Isolation and execution control
 
-4.1 Each chat shall have its own machine and an independent repository workspace within that machine. Concurrently running chats shall not share writable repository metadata, agent state, or workspace files.
+4.1 Each chat shall have its own container and an independent repository workspace within that container. Concurrently running chats shall not share writable repository metadata, agent state, or workspace files.
 
 4.2 Containers shall run without privileged mode, the host Docker socket, host namespaces, host devices, or access to other chats' storage. Docker shall enforce configurable CPU, memory, and process-count limits.
 
@@ -102,7 +102,7 @@ Flora is inspired by autonomous coding agents like [Google Jules](https://jules.
 
 4.6 A user shall be able to interrupt the agent's current execution without stopping its machine. After interruption is confirmed, sending another message shall start new work using the existing context.
 
-4.7 Flora shall stop an agent's machine if the agent remains active beyond a configurable time limit.
+4.7 Flora shall stop an agent's container if the agent remains active beyond a configurable time limit.
 
 4.8 Agent containers shall have unrestricted outbound network access, subject to the host’s network configuration.
 
@@ -119,7 +119,7 @@ Flora is inspired by autonomous coding agents like [Google Jules](https://jules.
 
 ### 6. Review and pull requests
 
-6.1 Flora shall provide a Changes view comparing the chat's current working files against its recorded starting commit, including committed and uncommitted changes. Flora shall refresh the view while the machine runs and retain only the latest successful changed-file list and diff, so review remains available after the machine stops or is removed. Files whose contents cannot be displayed, such as binaries, shall still be listed.
+6.1 Flora shall provide a Changes view comparing the chat's current working files against its recorded starting commit, including committed and uncommitted changes. Flora shall refresh the view while the container runs and retain only the latest successful changed-file list and diff, so review remains available after the container stops or is removed. Files whose contents cannot be displayed, such as binaries, shall still be listed.
 
 6.2 A user shall be able to ask the agent to commit and push the chat's changes and open a draft GitHub pull request against the project's repository. This shall be handled through the normal OpenCode mechanisms.
 
@@ -191,10 +191,10 @@ Out of scope for the initial release:
 
 **Chat:** A persistent work session with an agent, with its own repository workspace, machine, and OpenCode session. Work in a chat may span multiple branches and pull requests. A chat occurs in a project.
 
-**Agent harness:** The software Flora uses to manage model interactions, chat context, coding tools, and agent execution inside each chat’s machine. In this case, OpenCode.
+**Agent harness:** The software Flora uses to manage model interactions, conversation context, coding tools, and agent execution inside each chat’s container. In this case, OpenCode.
 
-**Core repository:** A project repository automatically downloaded when a chat’s machine starts.
+**Core repository:** A project repository automatically downloaded when a chat’s container starts.
 
-**Extra repository:** A project repository fetched on demand rather than automatically downloaded when a chat’s machine starts.
+**Extra repository:** A project repository fetched on demand rather than automatically downloaded when a chat’s container starts.
 
-**Setup command:** An optional project-configured command run during machine setup, before OpenCode starts. This is used to set up project-specific developer tooling.
+**Setup command:** An optional project-configured command run during container setup, before OpenCode starts. This is used to set up project-specific developer tooling.
