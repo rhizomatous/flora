@@ -276,15 +276,22 @@ export function chatPreview(): Plugin {
       json(res, { chat, state: checkModes.get(chat) ?? "saved" });
       return;
     }
-    if (url.pathname === "/__preview/control" && req.method === "POST") {
+    if (url.pathname === "/__preview/control" && (req.method === "POST" || req.method === "GET")) {
       const action = url.searchParams.get("action");
       const id = url.searchParams.get("chat") ?? "working";
       const state = playback.get(id);
-      if (!state || !["restart", "play", "pause"].includes(action ?? "")) {
+      if (
+        !state ||
+        (req.method === "POST" && !["restart", "play", "pause"].includes(action ?? ""))
+      ) {
         json(res, { error: "Unknown preview chat or action." }, 400);
         return;
       }
       index(id);
+      if (req.method === "GET") {
+        json(res, { playing: state.playing, checks: checkModes.get(id) ?? "saved" });
+        return;
+      }
       if (action === "restart") {
         state.frameIndex = 0;
         state.frames = replayFrames(present(scenarios.find((s) => s.id === id)).frames);
