@@ -126,7 +126,7 @@ func (s *Service) CreateShell(ctx context.Context, id string) (storage.Shell, er
 	}
 	endpoint, err := s.provisioner.Endpoint(ctx, id)
 	if err != nil {
-		return storage.Shell{}, &ControlError{Reason: "Wake the saved machine before opening a shell. Missing containers must be restored."}
+		return storage.Shell{}, &ControlError{Reason: "Wake the saved machine before opening a shell. Missing machines must be restored."}
 	}
 	rt := newRuntime(endpoint)
 	defer rt.client.CloseIdleConnections()

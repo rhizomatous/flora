@@ -11,12 +11,12 @@ test("settings pages preserve concurrent edits, units, and failed drafts", async
   await page.getByRole("link", { name: "Chat defaults", exact: true }).click();
   const save = page.getByRole("button", { name: "Save", exact: true });
   await expect(save).toBeDisabled();
-  await expect(page.getByLabel("Memory per chat", { exact: true })).toHaveValue("8");
-  await expect(page.getByLabel("Memory per chat unit", { exact: true })).toHaveValue("1073741824");
+  await expect(page.getByLabel("Memory per machine", { exact: true })).toHaveValue("8");
+  await expect(page.getByLabel("Memory per machine unit", { exact: true })).toHaveValue("1073741824");
   await expect(page.getByLabel("Setup timeout", { exact: true })).toHaveValue("10");
-  await page.getByLabel("CPUs per chat", { exact: true }).fill("3.5");
-  await page.getByLabel("Memory per chat unit", { exact: true }).selectOption("1048576");
-  await expect(page.getByLabel("Memory per chat", { exact: true })).toHaveValue("8192");
+  await page.getByLabel("CPUs per machine", { exact: true }).fill("3.5");
+  await page.getByLabel("Memory per machine unit", { exact: true }).selectOption("1048576");
+  await expect(page.getByLabel("Memory per machine", { exact: true })).toHaveValue("8192");
   await page.getByLabel("Setup timeout", { exact: true }).fill("2.5");
   const other = await page.context().newPage();
   await other.goto(`${backend.url}/#settings/chats`);
@@ -29,7 +29,7 @@ test("settings pages preserve concurrent edits, units, and failed drafts", async
   }));
   await save.click();
   await expect(page.getByRole("alert")).toContainText("Storage unavailable");
-  await expect(page.getByLabel("CPUs per chat", { exact: true })).toHaveValue("3.5");
+  await expect(page.getByLabel("CPUs per machine", { exact: true })).toHaveValue("3.5");
   await expect(save).toBeEnabled();
   await page.unroute("**/api/settings/preferences");
   await save.click();
@@ -39,12 +39,12 @@ test("settings pages preserve concurrent edits, units, and failed drafts", async
   expect(saved).toMatchObject({ cpus: 3.5, memoryBytes: 8 * 1024 ** 3, setupSeconds: 150, authorName: "Changed in another tab", messageBytes: 128 * 1024, inlineDiffBytes: 1024 ** 2 });
   await expect(page.getByLabel("Git author name", { exact: true })).toHaveValue("Changed in another tab");
   await page.getByRole("button", { name: "Advanced", exact: true }).click();
-  await page.getByLabel("Processes per chat", { exact: true }).fill("1024");
+  await page.getByLabel("Processes per machine", { exact: true }).fill("1024");
   await page.getByRole("button", { name: "Advanced", exact: true }).click();
   await save.click();
   await expect(save).toBeDisabled();
   await page.getByRole("button", { name: "Advanced", exact: true }).click();
-  await expect(page.getByLabel("Processes per chat", { exact: true })).toHaveValue("1024");
+  await expect(page.getByLabel("Processes per machine", { exact: true })).toHaveValue("1024");
   await page.goto("/#settings/security");
   await expect(page.getByLabel("Session duration", { exact: true })).toHaveValue("7");
   await page.getByLabel("Session duration", { exact: true }).fill("0");
@@ -82,7 +82,7 @@ test("focused settings pages fit both themes and viewport sizes", async ({ page 
         await expect(page.getByText("Account recovery", { exact: true })).toHaveCount(0);
         if (path === "settings/chats") {
           const x = await page.getByRole("heading", { name: "Resources", exact: true }).evaluate((node) => node.getBoundingClientRect().x);
-          for (const label of ["Git author", "CPUs per chat", "Memory per chat"]) {
+          for (const label of ["Git author", "CPUs per machine", "Memory per machine"]) {
             const element = label === "Git author" ? page.getByRole("heading", { name: label, exact: true }) : page.locator("label").filter({ hasText: label });
             expect(Math.abs(await element.evaluate((node) => node.getBoundingClientRect().x) - x)).toBeLessThanOrEqual(1);
           }

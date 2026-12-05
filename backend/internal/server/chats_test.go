@@ -389,7 +389,7 @@ func TestMissingChatServiceExplainsServerConfiguration(t *testing.T) {
 			r.AddCookie(&http.Cookie{Name: cookieName, Value: token})
 			w := httptest.NewRecorder()
 			handler.ServeHTTP(w, r)
-			if w.Code != http.StatusServiceUnavailable || !strings.Contains(w.Body.String(), "no chat execution service") || !strings.Contains(w.Body.String(), "startup logs") {
+			if w.Code != http.StatusServiceUnavailable || !strings.Contains(w.Body.String(), "no agent service") || !strings.Contains(w.Body.String(), "startup logs") {
 				t.Fatalf("missing service response: %d %s", w.Code, w.Body.String())
 			}
 		})

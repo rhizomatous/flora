@@ -54,7 +54,7 @@ func (m *Manager) Runtime(ctx context.Context, id string) (RuntimeState, error) 
 		return r, nil
 	}
 	if err := m.validateOwned(info, c, paths, image.ID); err != nil {
-		r.CollectionError = "Container identity could not be verified."
+		r.CollectionError = "Machine identity could not be verified."
 		return r, nil
 	}
 	switch info.State.Status {
@@ -82,7 +82,7 @@ func (m *Manager) Runtime(ctx context.Context, id string) (RuntimeState, error) 
 				r.CollectionError = "Could not collect measured usage. Machine state is from Docker inspection."
 			}
 		} else {
-			r.CollectionError = "Measured usage is unavailable from this runtime."
+			r.CollectionError = "Measured machine usage is unavailable."
 		}
 	}
 	return r, nil

@@ -846,7 +846,7 @@ function ChatDetail({
       <MessageScrollerProvider autoScroll>
         <AutomationRunJump messageID={runMessageID} />
         <MessageScroller className="-mx-4 w-auto flex-1 sm:-mx-8">
-          <MessageScrollerViewport aria-label="Conversation" className="chat-transcript-viewport">
+          <MessageScrollerViewport aria-label="Chat messages" className="chat-transcript-viewport">
             <MessageScrollerContent className="mx-auto w-full max-w-[900px] gap-4 px-4 py-4">
               {disconnected && <Alert role="status">Disconnected. Reconnecting…</Alert>}
               {activity.some((row) => row.ChatID === id && row.Kind === "capture.gap") && (

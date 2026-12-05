@@ -28,12 +28,12 @@ test("preview navigation and pauseable chat replay", async ({ page }) => {
     await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
     await expect(
       page
-        .getByRole("region", { name: "Conversation", exact: true })
+        .getByRole("region", { name: "Chat messages", exact: true })
         .getByRole("link", { name: new RegExp(pull) }),
     ).toBeVisible();
     if (id === "pagination") {
       const originalPull = page
-        .getByRole("region", { name: "Conversation", exact: true })
+        .getByRole("region", { name: "Chat messages", exact: true })
         .getByRole("link", { name: /#18 Closed/ });
       await expect(originalPull).toHaveCount(2);
       await expect(originalPull.last()).toBeVisible();

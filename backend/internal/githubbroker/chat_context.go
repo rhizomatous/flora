@@ -32,7 +32,7 @@ func (b *Broker) readChat(w http.ResponseWriter, r *http.Request, reader, creden
 	}
 	page, err := b.store.ReadReferencedChat(r.Context(), reader, target, before)
 	if err != nil {
-		http.Error(w, "Chat is missing or was not referenced in this conversation", 404)
+		http.Error(w, "Chat is missing or was not referenced in this chat", 404)
 		return
 	}
 	c, err := b.store.Chat(r.Context(), target)

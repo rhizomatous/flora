@@ -167,7 +167,7 @@ export function Composer({
       disabled={disabled}
       onClick={onInterrupt}
       aria-label="Interrupt"
-      title="Interrupt work and keep the container running"
+      title="Interrupt work and keep the machine running"
     >
       <SquareIcon />
     </Button>

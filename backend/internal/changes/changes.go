@@ -106,7 +106,7 @@ func quote(v string) string { return "'" + strings.ReplaceAll(v, "'", "'\"'\"'")
 
 var hash = regexp.MustCompile(`^(?:[0-9a-f]{40}|[0-9a-f]{64})$`)
 var errCapture = errors.New("Changes could not be refreshed. The last successful review is retained. Check Docker and the repository, then retry.")
-var errStopped = errors.New("The container is stopped or removed. The last successful review is retained.")
+var errStopped = errors.New("The machine is stopped or removed. The last successful review is retained.")
 
 type limitedBuffer struct {
 	bytes.Buffer

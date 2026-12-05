@@ -50,7 +50,7 @@ export function ChatTurnNavigation({ rows }: { rows: TranscriptRow[] }) {
   if (turns.length < 2) return null;
   return (
     <nav
-      aria-label="Conversation turns"
+      aria-label="Chat turns"
       className="chat-turn-navigation absolute start-2 top-1/2 flex max-h-[60%] -translate-y-1/2 [scrollbar-width:none] flex-col overflow-y-auto p-0.5 max-[560px]:px-0"
     >
       {turns.map((turn, index) => (

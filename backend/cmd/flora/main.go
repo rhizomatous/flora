@@ -33,7 +33,7 @@ func main() {
 	agentImage := flag.String("agent-image", releaseImage, "required pinned Flora agent image reference (embedded in release builds)")
 	agentDigest := flag.String("agent-image-digest", "", "recorded name@sha256 image identity (defaults to agent-image)")
 	agentID := flag.String("agent-image-id", "", "expected sha256 content ID, required for a local image tag")
-	maxRunning := flag.Int("max-running", provisioning.DefaultMaxRunning, "maximum running chat containers, including idle; lowering it does not stop existing containers")
+	maxRunning := flag.Int("max-running", provisioning.DefaultMaxRunning, "maximum running machines, including idle; lowering it does not stop existing machines")
 	dockerSocket := flag.String("docker-socket", docker.DefaultSocket, "Docker Engine socket on this host")
 	keyFile := flag.String("credential-key-file", "", "private encryption key file outside data-dir (defaults to data-dir.key)")
 	rotateKey := flag.String("rotate-credential-key-to", "", "offline: re-encrypt credentials using this separate key file, then exit")

@@ -641,7 +641,7 @@ export function Projects({
             </Collapsible>
             {!embedded && (
               <Text tone="muted" id="setup-help">
-                Runs inside the chat container before the agent starts.
+                Runs inside the machine before the agent starts.
               </Text>
             )}
           </FieldSet>

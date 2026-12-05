@@ -46,7 +46,7 @@ func chatError(w http.ResponseWriter, err error) {
 	case errors.Is(err, storage.ErrInvalid):
 		failure(w, 400, "Provide a request identity and nonempty UTF-8 message within the message size limit. Titles must be 1 to 200 bytes.")
 	default:
-		failure(w, 503, "Chat runtime or storage unavailable. Check runtime configuration, Docker and saved activity.")
+		failure(w, 503, "Agent service or storage unavailable. Check agent configuration, Docker and saved activity.")
 	}
 }
 
