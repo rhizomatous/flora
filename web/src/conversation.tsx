@@ -154,7 +154,7 @@ export function ConversationMessage({
               type="button"
               variant="ghost"
               size="xs"
-              className={`w-fit text-xs text-muted-foreground md:pointer-events-none md:absolute md:top-0 md:z-10 md:-translate-y-1/2 md:border md:border-border md:bg-surface-overlay md:opacity-0 md:shadow-xs md:group-focus-within:pointer-events-auto md:group-focus-within:opacity-100 md:group-hover:pointer-events-auto md:group-hover:opacity-100 ${m.Role === "user" ? "md:right-2" : "md:right-0"}`}
+              className="w-fit text-xs text-muted-foreground focus-visible:ring-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring md:pointer-events-none md:opacity-0 md:group-focus-within:pointer-events-auto md:group-focus-within:opacity-100 md:group-hover:pointer-events-auto md:group-hover:opacity-100"
               onClick={() => {
                 void copy();
               }}

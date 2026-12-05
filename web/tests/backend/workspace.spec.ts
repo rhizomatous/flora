@@ -93,6 +93,7 @@ test("highlighted Nix source, numbered lines, icons, and keyboard folder navigat
 });
 
 test("narrow main canvas tabs preserve drafts and independent file tabs", async ({ page, backend }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await logIn(page);
   await page.goto(`${backend.url}/#chats/${await publicChatID(page, backend.otherChatID)}`);
   const draft = page.getByLabel("Follow-up", { exact: true });
@@ -103,6 +104,7 @@ test("narrow main canvas tabs preserve drafts and independent file tabs", async 
   await page.getByRole("button", { name: "navigation.ts", exact: true }).click();
   await expect(page.getByLabel("File contents")).toBeVisible();
   await assertFitsPhone(page);
+  await expect(page.getByRole("button", { name: "Menu", exact: true })).toHaveAttribute("aria-expanded", "false");
   await expect(page.getByRole("tab", { name: "core/src/navigation.ts", exact: true })).toBeInViewport({ratio:1});
   await page.getByRole("tab", { name: "Files", exact: true }).click();
   await expect(page.getByRole("button", { name: "navigation.ts", exact: true })).toBeVisible();
