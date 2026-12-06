@@ -100,7 +100,7 @@ export function Changes({ chatID, onExpired }: { chatID: string; onExpired: () =
       {snapshot === null && <Text className="mt-3">No successful review saved yet.</Text>}
       {snapshot && (
         <>
-          <div className="diff-toolbar relative z-10 flex min-h-9 shrink-0 items-center gap-1 border-b border-border bg-surface-canvas px-3 py-1 shadow-md">
+          <div className="diff-toolbar flex min-h-9 shrink-0 items-center gap-1 border-b border-border px-3 py-1">
             <div
               className="flex w-fit items-center gap-2.5 text-xs text-muted-foreground"
               aria-label="Change summary"
