@@ -30,12 +30,10 @@ const statuses = {
 
 export function PullOverview({
   pull,
-  chatID,
   chatTitle,
   error,
 }: {
   pull: Pull;
-  chatID: string;
   chatTitle: string;
   error: string;
 }) {
@@ -144,7 +142,7 @@ export function PullOverview({
             <MessageSquareIcon className="size-3.5" />
             Chat
           </dt>
-          <dd className="min-w-0 wrap-anywhere">{chatTitle || chatID}</dd>
+          <dd className="min-w-0 wrap-anywhere">{chatTitle || "Untitled chat"}</dd>
           <dt className="flex items-center gap-2 text-muted-foreground">
             <CircleDotIcon className="size-3.5" />
             Issues
