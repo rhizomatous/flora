@@ -117,7 +117,6 @@ test("New shell wakes the saved sleeping machine and keeps unavailable actions d
   await expect(page.getByText("Could not open a shell", {exact:true})).toBeVisible();
   await page.route("**/api/chats/*/runtime", route => route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "Machine state unavailable" }) }));
   await page.getByRole("button", { name: "Chat views", exact: true }).click();
-  await expect(menu.getByRole("menuitem", { name: /Keep awake/ })).toContainText("Unknown");
   await expect(menu.getByRole("menuitem", { name: "New shell", exact: true })).toBeDisabled();
   await expect(menu.getByRole("alert")).toHaveCount(0);
 });

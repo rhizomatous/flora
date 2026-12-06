@@ -81,7 +81,7 @@ test("panel preferences survive closing, chat navigation, and reload", async ({ 
   const base = process.env.FLORA_PREVIEW_URL ?? "http://127.0.0.1:5199";
   await page.goto(`${base}/#chats/${await publicChatID(page, "pagination")}`);
   await page.getByRole("button", { name: "Hide controls", exact: true }).click();
-  const rail = page.getByRole("navigation", { name: "Conversation turns" });
+  const rail = page.getByRole("navigation", { name: "Chat turns" });
   await expect(rail).toBeVisible();
   await page.getByRole("button", { name: "Open side panel" }).click();
   await expect(rail).toBeHidden();

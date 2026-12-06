@@ -54,7 +54,7 @@ test("chat creation, recovery, controls, and logout", async ({ page, context }) 
   await expect(page.locator('[data-slot="trace"]').first()).toBeVisible();
   await expect(page.locator('[data-slot="markdown"]').first()).toBeVisible();
   await expect(
-    page.getByLabel("Conversation").getByText("First browser prompt 🌸", { exact: true }),
+    page.getByLabel("Chat messages").getByText("First browser prompt 🌸", { exact: true }),
   ).toHaveCount(1);
   await page
     .getByRole("button", { name: /Work details|Worked for/ })
@@ -64,7 +64,7 @@ test("chat creation, recovery, controls, and logout", async ({ page, context }) 
     .getByRole("button", { name: /Running command.*completed/ })
     .first()
     .click();
-  assert.match(await page.getByLabel("Conversation").innerText(), /\/workspace/);
+  assert.match(await page.getByLabel("Chat messages").innerText(), /\/workspace/);
   assert.doesNotMatch(await page.locator("body").innerText(), /provider-test-secret/);
   await page.getByLabel("Follow-up", { exact: true }).fill("Continue in this workspace");
   await page.getByRole("button", { name: "Send message", exact: true }).click();
@@ -84,13 +84,13 @@ test("chat creation, recovery, controls, and logout", async ({ page, context }) 
   await page.reload();
   await page.getByText("Saved response 2", { exact: true }).waitFor();
   await expect(
-    page.getByLabel("Conversation").getByText("Saved response 2", { exact: true }),
+    page.getByLabel("Chat messages").getByText("Saved response 2", { exact: true }),
   ).toHaveCount(1);
   await page.getByRole("note").filter({ hasText: "transient output may be missing" }).waitFor();
   await page.getByLabel("Follow-up", { exact: true }).fill("interrupt control work");
   await page.getByRole("button", { name: "Send message", exact: true }).click();
   await page
-    .getByLabel("Conversation")
+    .getByLabel("Chat messages")
     .getByText("interrupt control work", { exact: true })
     .waitFor();
   await page.getByRole("button", { name: "Interrupt", exact: true }).click();
@@ -104,7 +104,7 @@ test("chat creation, recovery, controls, and logout", async ({ page, context }) 
   await page.getByText("Saved response 4", { exact: true }).waitFor();
   await page.getByLabel("Follow-up", { exact: true }).fill("stop control work");
   await page.getByRole("button", { name: "Send message", exact: true }).click();
-  await page.getByLabel("Conversation").getByText("stop control work", { exact: true }).waitFor();
+  await page.getByLabel("Chat messages").getByText("stop control work", { exact: true }).waitFor();
   await page.getByRole("button", { name: "More chat actions", exact: true }).click();
   await page.getByRole("menuitem", { name: "Stop machine", exact: true }).click();
   await page.getByRole("button", { name: "Resume", exact: true }).waitFor();
@@ -113,7 +113,7 @@ test("chat creation, recovery, controls, and logout", async ({ page, context }) 
   await page.getByRole("button", { name: "Resume", exact: true }).click();
   await page.getByText("Saved response 6", { exact: true }).waitFor();
   await expect(
-    page.getByLabel("Conversation").getByText("First browser prompt 🌸", { exact: true }),
+    page.getByLabel("Chat messages").getByText("First browser prompt 🌸", { exact: true }),
   ).toHaveCount(1);
   await assertFitsPhone(page);
   await page.getByRole("button", { name: "Menu", exact: true }).click();
@@ -127,9 +127,9 @@ test("chat creation, recovery, controls, and logout", async ({ page, context }) 
     await page.getByRole("button", { name: "Continuation unavailable", exact: true }).isDisabled(),
     true,
   );
-  assert.equal(await page.getByRole("button", { name: "Stop container", exact: true }).count(), 0);
+  assert.equal(await page.getByRole("button", { name: "Stop machine", exact: true }).count(), 0);
   await page
-    .getByLabel("Conversation")
+    .getByLabel("Chat messages")
     .getByText("Saved input from the missing container", { exact: true })
     .waitFor();
   assert.doesNotMatch(

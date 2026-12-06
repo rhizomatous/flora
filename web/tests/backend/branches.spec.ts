@@ -50,7 +50,7 @@ test("branch overrides keep drafts, defaults, and creation retries", async ({ pa
   await page.getByRole("menuitem", { name: "Flora workspace", exact: true }).click();
   await draft.fill("Work across repositories");
   await trigger.click();
-  await page.getByRole("menuitem", { name: "rhizomatous/florets develop · Project default", exact: true }).click();
+  await page.getByRole("menuitem", { name: "rhizomatous/florets develop (Project default)", exact: true }).click();
   await expect(page.getByRole("searchbox", { name: "Search branches" })).toBeFocused();
   await page.getByRole("menuitem", { name: "feature/branch-picker", exact: true }).click();
   await expect(trigger).toHaveAccessibleName("Base branches: 1 override");

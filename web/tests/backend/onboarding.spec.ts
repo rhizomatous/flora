@@ -11,9 +11,8 @@ test.describe("first run", () => {
     });
     async function captureStep(name: string) {
       await expect(page.getByRole("button", { name: "Log out", exact: true })).toBeEnabled();
-      const closeToasts = page.getByRole("button", { name: "Close toast", exact: true });
-      for (const button of await closeToasts.all()) await button.click();
-      await expect(closeToasts).toHaveCount(0);
+      await page.mouse.move(0, 0);
+      await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
       for (const width of [1280, 375]) {
         await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });
         for (const theme of ["dark", "light"]) {

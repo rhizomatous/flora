@@ -64,7 +64,7 @@ func TestChatAPIAuthenticationValidationAndReplay(t *testing.T) {
 	for _, route := range []struct{ method, path string }{
 		{"GET", "/api/folders"}, {"POST", "/api/folders"}, {"PATCH", "/api/folders/missing"}, {"DELETE", "/api/folders/missing"},
 		{"GET", "/api/notifications"}, {"POST", "/api/chats/read"},
-		{"GET", "/api/chats/missing/runtime"}, {"POST", "/api/chats/missing/wake"}, {"POST", "/api/chats/missing/keep-awake"},
+		{"GET", "/api/chats/missing/runtime"}, {"POST", "/api/chats/missing/wake"},
 		{"POST", "/api/chats/missing/interrupt"}, {"POST", "/api/chats/missing/stop"},
 		{"PATCH", "/api/chats/missing"}, {"GET", "/api/chats"}, {"GET", "/api/chats/missing/setup-log"}, {"HEAD", "/api/chats/missing/setup-log"}, {"GET", "/api/chats/missing"}, {"GET", "/api/chats/missing/events"}, {"GET", "/api/chats/missing/questions"}, {"POST", "/api/projects/" + project.ID + "/chats"}, {"POST", "/api/chats/missing/messages"}, {"POST", "/api/chats/missing/questions/question/reply"},
 	} {
@@ -389,7 +389,7 @@ func TestMissingChatServiceExplainsServerConfiguration(t *testing.T) {
 			r.AddCookie(&http.Cookie{Name: cookieName, Value: token})
 			w := httptest.NewRecorder()
 			handler.ServeHTTP(w, r)
-			if w.Code != http.StatusServiceUnavailable || !strings.Contains(w.Body.String(), "no chat execution service") || !strings.Contains(w.Body.String(), "startup logs") {
+			if w.Code != http.StatusServiceUnavailable || !strings.Contains(w.Body.String(), "no agent service") || !strings.Contains(w.Body.String(), "startup logs") {
 				t.Fatalf("missing service response: %d %s", w.Code, w.Body.String())
 			}
 		})

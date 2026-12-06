@@ -88,7 +88,7 @@ test("chat drafts, activity, and responsive layout", async ({ page }) => {
   );
   await page.goto(`${base}/#chats/${await publicChatID(page, "long")}`);
   await page.locator('[data-slot="markdown"]').first().waitFor();
-  const viewport = page.getByLabel("Conversation", { exact: true });
+  const viewport = page.getByLabel("Chat messages", { exact: true });
   await viewport.hover();
   await page.mouse.wheel(0, -10_000);
   await expect(page.getByRole("button", { name: "Jump to latest" })).toHaveAttribute(
@@ -116,6 +116,20 @@ test("shared composer stays compact and preserves drafts", async ({ page }) => {
     if (message.type() === "error") errors.push(message.text());
   });
   const base = process.env.FLORA_PREVIEW_URL ?? "http://127.0.0.1:5199";
+  await page.route("**/api/chats/*/runtime", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        state: "running",
+        observedAt: new Date().toISOString(),
+        cpuLimit: 2,
+        memoryLimit: 4 * 2 ** 30,
+        usage: null,
+        collectionError: "",
+      }),
+    }),
+  );
   for (const width of [1512, 390]) {
     await page.setViewportSize({ width, height: 844 });
     await page.goto(`${base}/#chats/new`);
@@ -128,7 +142,7 @@ test("shared composer stays compact and preserves drafts", async ({ page }) => {
     const send = await page
       .getByRole("button", { name: "Send message", exact: true })
       .boundingBox();
-    for (const name of [/^Model:/, /^Reasoning effort:/, "Chat actions"]) {
+    for (const name of [/^Model:/, /^Reasoning effort:/, "Machine"]) {
       const offsets = await page.getByRole("button", { name, exact: true }).evaluate((button) => {
         const label = button.querySelector(".florets-control-label")?.getBoundingClientRect();
         if (!label) throw new Error("Missing composer label");
@@ -153,6 +167,9 @@ test("shared composer stays compact and preserves drafts", async ({ page }) => {
     ).toBeEnabled();
     await page.keyboard.press("Escape");
     await expect(followUp).toHaveValue("Draft a follow-up");
+    await page.getByRole("button", { name: "Machine", exact: true }).click();
+    await expect(page.getByRole("menu").getByText("Machine", { exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Context usage", exact: true }).click();
     await expect(page.getByRole("progressbar", { name: "Context window used" })).toBeVisible();
     await page.keyboard.press("Escape");

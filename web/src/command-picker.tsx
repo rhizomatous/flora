@@ -65,9 +65,7 @@ export function CommandPicker({
         if (!controller.signal.aborted) {
           setCommands([]);
           setQuery(null);
-          toast.error(errorMessage(error, "Could not load commands."), {
-            toasterId: "chat-organization",
-          });
+          toast.error(errorMessage(error, "Could not load commands."));
         }
       }
     })();

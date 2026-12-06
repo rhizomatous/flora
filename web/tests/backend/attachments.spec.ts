@@ -42,7 +42,7 @@ test("attachments survive reload and an uncertain acceptance, and reopen after s
   await page.getByRole("radio", { name: /^Yes/u }).check();
   await page.getByRole("button", { name: "Answer and continue", exact: true }).click();
   await expect(page.getByText("Saved response 1", { exact: true })).toBeVisible();
-  const conversation = page.getByLabel("Conversation", { exact: true });
+  const conversation = page.getByLabel("Chat messages", { exact: true });
   await expect(conversation.getByRole("link", { name: "Open screenshot.png", exact: true })).toHaveCount(1);
   await expect(conversation.getByRole("link", { name: "Open requirements.md", exact: true })).toHaveCount(1);
   await expect(page.getByLabel("Draft attachments", { exact: true })).toHaveCount(0);

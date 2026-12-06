@@ -46,7 +46,7 @@ func chatError(w http.ResponseWriter, err error) {
 	case errors.Is(err, storage.ErrInvalid):
 		failure(w, 400, "Provide a request identity and nonempty UTF-8 message within the message size limit. Titles must be 1 to 200 bytes.")
 	default:
-		failure(w, 503, "Chat runtime or storage unavailable. Check runtime configuration, Docker and saved activity.")
+		failure(w, 503, "Agent service or storage unavailable. Check agent configuration, Docker and saved activity.")
 	}
 }
 
@@ -233,7 +233,7 @@ func (a *api) chatRoutes(mux *http.ServeMux) {
 			}
 			after = &cursor
 		}
-		events, cursor, err := store.Completions(r.Context(), after)
+		events, cursor, err := store.Notifications(r.Context(), after)
 		if err != nil {
 			chatError(w, err)
 			return
@@ -243,7 +243,13 @@ func (a *api) chatRoutes(mux *http.ServeMux) {
 			chatError(w, err)
 			return
 		}
-		jsonResponse(w, 200, map[string]any{"chats": a.chatViews(r.Context(), chats), "completions": events, "cursor": cursor})
+		completions := []storage.Activity{}
+		for _, event := range events {
+			if event.Kind == "turn.completed" {
+				completions = append(completions, event)
+			}
+		}
+		jsonResponse(w, 200, map[string]any{"chats": a.chatViews(r.Context(), chats), "completions": completions, "notifications": events, "cursor": cursor})
 	})
 	mux.HandleFunc("GET /api/chats/{id}/runtime", func(w http.ResponseWriter, r *http.Request) {
 		if a.chats == nil {
@@ -256,27 +262,6 @@ func (a *api) chatRoutes(mux *http.ServeMux) {
 			return
 		}
 		jsonResponse(w, 200, state)
-	})
-	mux.HandleFunc("POST /api/chats/{id}/keep-awake", func(w http.ResponseWriter, r *http.Request) {
-		if a.chats == nil {
-			failure(w, 503, chatServiceUnavailable)
-			return
-		}
-		var body struct {
-			Seconds *int `json:"seconds"`
-		}
-		if !decodeLimit(w, r, &body, 1024) {
-			return
-		}
-		if body.Seconds == nil || (*body.Seconds != 0 && *body.Seconds != 1800 && *body.Seconds != 3600 && *body.Seconds != 14400) {
-			failure(w, 400, "Choose a keep-awake duration.")
-			return
-		}
-		if err := a.chats.KeepAwake(r.Context(), r.PathValue("id"), *body.Seconds); err != nil {
-			chatError(w, err)
-			return
-		}
-		jsonResponse(w, 200, map[string]bool{"ok": true})
 	})
 	for _, action := range []string{"interrupt", "stop", "wake"} {
 		mux.HandleFunc("POST /api/chats/{id}/"+action, func(w http.ResponseWriter, r *http.Request) {

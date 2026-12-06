@@ -126,7 +126,7 @@ func (s *Service) CreateShell(ctx context.Context, id string) (storage.Shell, er
 	}
 	endpoint, err := s.provisioner.Endpoint(ctx, id)
 	if err != nil {
-		return storage.Shell{}, &ControlError{Reason: "Wake the saved machine before opening a shell. Missing containers must be restored."}
+		return storage.Shell{}, &ControlError{Reason: "Wake the saved machine before opening a shell. Missing machines must be restored."}
 	}
 	rt := newRuntime(endpoint)
 	defer rt.client.CloseIdleConnections()
@@ -206,8 +206,7 @@ func (s *Service) CloseShell(ctx context.Context, chatID, id string) error {
 	return storage.ErrNotFound
 }
 
-// Shell operations share the machine's existing idle lease. Terminal input and
-// output do not renew it; explicit stop and lease expiry terminate the PTYs.
+// ShellRequestTimeout bounds shell management requests to the running container.
 const ShellRequestTimeout = 10 * time.Second
 
 // shellCall bounds responses from the container, including list metadata and

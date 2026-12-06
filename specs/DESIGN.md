@@ -2,7 +2,7 @@
 
 ## Overview 
 
-Flora is an autonomous self-hosted coding agent. With Flora you can describe a task, let an agent work asynchronously, return to a persistent conversation, review changes, and request a draft pull request. If more details are needed, see [specs/PRD.md](specs/PRD.md).
+Flora is an autonomous self-hosted coding agent. With Flora you can describe a task, let an agent work asynchronously, return to a persistent chat, review changes, and request a draft pull request. If more details are needed, see [specs/PRD.md](specs/PRD.md).
 
 ## Brand
 
@@ -13,7 +13,7 @@ Friendly, quiet, capable. The app uses restrained greyscale surfaces, system typ
 ### Design Principles
 
 - Make execution state and saved work easy to understand.
-- Keep persistent conversations and review central to the workflow.
+- Keep persistent chats and review central to the workflow.
 - Favor simple, familiar controls.
 - Absolutely no decorative text. Only include text content that helps the user achieve their goal.
 
@@ -107,7 +107,7 @@ Madlib pickers use a distinct fill, compact consistent sizing, and no caret. Put
 
 TextareaPanel owns the surface and border around text entry and its footer. Put useful supporting controls in the footer, such as model selection or output format. Application-specific discovery, persistence, and execution behavior stays in Flora; share its UI across application screens.
 
-See the [composed settings example](../florets/docs/src/examples/upstream/settings-group.tsx) for wide and narrow layouts with long labels. [Automations](../web/src/automations.tsx) demonstrates the same components in a saved detail form.
+See the [composed settings example](../florets/docs/src/examples/components/settings-group.tsx) for wide and narrow layouts with long labels. [Automations](../web/src/automations.tsx) demonstrates the same components in a saved detail form.
 
 ## Interaction and copy
 

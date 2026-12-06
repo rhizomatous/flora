@@ -135,9 +135,9 @@ test("plus menu opens a full-width diff tab and preserves both views", async ({ 
   await expect(review.locator("summary").first()).toBeFocused();
   await expect(review.getByRole("button", { name: "Collapse all", exact: true })).toBeVisible();
   await expect(review.getByText("const limit = 20;", { exact: true })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Conversation", exact: true })).not.toBeVisible();
+  await expect(page.getByRole("region", { name: "Chat messages", exact: true })).not.toBeVisible();
   await chatTab.click();
-  await expect(page.getByRole("region", { name: "Conversation", exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Chat messages", exact: true })).toBeVisible();
   await expect(page.getByLabel("Follow-up", { exact: true })).toHaveValue("Keep this draft");
   await chatTab.press("ArrowRight");
   await expect(diffTab).toBeFocused();
@@ -165,7 +165,7 @@ test("plus menu opens a full-width diff tab and preserves both views", async ({ 
   await diffTab.hover();
   await page.getByRole("button", { name: "Close Diffs", exact: true }).click();
   await expect(diffTab).toHaveCount(0);
-  await expect(page.getByRole("region", { name: "Conversation", exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Chat messages", exact: true })).toBeVisible();
   await expect(page.getByLabel("Follow-up", { exact: true })).toHaveValue("Keep this draft");
 });
 

@@ -9,7 +9,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/rhizomatous/flora/backend/internal/chat"
 	"github.com/rhizomatous/flora/backend/internal/provisioning"
@@ -148,16 +147,8 @@ func TestShellOwnershipLifecycleAndBounds(t *testing.T) {
 	if w := call("POST", base, "{}", token, "https://flora.test"); w.Code != 409 {
 		t.Fatal("unbounded shells")
 	}
-	until := time.Now().Add(time.Hour)
-	if err := store.SetRuntimeLease(ctx, first.ID, until); err != nil {
-		t.Fatal(err)
-	}
 	if w := call("GET", base, "", token, "https://flora.test"); w.Code != 200 || !strings.Contains(w.Body.String(), `"count":8`) {
 		t.Fatal(w.Body.String())
-	}
-	savedUntil, err := store.RuntimeLease(ctx, first.ID)
-	if err != nil || !savedUntil.Equal(until) {
-		t.Fatal("shell extended lease")
 	}
 	for _, state := range []string{"unknown", "stopped", "missing"} {
 		p.state = state

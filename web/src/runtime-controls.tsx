@@ -6,10 +6,9 @@ import {
   DropdownMenuTrigger,
   DropdownMenuContent,
   DropdownMenuItem,
-  CloudIcon,
+  ServerIcon,
   PlayIcon,
   SquareIcon,
-  ClockIcon,
 } from "@flora/florets";
 
 import { useRuntime, type Runtime } from "./runtime-state";
@@ -63,7 +62,7 @@ export function RuntimeMenu({
       memory =
         runtime.memoryLimit === 0 ? "Memory uncapped" : `${bytes(runtime.memoryLimit)} memory`;
     }
-    summary = `Limits · ${cpu} · ${memory}`;
+    summary = `Limits: ${cpu}, ${memory}`;
   } else if (error) summary = "Machine state unavailable";
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
@@ -73,10 +72,10 @@ export function RuntimeMenu({
             variant="tertiary"
             size="compact"
             className="composer-up [&_[data-slot=dropdown-chevron]]:rotate-180"
-            aria-label={status ? "Workspace machine" : "Chat actions"}
+            aria-label={status ? "Workspace machine" : "Machine"}
           >
-            {!status && <CloudIcon />}
-            {!status && <span className="florets-control-label">Cloud</span>}
+            {!status && <ServerIcon />}
+            {!status && <span className="florets-control-label">Machine</span>}
             <span
               className={`size-[5px] rounded-full ${running ? "bg-green-500" : "bg-muted-foreground"}`}
             />
@@ -91,7 +90,7 @@ export function RuntimeMenu({
       >
         <div className="px-1.5 pt-1 pb-1.5 leading-5" aria-live="polite">
           <div className="flex items-center justify-between gap-3">
-            <span>Cloud machine</span>
+            <span>Machine</span>
             <span
               className="flex items-center gap-1.5 text-muted-foreground"
               title={
@@ -112,8 +111,8 @@ export function RuntimeMenu({
               className="mt-1 text-xs text-muted-foreground"
               title={`Sampled ${sample.sampledAt}. CPU time is cumulative. Disk is the writable layer, excluding workspace and runtime mounts.`}
             >
-              Used · CPU time {sample.cpuSeconds.toFixed(1)} s · Memory {bytes(sample.memoryBytes)}{" "}
-              · Disk layer {sample.diskBytes === null ? "unavailable" : bytes(sample.diskBytes)} ·{" "}
+              Used: CPU time {sample.cpuSeconds.toFixed(1)} s, Memory {bytes(sample.memoryBytes)},{" "}
+              Disk layer {sample.diskBytes === null ? "unavailable" : bytes(sample.diskBytes)},{" "}
               {age(sample.sampledAt)}
             </p>
           )}
@@ -149,48 +148,6 @@ export function RuntimeMenu({
         )}
       </DropdownMenuContent>
     </DropdownMenu>
-  );
-}
-
-/** Each label names the lease action; the expiry is reported as machine status. */
-export function KeepAwakeItem({
-  id,
-  open,
-  onSelect,
-}: {
-  id: string;
-  open: boolean;
-  onSelect: () => void;
-}) {
-  const { runtime, pending, error, now, act } = useRuntime(id, open);
-  const until = runtime?.keepAwakeUntil;
-  const active = until !== undefined && until !== null && new Date(until).getTime() > now;
-  let status = stateLabel(runtime, pending, error);
-  if (runtime?.state === "running") {
-    status = active
-      ? `Awake until ${new Date(until).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
-      : "Awake";
-  }
-  if (runtime?.state === "stopped") status = "Asleep";
-  return (
-    <DropdownMenuItem
-      value="keep-awake"
-      className="min-h-7 py-1"
-      disabled={!!pending || (!active && runtime?.state !== "running")}
-      onSelect={() => {
-        onSelect();
-        void act("keep-awake", active ? 0 : 14_400);
-      }}
-    >
-      <ClockIcon />
-      <span className="shrink-0">{active ? "Cancel keep-awake" : "Keep awake 4h"}</span>
-      <span className="ml-auto flex items-center gap-1.5 whitespace-nowrap text-muted-foreground">
-        <span
-          className={`size-[5px] rounded-full ${runtime?.state === "running" ? "bg-green-500" : "bg-muted-foreground"}`}
-        />
-        {status}
-      </span>
-    </DropdownMenuItem>
   );
 }
 

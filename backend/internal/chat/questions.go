@@ -119,7 +119,7 @@ func (s *Service) reconcileQuestions(ctx context.Context, chatID, sessionID stri
 		a.provisioner.EndActivity(a.containerID)
 	} else {
 		a.provisioner.BeginActivity(a.containerID)
-		status, reason = storage.Working, "Runtime no longer reports a pending question; checking turn progress"
+		status, reason = storage.Working, "Agent no longer reports a pending question; checking turn progress"
 	}
 	return len(next) > 0, s.transition(chatID, a.messageID, status, reason)
 }

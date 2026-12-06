@@ -4,8 +4,8 @@ A self-hosted autonomous coding agent. Describe a task, let the agent work, then
 return to review its changes and open a draft pull request.
 
 **Status:** authenticated projects and persistent browser chats with full activity,
-follow-ups, runtime questions, reconnectable saved events, and separate interrupt
-and container stop controls. Chat execution uses the pinned agent image and
+follow-ups, agent questions, reconnectable saved events, and separate interrupt
+and machine stop controls. Agent execution uses the pinned agent image and
 private host-side GitHub transport. Changes review retains committed and uncommitted
 diffs and verified PR links. Restart reconciliation reconnects to surviving work;
 failed execution requires explicit new input and is never automatically replayed.
@@ -134,8 +134,13 @@ See [credential storage and recovery](INSTALL.md#credential-storage-and-recovery
 for rotation, backup and lost-key limits. Never mount the storage
 directory or encryption key into agents.
 
-Open **Settings** for General, Security, Chat defaults, and
+Open **Settings** for Notifications, Security, Chat defaults, and
 System, alongside Connections, Models, MCP servers, and Projects.
+
+**Notifications** includes sound preview, a test notification, and system notifications
+for this browser. Chats notify you when work completes, fails, or requests your input.
+The chat list keeps unread and attention indicators without showing chat-event toasts.
+Flora must remain open to receive new notifications.
 
 Manage environment variables under **Projects → Edit settings → Environment variables**.
 New chats use the project’s variables and can add or override values for **This chat**.
@@ -143,24 +148,24 @@ New chats use the project’s variables and can add or override values for **Thi
 **Chat defaults** controls CPU, memory, setup timeout, and Git author, with process
 limits under Advanced. These values are saved with each new chat. Existing chat
 snapshots are unchanged, including on restart. Older chats keep the original defaults.
-**System** controls container capacity and the continuous-work limit. Capacity
-applies to future starts without stopping running containers. An explicit
+**System** controls machine capacity and the continuous-work limit. Capacity
+applies to future starts without stopping running machines. An explicit
 `-max-running` flag overrides the saved cap until removed and Flora restarted.
 The continuous-work limit applies to all active work at the next check.
 **Security** controls passkeys and session duration; duration changes affect new
-logins, never existing expiry times. **General** controls notification sound.
+logins, never existing expiry times.
 Message-size and inline-diff limits remain enforced by the backend.
 
 **Settings → System → Check dependencies** probes storage, Docker, the local agent image and credential
 metadata without generating model responses, pulling images or writing to GitHub.
 Successful metadata validation does not establish inference quota or repository
-write access. Setup and runtime failures remain visible in each chat's saved activity.
+write access. Setup and agent failures remain visible in each chat's saved activity.
 
 ### Automations
 
 Open **Automations** to schedule instructions for a project. Choose daily,
 weekdays, or selected weekdays, a local time and time zone, and either a fresh
-chat for each run or one dedicated chat that retains its workspace and conversation.
+chat for each run or one dedicated chat that retains its workspace and chat history.
 Run now starts real work, including while a schedule is paused. Pause prevents
 future scheduled runs; stop current work from its chat.
 
@@ -169,10 +174,10 @@ to each run in its chat. Overlapping runs are skipped. After downtime, Flora rec
 as skipped and moves to the next scheduled time, with a one-minute allowance
 for normal scheduling delays. Local
 times follow daylight saving changes: a nonexistent time is skipped, and a
-repeated time runs once. Flora must be running with its chat runtime configured.
+repeated time runs once. Flora must be running with its agent service configured.
 
-Completed automation containers stop after their changes are saved, freeing
-capacity while keeping their workspace and conversation for follow-ups. User
+Completed automation machines stop after their changes are saved, freeing
+capacity while keeping their workspace and chat history for follow-ups. User
 follow-ups prevent automatic cleanup from taking over that chat. Failed or waiting
 runs remain available for inspection and explicit recovery. Schedules and run
 records persist in SQLite; restarting Flora never resends a claimed run.
@@ -210,7 +215,7 @@ and a missing-file read in its temporary workspace. No existing OpenCode session
 or credentials are used. Update the image, SDK pin, and captures together when
 changing the runtime version.
 
-### Enable chat execution
+### Enable agent execution
 
 Build the pinned image as described in `agent/README.md`, then supply
 `-agent-image` with its digest-pinned reference. For a local build, also supply
@@ -240,19 +245,19 @@ does not prove runtime liveness after an application restart. Before delivering 
 follow-up, Flora checks that the existing runtime session is idle. An uncertain
 or busy runtime remains blocked until an explicit interrupt or container stop.
 
-**Interrupt current work** keeps the container running. Flora waits for terminal
-runtime parts, closes OpenCode's workspace resources including language-server
+**Interrupt current work** keeps the machine running. Flora waits for terminal
+OpenCode parts, closes OpenCode's workspace resources including language-server
 clients, and verifies that tool processes have exited before allowing new work.
 Language servers start again on demand in later work. Background jobs or custom
 services that survive resource shutdown can prevent confirmation. A service still
-starting during disposal may also survive and require a container stop. The chat
+starting during disposal may also survive and require a machine stop. The chat
 remains blocked until teardown is confirmed. Question replies are also blocked
 after capture has been abandoned, so they cannot restart unmonitored work. Interrupt during
-preparation requires a container stop because no runtime session exists to abort yet.
-**Stop container** frees capacity after Docker confirms the stop. Both controls
-preserve workspace, conversation, and saved activity. Send a new message to resume
-a stopped chat in the same container and session. Successful setup does not rerun,
-and the interrupted turn is never automatically replayed. Missing containers are
+preparation requires a machine stop because no OpenCode session exists to abort yet.
+**Stop machine** frees capacity after Docker confirms the stop. Both controls
+preserve workspace, chat history, and saved activity. Send a new message to resume
+a stopped chat in the same machine and OpenCode session. Successful setup does not rerun,
+and the interrupted turn is never automatically replayed. Missing machines are
 not automatically replaced.
 
 Setup progress uses bounded previews, capped at 1 MiB of saved progress plus a
@@ -402,8 +407,9 @@ examples run in isolated preview frames. The site supports light and dark themes
 and mobile navigation, and needs no backend. Import components from `@flora/florets`
 and the shared theme from `@flora/florets/styles.css`. The `@flora/florets/ai` entry
 point uses the same components and theme. `florets/components.json` records the
-Base UI/Nova registry configuration. `florets/docs/src/examples/upstream.json` records
-the source URLs and original source hashes for the imported example collections.
+Base UI/Nova registry configuration. Component demos live in
+`florets/docs/src/examples/components/`; `florets/docs/src/docs-data.ts` supplies their
+names and descriptions for navigation and search.
 Use `npm run docs:build` to produce a standalone static site in `florets/docs-dist/`,
 and `npm run docs:preview` to preview that build. Run `npm run docs:test` after building
 to check component rendering, keyboard navigation, and popup focus in Chromium.
@@ -448,10 +454,10 @@ The initial build downloads dependencies; it is not an offline Nix derivation.
 ## Context compaction
 
 Open Context in a chat's composer to choose an earlier token threshold or restore
-the runtime default. Choices are saved per chat and model, survive restart, and
+the agent default. Choices are saved per chat and model, survive restart, and
 apply to the next accepted message. Switching models uses that model's saved
-choice or its runtime default. Active work keeps its accepted setting. Subagents
-share the chat runtime's token reserve, so their threshold depends on their own
+choice or its agent default. Active work keeps its accepted setting. Subagents
+share the agent's token reserve, so their threshold depends on their own
 model's input limit.
 
 The pinned OpenCode 1.2.27 applies custom reserves only to models reporting an

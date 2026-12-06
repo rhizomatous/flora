@@ -496,7 +496,7 @@ func TestRecoveryDoesNotReplaceUnconfirmedControlWithTerminalResponse(t *testing
 	f := newFixture(t)
 	original, p, project := testService(t, f)
 	c, message := savedRecoveryTurn(t, original, project)
-	if err := original.Store.Transition(context.Background(), c.ID, message.ID, storage.Working, "Stopping container"); err != nil {
+	if err := original.Store.Transition(context.Background(), c.ID, message.ID, storage.Working, "Stopping machine"); err != nil {
 		t.Fatal(err)
 	}
 	f.mu.Lock()

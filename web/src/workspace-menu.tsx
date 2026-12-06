@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef } from "react";
 
 import {
   SidebarMenuButton,
@@ -10,7 +10,6 @@ import {
   DropdownMenuSeparator,
   Link2Icon,
   GearIcon,
-  SpeakerLoudIcon,
   ExitIcon,
   ChevronUpIcon,
   ClockIcon,
@@ -18,24 +17,8 @@ import {
   SparklesIcon,
 } from "@flora/florets";
 
-/** Keeps installation actions in one menu; sound activation stays inside the user's gesture. */
-export function WorkspaceMenu({
-  sound,
-  audio,
-  busy,
-  onLogout,
-}: {
-  sound: boolean;
-  audio: { ready: boolean; enable: () => Promise<void> };
-  busy: boolean;
-  onLogout: () => void;
-}) {
+export function WorkspaceMenu({ busy, onLogout }: { busy: boolean; onLogout: () => void }) {
   const navigated = useRef(false);
-  const [attemptedSound, setAttemptedSound] = useState(false);
-  async function enableSound() {
-    await audio.enable();
-    setAttemptedSound(true);
-  }
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger
@@ -121,25 +104,6 @@ export function WorkspaceMenu({
             navigated.current = window.location.hash !== "#mcps";
           }}
         />
-        {sound && (
-          <DropdownMenuItem
-            closeOnClick={false}
-            disabled={audio.ready}
-            onClick={(event) => {
-              event.preventDefault();
-              void enableSound();
-            }}
-          >
-            <SpeakerLoudIcon aria-hidden="true" />
-            {audio.ready ? "Sound enabled for this page" : "Enable notification sound"}
-          </DropdownMenuItem>
-        )}
-        {sound && attemptedSound && !audio.ready && (
-          <p role="status" className="px-2 py-1 text-xs text-muted-foreground">
-            Allow sound or autoplay in your browser, then try again. Completion toasts still appear.
-            Missed sounds are not replayed.
-          </p>
-        )}
         <DropdownMenuItem
           render={
             <a href="#usage">

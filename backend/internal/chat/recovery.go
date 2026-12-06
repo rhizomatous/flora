@@ -15,10 +15,10 @@ import (
 	"github.com/rhizomatous/flora/backend/internal/storage"
 )
 
-const uncertainRecovery = "Execution cannot be confirmed. The accepted message will not be resent. External effects may already have happened. Interrupt current work or stop the container before sending new input."
-const pendingRecoveryControl = "A previous execution control was not confirmed. Retry interrupt or stop the container before continuing. External effects may already have happened."
-const missingContainerRecovery = "The saved container is missing. Continuation is unavailable because Flora cannot recreate this container. Workspace files and saved history are retained. Output may be missing and external effects are uncertain. Prior actions will not be replayed."
-const idleConnectionUnavailable = "The container or OpenCode connection is unavailable. No turn is active. Workspace files and saved history are retained; new input is paused until the connection is restored or the container is stopped."
+const uncertainRecovery = "Execution cannot be confirmed. The accepted message will not be resent. External effects may already have happened. Interrupt current work or stop the machine before sending new input."
+const pendingRecoveryControl = "A previous execution control was not confirmed. Retry interrupt or stop the machine before continuing. External effects may already have happened."
+const missingContainerRecovery = "The saved machine is missing. Continuation is unavailable because Flora cannot recreate this machine. Workspace files and saved history are retained. Output may be missing and external effects are uncertain. Prior actions will not be replayed."
+const idleConnectionUnavailable = "The machine or OpenCode connection is unavailable. No turn is active. Workspace files and saved history are retained; new input is paused until the connection is restored or the machine is stopped."
 
 // ContinuationBlock reports a confirmed missing container, not a transient
 // inspection failure. Existing accepted requests remain available for lookup.
@@ -40,7 +40,7 @@ func (s *Service) ContinuationBlock(ctx context.Context, c storage.Chat) string 
 }
 
 func recoveryControlPending(reason string) bool {
-	for _, prefix := range []string{"Interrupting current work", "Stopping container", "Capture shutdown could not be confirmed.", "Runtime abort or tool teardown could not be confirmed.", "Runtime acceptance is uncertain.", "Preparation has no runtime session to interrupt.", "Container stop could not be confirmed.", pendingRecoveryControl} {
+	for _, prefix := range []string{"Interrupting current work", "Stopping machine", "Capture shutdown could not be confirmed.", "Agent abort or tool teardown could not be confirmed.", "Agent acceptance is uncertain.", "Preparation has no OpenCode session to interrupt.", "Machine stop could not be confirmed.", pendingRecoveryControl} {
 		if strings.HasPrefix(reason, prefix) {
 			return true
 		}
@@ -116,7 +116,7 @@ func (s *Service) reconcileChat(ctx context.Context, chatID string) error {
 			return s.Store.Transition(ctx, c.ID, "", storage.Waiting, idleConnectionUnavailable)
 		}
 		if err == nil && c.Status == storage.Waiting {
-			return s.Store.Transition(ctx, c.ID, "", storage.Idle, "Container connection restored; ready for new input")
+			return s.Store.Transition(ctx, c.ID, "", storage.Idle, "Machine connection restored; ready for new input")
 		}
 		return nil
 	}
@@ -140,7 +140,7 @@ func (s *Service) reconcileChat(ctx context.Context, chatID string) error {
 }
 
 func (s *Service) recoveryGap(ctx context.Context, chatID string) error {
-	return s.Store.AppendActivity(ctx, chatID, rand.Text(), "capture.gap", json.RawMessage(`{"reason":"Flora is reconnecting to existing execution. Runtime message and tool snapshots will be reconciled, but transient events during the disconnection cannot be recovered. No accepted message or action is replayed."}`))
+	return s.Store.AppendActivity(ctx, chatID, rand.Text(), "capture.gap", json.RawMessage(`{"reason":"Flora is reconnecting to existing execution. Agent message and tool snapshots will be reconciled, but transient events during the disconnection cannot be recovered. No accepted message or action is replayed."}`))
 }
 
 func (s *Service) observeRecovery(ctx context.Context, c storage.Chat) {
@@ -299,7 +299,7 @@ func (s *Service) observeRecovery(ctx context.Context, c storage.Chat) {
 					if err == nil && !waiting && (status == "" || status == "idle") && completed && runtimeID != "" {
 						target, reason := storage.Idle, "Reconnected and recovered the saved terminal response; ready for new input. Transient activity may be missing."
 						if failure || runtimeFailure.Load() {
-							target, reason = storage.Failed, "The recovered response reports a provider or runtime failure. Inspect saved activity before sending new input."
+							target, reason = storage.Failed, "The recovered response reports a provider or agent failure. Inspect saved activity before sending new input."
 						}
 						var saveErr error
 						if target == storage.Idle {

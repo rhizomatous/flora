@@ -43,7 +43,7 @@ func (p Preferences) Validate() error {
 		name            string
 		value, min, max int64
 	}{
-		{"Container cap", int64(p.MaxRunning), 1, 1000},
+		{"Machine cap", int64(p.MaxRunning), 1, 1000},
 		{"Memory bytes", p.MemoryBytes, 64 << 20, 1 << 40},
 		{"Process limit", p.PidsLimit, 16, 65536},
 		{"Setup timeout seconds", int64(p.SetupSeconds), 1, 86400},

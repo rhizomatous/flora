@@ -106,16 +106,15 @@ func (s *Service) Stop(ctx context.Context, chatID string) error {
 // EnforceTimeouts uses the same cancellation and admission ordering as an
 // explicit stop. Question waits are excluded by the provisioner's active clock.
 func (s *Service) EnforceTimeouts(ctx context.Context) error {
-	leaseErr := s.enforceLeases(ctx)
 	p, ok := s.provisioner.(interface{ ActivityExpired(string) bool })
 	if !ok {
-		return leaseErr
+		return nil
 	}
 	chats, err := s.Store.Chats(ctx)
 	if err != nil {
 		return err
 	}
-	failures := []error{leaseErr}
+	var failures []error
 	for _, c := range chats {
 		if p.ActivityExpired(c.ContainerID) {
 			if err := s.control(ctx, c.ID, true, true); err != nil {
@@ -152,20 +151,6 @@ func (s *Service) controlObserved(_ context.Context, observed storage.Chat, stop
 	}
 	if len(onlyIdle) > 0 && onlyIdle[0] && (c.Status != storage.Idle || c.ActiveMessageID != "" || c.UpdatedAt != observed.UpdatedAt) {
 		return storage.ErrStale
-	}
-	if len(onlyIdle) > 0 && onlyIdle[0] {
-		until, err := s.Store.RuntimeLease(ctx, chatID)
-		if err != nil {
-			return err
-		}
-		if until.After(time.Now()) {
-			return storage.ErrStale
-		}
-	}
-	if stop {
-		if err := s.Store.SetRuntimeLease(ctx, chatID, time.Time{}); err != nil {
-			return err
-		}
 	}
 	if stop && c.Status == storage.Stopped {
 		p, ok := s.provisioner.(interface {
@@ -218,10 +203,10 @@ func (s *Service) controlObserved(_ context.Context, observed storage.Chat, stop
 		return err
 	}
 	reason := "Interrupting current work"
-	failureReason := "Runtime abort or tool teardown could not be confirmed. Retry interrupt or stop the container."
+	failureReason := "Agent abort or tool teardown could not be confirmed. Retry interrupt or stop the machine."
 	if stop {
-		reason = "Stopping container"
-		failureReason = "Container stop could not be confirmed. Check Docker and retry Stop container."
+		reason = "Stopping machine"
+		failureReason = "Machine stop could not be confirmed. Check Docker and retry Stop machine."
 	}
 	if err := s.Store.Transition(ctx, chatID, c.ActiveMessageID, storage.Working, reason); err != nil {
 		return err
@@ -253,7 +238,7 @@ func (s *Service) controlObserved(_ context.Context, observed storage.Chat, stop
 			}
 			if readErr != nil || !linked {
 				err = errors.New("runtime admission is uncertain; stop the container before new work")
-				failureReason = "Runtime acceptance is uncertain. Stop the container before starting new work."
+				failureReason = "Agent acceptance is uncertain. Stop the machine before starting new work."
 			}
 		}
 		e, endpointErr := s.provisioner.Endpoint(ctx, chatID)
@@ -280,7 +265,7 @@ func (s *Service) controlObserved(_ context.Context, observed storage.Chat, stop
 		}
 	} else {
 		err = errors.New("preparation has no runtime session to abort; stop the container to confirm teardown")
-		failureReason = "Preparation has no runtime session to interrupt. Stop the container to confirm teardown."
+		failureReason = "Preparation has no OpenCode session to interrupt. Stop the machine to confirm teardown."
 	}
 	if err != nil {
 		reason := failureReason + " New messages and question replies remain blocked."
@@ -291,10 +276,10 @@ func (s *Service) controlObserved(_ context.Context, observed storage.Chat, stop
 	}
 	status, reason := storage.Idle, "Current work interrupted; send a new message to continue with saved context"
 	if stop {
-		status, reason = storage.Stopped, "Container stopped; send a new message to resume with saved workspace and conversation"
+		status, reason = storage.Stopped, "Machine stopped; send a new message to resume with saved workspace and chat history"
 	}
 	if timeout {
-		reason = "Continuous activity limit reached; container stopped. Send a new message to resume with saved context."
+		reason = "Continuous activity limit reached; machine stopped. Send a new message to resume with saved context."
 	}
 	s.turnMu.Lock()
 	a := s.turns[chatID]

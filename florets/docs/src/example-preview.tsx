@@ -5,13 +5,13 @@ import { Toaster, TooltipProvider } from "@flora/florets";
 
 import "./styles.css";
 
-const loaders = import.meta.glob<{ Preview: ComponentType }>("./examples/upstream/*.tsx");
+const loaders = import.meta.glob<{ Preview: ComponentType }>("./examples/components/*.tsx");
 const params = new URLSearchParams(location.search);
 const name = params.get("component") ?? "button";
 const dark = params.get("theme") !== "light";
 document.documentElement.classList.toggle("dark", dark);
-document.title = `Florets · ${name}`;
-const load = loaders[`./examples/upstream/${name}.tsx`];
+document.title = `Florets: ${name}`;
+const load = loaders[`./examples/components/${name}.tsx`];
 const Preview =
   load === undefined
     ? undefined

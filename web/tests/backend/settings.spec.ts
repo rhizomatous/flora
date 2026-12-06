@@ -60,8 +60,6 @@ test("settings persistence, credential rotation, and completion sounds", async (
   await openWorkspaceMenu(page);
   await page.getByLabel("Message", { exact: true }).click();
   await expect(page.getByRole("menu")).toHaveCount(0);
-  await openWorkspaceMenu(page);
-  await page.getByRole("menuitem", { name: "Enable notification sound", exact: true }).click();
   await page.getByRole("link", { name: "New chat", exact: true }).click();
   await page.getByRole("button", { name: /^Project:/ }).click();
   await page.getByRole("menuitem", { name: "Browser project", exact: true }).click();
@@ -69,14 +67,14 @@ test("settings persistence, credential rotation, and completion sounds", async (
   await page.getByRole("button", { name: "Start chat", exact: true }).click();
   await page.getByRole("form", { name: "Questions", exact: true }).waitFor();
   await page.waitForTimeout(1200);
-  assert.equal(await page.evaluate(() => window.tones), 0);
+  assert.equal(await page.evaluate(() => window.tones), 1);
   await page.getByRole("radio", { name: /^Yes/ }).check();
   await page.getByRole("button", { name: "Answer and continue", exact: true }).click();
-  await page.waitForFunction(() => window.tones === 1);
+  await page.waitForFunction(() => window.tones === 2);
   await page.getByLabel("Follow-up", { exact: true }).fill("interrupt control work");
   await page.getByRole("button", { name: "Send message", exact: true }).click();
   await page
-    .getByLabel("Conversation")
+    .getByLabel("Chat messages")
     .getByText("interrupt control work", { exact: true })
     .waitFor();
   await page.waitForTimeout(1200);
@@ -87,7 +85,7 @@ test("settings persistence, credential rotation, and completion sounds", async (
     })
     .waitFor();
   await page.waitForTimeout(1200);
-  assert.equal(await page.evaluate(() => window.tones), 1);
+  assert.equal(await page.evaluate(() => window.tones), 2);
   const chatURL = page.url();
   await openSettings(page);
   await expect(
@@ -116,17 +114,17 @@ test("settings persistence, credential rotation, and completion sounds", async (
   await expect(page.getByRole("button", { name: "Update Anthropic key", exact: true })).toBeFocused();
   await openSettings(page);
   await page.getByRole("link", { name: "Chat defaults", exact: true }).click();
-  assert.equal(await page.getByLabel("CPUs per chat", { exact: true }).inputValue(), "2");
+  assert.equal(await page.getByLabel("CPUs per machine", { exact: true }).inputValue(), "2");
   const initial = await page.request.get("/api/settings");
   const initialSettings = settingsSchema.parse(await initial.json());
   await page.request.put("/api/settings", { headers: { Origin: backend.url }, data: { preferences: { ...initialSettings.preferences, messageBytes: 1024 } } });
-  await page.getByLabel("CPUs per chat", { exact: true }).fill("3");
+  await page.getByLabel("CPUs per machine", { exact: true }).fill("3");
   await page.getByLabel("Git author name", { exact: true }).fill("Browser Author");
   await page.getByLabel("Git author email", { exact: true }).fill("browser@example.test");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
-  await page.goto("/#settings/general");
-  await page.getByRole("switch", { name: "Play a sound when a chat finishes work", exact: true }).setChecked(false);
+  await page.goto("/#settings/notifications");
+  await page.getByRole("switch", { name: "Notification sound", exact: true }).setChecked(false);
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
   await page.goto("/#settings/system");
@@ -146,20 +144,20 @@ test("settings persistence, credential rotation, and completion sounds", async (
   await page.getByRole("button", { name: "Send message", exact: true }).click();
   await page.getByText("Saved response 3", { exact: true }).waitFor();
   await page.waitForTimeout(1200);
-  assert.equal(await page.evaluate(() => window.tones), 1);
+  assert.equal(await page.evaluate(() => window.tones), 2);
   await openSettings(page);
   await page.getByRole("link", { name: "Chat defaults", exact: true }).click();
   await page.reload();
   await page.getByRole("heading", { name: "Chat defaults", exact: true }).waitFor();
-  assert.equal(await page.getByLabel("CPUs per chat", { exact: true }).inputValue(), "3");
+  assert.equal(await page.getByLabel("CPUs per machine", { exact: true }).inputValue(), "3");
   assert.equal(
     await page.getByLabel("Git author name", { exact: true }).inputValue(),
     "Browser Author",
   );
-  await page.goto("/#settings/general");
+  await page.goto("/#settings/notifications");
   assert.equal(
     await page
-      .getByRole("switch", { name: "Play a sound when a chat finishes work", exact: true })
+      .getByRole("switch", { name: "Notification sound", exact: true })
       .isChecked(),
     false,
   );

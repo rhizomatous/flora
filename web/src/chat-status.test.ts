@@ -12,8 +12,8 @@ describe("chat status presentation", () => {
     ["waiting", "Flora needs your answer", "waiting", "Needs you"],
     ["waiting", "Question reply delivery is uncertain", "waiting", "Needs you"],
     ["idle", "Turn completed; ready for a follow-up", "idle", "Idle"],
-    ["failed", "Runtime failed", "failed", "Failed"],
-    ["stopped", "Container stopped", "stopped", "Stopped"],
+    ["failed", "Agent failed", "failed", "Failed"],
+    ["stopped", "Machine stopped", "stopped", "Stopped"],
   ] as const)(
     "presents %s / %s consistently before and after reading",
     (...[Status, StatusReason, id, label]) => {

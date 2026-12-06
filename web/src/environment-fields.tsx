@@ -2,6 +2,10 @@ import { useEffect, useId, useRef, type RefObject } from "react";
 
 import {
   Button,
+  ChevronRightIcon,
+  Collapsible,
+  CollapsibleTrigger,
+  CollapsibleContent,
   FieldLabel,
   Input,
   NativeSelect,
@@ -154,23 +158,37 @@ export function EnvironmentFields({
             </div>
           )}
           {!row.saved && (
-            <details className="text-sm">
-              <summary className="w-fit cursor-pointer rounded-sm text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                Options
-              </summary>
-              <SettingsGroup className="mt-3">
-                <SettingsRow label="Secret" htmlFor={`${id}-${index}-secret`}>
-                  <Switch
-                    id={`${id}-${index}-secret`}
-                    checked={row.secret}
-                    disabled={busy}
-                    onCheckedChange={(checked) => {
-                      edit(row.key, { secret: checked, action: checked ? "replace" : "set" });
-                    }}
+            <Collapsible className="text-sm">
+              <CollapsibleTrigger
+                render={
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="group/disclosure -ml-2 h-auto max-w-full justify-start text-left font-normal whitespace-normal text-muted-foreground"
                   />
-                </SettingsRow>
-              </SettingsGroup>
-            </details>
+                }
+              >
+                <ChevronRightIcon
+                  aria-hidden="true"
+                  className="size-3.5 transition-transform group-aria-expanded/disclosure:rotate-90"
+                />
+                <span>Options</span>
+              </CollapsibleTrigger>
+              <CollapsibleContent keepMounted>
+                <SettingsGroup className="mt-3">
+                  <SettingsRow label="Secret" htmlFor={`${id}-${index}-secret`}>
+                    <Switch
+                      id={`${id}-${index}-secret`}
+                      checked={row.secret}
+                      disabled={busy}
+                      onCheckedChange={(checked) => {
+                        edit(row.key, { secret: checked, action: checked ? "replace" : "set" });
+                      }}
+                    />
+                  </SettingsRow>
+                </SettingsGroup>
+              </CollapsibleContent>
+            </Collapsible>
           )}
         </section>
       ))}

@@ -1,6 +1,4 @@
-import upstream from "./examples/upstream.json";
-
-const descriptions: Record<string, string> = {
+const componentDescriptions: Record<string, string> = {
   accordion: "Reveal related sections of content one at a time or together.",
   alert: "Call attention to information, warnings, or the outcome of an action.",
   "alert-dialog": "Ask for confirmation before an action that needs a deliberate decision.",
@@ -40,6 +38,8 @@ const descriptions: Record<string, string> = {
   item: "Arrange an icon, content, and actions in a flexible list item.",
   kbd: "Display keyboard keys and shortcuts.",
   label: "Give a form control a visible, associated label.",
+  "loading-indicator": "Indicate activity with four circles that pulse in a clockwise sequence.",
+  "madlib-picker": "Choose values inline within a sentence using compact pickers.",
   marker: "Highlight a label with an icon and supporting content.",
   menubar: "Organize application commands in a row of menus.",
   message: "Compose conversational messages with content and actions.",
@@ -90,32 +90,23 @@ const importNames: Record<string, string> = {
   sonner: "Toaster",
 };
 
-export const componentDocs = [
-  ...upstream,
-  { name: "editable-text", url: "", examples: 4 },
-  { name: "section", url: "", examples: 1 },
-  { name: "settings-group", url: "", examples: 2 },
-  { name: "dropdown-menu-search", url: "", examples: 3 },
-  { name: "madlib-picker", url: "", examples: 1 },
-]
-  .map(({ name, url, examples }) => ({
-    id: name,
+export const componentDocs = Object.entries(componentDescriptions)
+  .map(([id, description]) => ({
+    id,
     title:
-      name === "input-otp"
+      id === "input-otp"
         ? "Input OTP"
-        : name
+        : id
             .split("-")
             .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
             .join(" "),
-    description: descriptions[name] ?? "Explore interactive examples and usage.",
+    description,
     importName:
-      importNames[name] ??
-      name
+      importNames[id] ??
+      id
         .split("-")
         .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
         .join(""),
-    url,
-    examples,
   }))
   .toSorted((a, b) => a.title.localeCompare(b.title));
 

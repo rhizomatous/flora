@@ -1,4 +1,4 @@
-import { chatSchema } from "../../src/chat-schemas";
+import { chatSchema, detailSchema } from "../../src/chat-schemas";
 import { folderSchema } from "../../src/folder-state";
 import { test, expect } from "../fixtures.ts";
 import { logIn, pageErrors } from "../helpers.ts";
@@ -22,12 +22,9 @@ test("folders share moves, preserve drafts and pins, and search collapsed groups
     },
   });
   expect(response.status()).toBe(202);
-  await page
-    .getByRole("region", { name: "Completion notifications", exact: true })
-    .getByRole("listitem").filter({ hasText: "Release checklist" })
-    .getByRole("button", { name: "Dismiss completion", exact: true })
-    .click();
+
   let chat = chatSchema.parse(await response.json());
+  await expect.poll(async () => detailSchema.parse(await (await page.request.get(`/api/chats/${chat.ID}`)).json()).chat.Status).toBe("idle");
   await page.getByLabel("Message", { exact: true }).fill("Keep my unsent draft");
   await page.getByRole("button", { name: "Chat list options", exact: true }).click();
   await page.getByRole("menuitem", { name: "New folder", exact: true }).click();
@@ -161,11 +158,8 @@ test("concurrent edits preserve drafts and deleted destinations cannot hide chat
     },
   });
   let chat = chatSchema.parse(await created.json());
-  await page
-    .getByRole("region", { name: "Completion notifications", exact: true })
-    .getByRole("listitem").filter({ hasText: "Concurrent work" })
-    .getByRole("button", { name: "Dismiss completion", exact: true })
-    .click();
+  await expect.poll(async () => detailSchema.parse(await (await page.request.get(`/api/chats/${chat.ID}`)).json()).chat.Status).toBe("idle");
+
   await page.getByRole("link", { name: "All chats", exact: true }).click();
   const main = page.getByRole("main");
   await main.getByRole("button", { name: "Actions for Concurrent work", exact: true }).click();
@@ -231,11 +225,8 @@ test("menus stay anchored off hover and filters keep stable widths", async ({ pa
       data: { title, requestID: `anchor-${index}`, text: "Check navigation" },
     });
     expect(response.status()).toBe(202);
-    await page
-      .getByRole("region", { name: "Completion notifications", exact: true })
-      .getByRole("listitem").filter({ hasText: title })
-      .getByRole("button", { name: "Dismiss completion", exact: true })
-      .click();
+    const chat = chatSchema.parse(await response.json());
+    await expect.poll(async () => detailSchema.parse(await (await page.request.get(`/api/chats/${chat.ID}`)).json()).chat.Status).toBe("idle");
   }
   const folderResponse = await page.request.post("/api/folders", {
     headers: { Origin: origin },

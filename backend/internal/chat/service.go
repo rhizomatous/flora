@@ -276,7 +276,7 @@ func (s *Service) run(ctx context.Context, chatID string, message storage.Messag
 		case errors.As(err, &setup):
 			fail(setup.Error() + ". No message was delivered.")
 		default:
-			fail("Environment unavailable. Check Docker socket permissions, host disk space, container resource limits, checkout and setup activity. Run dependency checks on Settings / System. No message was delivered.")
+			fail("Machine unavailable. Check Docker socket permissions, host disk space, machine resource limits, checkout and setup activity. Run dependency checks on Settings / System. No message was delivered.")
 		}
 		return
 	}
@@ -311,7 +311,7 @@ func (s *Service) run(ctx context.Context, chatID string, message storage.Messag
 		if err := rt.call(setupCtx, "GET", "/session/status", nil, &statuses); err != nil || (statuses[c.SessionID].Type != "" && statuses[c.SessionID].Type != "idle") {
 			cancel()
 			if ctx.Err() == nil {
-				_ = s.transition(chatID, message.ID, storage.Waiting, "Existing runtime execution could not be confirmed idle. No new message was delivered. Interrupt current work or stop the container before continuing.")
+				_ = s.transition(chatID, message.ID, storage.Waiting, "Existing agent execution could not be confirmed idle. No new message was delivered. Interrupt current work or stop the machine before continuing.")
 			}
 			return
 		}
@@ -355,7 +355,7 @@ func (s *Service) run(ctx context.Context, chatID string, message storage.Messag
 		checkErr := validateRuntimeExecution(checkCtx, rt, execution)
 		checkCancel()
 		if checkErr != nil {
-			fail("The selected model or reasoning effort is unavailable in this runtime. No message was delivered. Choose another configuration and send again.")
+			fail("The selected model or reasoning effort is unavailable for this agent. No message was delivered. Choose another configuration and send again.")
 			return
 		}
 	}
@@ -363,7 +363,7 @@ func (s *Service) run(ctx context.Context, chatID string, message storage.Messag
 	compactErr := s.applyCompaction(compactCtx, rt, c, execution, job.compactionThreshold)
 	compactCancel()
 	if compactErr != nil {
-		fail("The saved compaction threshold could not be applied. No message was delivered. Restore the runtime default in Context or retry.")
+		fail("The saved compaction threshold could not be applied. No message was delivered. Restore the agent default in Context or retry.")
 		return
 	}
 	selectedCredentials := credentials
@@ -372,7 +372,7 @@ func (s *Service) run(ctx context.Context, chatID string, message storage.Messag
 	parts, partsErr := s.runtimeParts(partsCtx, rt, message, selectedCredentials)
 	partsCancel()
 	if partsErr != nil {
-		fail("Attachments could not be delivered, or the runtime model does not support their content. No message was delivered.")
+		fail("Attachments could not be delivered, or the selected model does not support their content. No message was delivered.")
 		return
 	}
 	// OpenCode generates time-ordered message IDs and compares them internally.
@@ -397,7 +397,7 @@ func (s *Service) run(ctx context.Context, chatID string, message storage.Messag
 	err = rt.call(historyCtx, "GET", sessionPath(c.SessionID)+"/message", nil, &priorHistory)
 	historyCancel()
 	if err != nil {
-		fail("Could not read existing runtime context. No message was delivered.")
+		fail("Could not read existing agent context. No message was delivered.")
 		return
 	}
 	for _, prior := range priorHistory {
@@ -636,12 +636,12 @@ func (s *Service) run(ctx context.Context, chatID string, message storage.Messag
 			providerFailure, captureErr := capture()
 			var rejected *responseError
 			if errors.As(err, &rejected) && rejected.status >= 400 && rejected.status < 500 && rejected.status != 409 {
-				fail(rejected.Error() + ". Check the installation model and runtime configuration.")
+				fail(rejected.Error() + ". Check the installation model and agent configuration.")
 			} else if err != nil || captureErr != nil || runtimeID == "" {
 				keepActivity = true
-				_ = s.transition(chatID, message.ID, storage.Waiting, "Runtime delivery or completion is uncertain. The accepted message will not be resent. Saved activity may be incomplete.")
+				_ = s.transition(chatID, message.ID, storage.Waiting, "Agent delivery or completion is uncertain. The accepted message will not be resent. Saved activity may be incomplete.")
 			} else if providerFailure || runtimeFailure.Load() {
-				fail("The model provider or runtime reported an error. Check the saved response, provider key, model access, account quota and billing on the Models page. A rotated provider key applies only to new containers.")
+				fail("The model provider or agent reported an error. Check the saved response, provider key, model access, account quota and billing on the Models page. A rotated provider key applies only to new machines.")
 			} else {
 				_ = s.Store.CompleteTurn(s.ctx, chatID, message.ID, "Turn completed; ready for a follow-up")
 			}
@@ -887,7 +887,7 @@ func (s *Service) Reply(ctx context.Context, chatID, questionID string, answers 
 		return storage.ErrStale
 	}
 	if !s.monitoredTurn(chatID, c.ActiveMessageID) {
-		return &ControlError{Reason: "Question replies are blocked because this turn is no longer being monitored. Interrupt current work or stop the container before continuing."}
+		return &ControlError{Reason: "Question replies are blocked because this turn is no longer being monitored. Interrupt current work or stop the machine before continuing."}
 	}
 	questions, err := s.Questions(ctx, chatID)
 	if err != nil {
@@ -966,7 +966,7 @@ func (s *Service) Reply(ctx context.Context, chatID, questionID string, answers 
 	if current.ActiveMessageID != c.ActiveMessageID {
 		return nil
 	}
-	reason := "The question reply was delivered, but ongoing execution is no longer monitored. Do not resend it. New messages and question replies remain blocked. Interrupt current work or stop the container before continuing."
+	reason := "The question reply was delivered, but ongoing execution is no longer monitored. Do not resend it. New messages and question replies remain blocked. Interrupt current work or stop the machine before continuing."
 	if err := s.Store.Transition(ctx, chatID, c.ActiveMessageID, storage.Waiting, reason); err != nil {
 		return err
 	}

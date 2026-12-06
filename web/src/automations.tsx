@@ -30,7 +30,6 @@ import {
   SectionStack,
   Section,
   SectionHeader,
-  Toaster,
 } from "@flora/florets";
 
 import { AutomationList } from "./automation-list";
@@ -678,16 +677,6 @@ export function Automations({ path, onExpired }: { path: string; onExpired: () =
           </Button>
         </Alert>
       )}
-      <Toaster
-        position="bottom-right"
-        closeButton
-        toastOptions={{
-          classNames: {
-            toast: "florets-toast",
-            success: "[&_[data-icon]]:text-emerald-600 dark:[&_[data-icon]]:text-emerald-400",
-          },
-        }}
-      />
       {list === undefined && !error && <LoadingStatus />}
       <SectionStack className="mx-auto w-full max-w-3xl">
         {list !== undefined && (isNew || item !== undefined) && (

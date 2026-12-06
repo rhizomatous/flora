@@ -60,10 +60,10 @@ import { ExampleSourceProvider } from "./example-source";
 import { standaloneSource } from "./example-source-utils";
 import { FoundationPage } from "./foundations";
 
-const loaders = import.meta.glob<{ Preview: ComponentType }>("./examples/upstream/*.tsx");
+const loaders = import.meta.glob<{ Preview: ComponentType }>("./examples/components/*.tsx");
 const aiLoaders = import.meta.glob<Record<string, ComponentType>>("./ai/examples/*-demo.tsx");
 const sources = import.meta.glob<string>(
-  ["./examples/upstream/*.tsx", "./ai/examples/*-demo.tsx", "./ai/lib/message-animations.ts"],
+  ["./examples/components/*.tsx", "./ai/examples/*-demo.tsx", "./ai/lib/message-animations.ts"],
   { query: "?raw", import: "default" },
 );
 const previews = Object.fromEntries(
@@ -145,7 +145,7 @@ class PreviewBoundary extends Component<{ children: ReactNode }, { failed: boole
 }
 
 function ComponentPage({ id, ai, dark }: { id: string; ai: boolean; dark: boolean }) {
-  const path = ai ? `./ai/examples/${id}-demo.tsx` : `./examples/upstream/${id}.tsx`;
+  const path = ai ? `./ai/examples/${id}-demo.tsx` : `./examples/components/${id}.tsx`;
   const Preview = (ai ? aiPreviews : previews)[path];
   const [source, setSource] = useState("");
   useEffect(() => {
@@ -341,7 +341,7 @@ export function Guide() {
     }
   }, [dark]);
   useEffect(() => {
-    document.title = `${title} · Florets`;
+    document.title = `${title} | Florets`;
     window.scrollTo(0, 0);
     const container = nav.current;
     if (!container) return;

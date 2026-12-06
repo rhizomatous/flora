@@ -2,7 +2,7 @@ import type { ComponentProps } from "react";
 
 import { cn } from "@flora/florets";
 
-/** Displays upstream image examples without requiring Next.js image optimization. */
+/** Renders demo images with optional positioning to fill their container. */
 export function PreviewImage({
   fill = false,
   className,

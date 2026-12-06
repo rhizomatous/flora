@@ -261,5 +261,5 @@ export function formatAttachmentSize(size: number) {
 
 export function attachmentDetails(file: UploadedAttachment) {
   const extension = file.name.split(".").at(-1)?.toUpperCase() ?? "File";
-  return `${formatAttachmentSize(file.size)} · ${extension}`;
+  return `${formatAttachmentSize(file.size)}, ${extension}`;
 }

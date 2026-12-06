@@ -213,7 +213,7 @@ type DependencyError struct{ Message string }
 func (e *DependencyError) Error() string { return e.Message }
 
 func (e *CapacityError) Error() string {
-	return fmt.Sprintf("container capacity full: %d of %d running; stop a chat to free capacity", e.Running, e.Limit)
+	return fmt.Sprintf("machine capacity full: %d of %d running; stop a machine to free capacity", e.Running, e.Limit)
 }
 
 // SetupError reports that container setup failed or timed out, so the runtime
@@ -242,7 +242,7 @@ type StoppedError struct {
 }
 
 func (e *StoppedError) Error() string {
-	return fmt.Sprintf("container exited (code %d) before the runtime became ready, without a setup result; it was stopped or killed outside setup", e.ExitCode)
+	return fmt.Sprintf("machine exited (code %d) before the agent became ready, without a setup result; it was stopped or killed outside setup", e.ExitCode)
 }
 
 // RuntimeStartError reports that a container exited with a nonzero code
@@ -255,7 +255,7 @@ type RuntimeStartError struct {
 }
 
 func (e *RuntimeStartError) Error() string {
-	return fmt.Sprintf("runtime exited (code %d) before becoming ready; setup did not fail, so inspect the container logs", e.ExitCode)
+	return fmt.Sprintf("agent exited (code %d) before becoming ready; setup did not fail, so inspect the machine logs", e.ExitCode)
 }
 
 type Manager struct {
@@ -390,7 +390,7 @@ func (m *Manager) start(ctx context.Context, chatID string, existingOnly bool) (
 			containerID = info.ID
 		case docker.IsNotFound(err):
 			if existingOnly {
-				return Endpoint{}, &ExecutionEndedError{Reason: "The saved container is missing", Missing: true}
+				return Endpoint{}, &ExecutionEndedError{Reason: "The saved machine is missing", Missing: true}
 			}
 			password, err := docker.NewPassword()
 			if err != nil {
@@ -900,7 +900,7 @@ func (m *Manager) Endpoint(ctx context.Context, chatID string) (Endpoint, error)
 	info, err := m.engine.ContainerInspect(ctx, lookup)
 	if err != nil {
 		if docker.IsNotFound(err) {
-			return Endpoint{}, &ExecutionEndedError{Reason: "The saved container is missing", Missing: true}
+			return Endpoint{}, &ExecutionEndedError{Reason: "The saved machine is missing", Missing: true}
 		}
 		return Endpoint{}, err
 	}
@@ -925,9 +925,9 @@ func (m *Manager) Endpoint(ctx context.Context, chatID string) (Endpoint, error)
 		chat.ContainerID = info.ID
 	}
 	if !info.State.Running {
-		reason := fmt.Sprintf("The container exited with code %d", info.State.ExitCode)
+		reason := fmt.Sprintf("The machine exited with code %d", info.State.ExitCode)
 		if info.State.OOMKilled {
-			reason = "Docker reports that the container was killed after running out of memory"
+			reason = "Docker reports that the machine was killed after running out of memory"
 		}
 		return Endpoint{}, &ExecutionEndedError{Reason: reason}
 	}

@@ -6,20 +6,18 @@ import {
   DropdownMenuTrigger,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuGroup,
   PlusIcon,
   ListIcon,
   GitBranchIcon,
   FilesIcon,
-  CloudIcon,
+  GitForkIcon,
   FileTypeIcon,
   GitPullRequestIcon,
 } from "@flora/florets";
 
 import { useChatPanelState, workspaceFileView } from "./chat-panel-state";
 import type { PullSummary } from "./pull-schemas";
-import { KeepAwakeItem } from "./runtime-controls";
 import { ShellMenuItems } from "./shells";
 import { SubagentPaneContext, subagentLabel, subagentStatus, useSubagents } from "./subagent-state";
 
@@ -129,7 +127,7 @@ export function ChatViewMenu({
       title: subagentLabel(agent),
       detail: agent.title,
       group: "Subagents",
-      icon: <CloudIcon />,
+      icon: <GitForkIcon />,
       current: active === `subagent:${agent.id}`,
       status: subagentStatus(agent),
       select: () => {
@@ -143,7 +141,7 @@ export function ChatViewMenu({
         title: "Saved subagent",
         detail: id,
         group: "Subagents",
-        icon: <CloudIcon />,
+        icon: <GitForkIcon />,
         current: active === `subagent:${id}`,
         status: "Unavailable",
         disabled: true,
@@ -258,12 +256,6 @@ export function ChatViewMenu({
             }}
             query={search}
           />
-        )}
-        {chatID !== undefined && search === "" && (
-          <>
-            <DropdownMenuSeparator />
-            <KeepAwakeItem id={chatID} open={open} onSelect={close} />
-          </>
         )}
       </DropdownMenuContent>
     </DropdownMenu>

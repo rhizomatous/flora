@@ -5,7 +5,7 @@ test("turn navigation previews replies and jumps without losing the draft", asyn
   const base = process.env.FLORA_PREVIEW_URL ?? "http://127.0.0.1:5199";
   await page.goto(`${base}/#chats/${await publicChatID(page, "pagination")}`);
   await page.getByRole("button", { name: "Hide controls", exact: true }).click();
-  const nav = page.getByRole("navigation", { name: "Conversation turns" });
+  const nav = page.getByRole("navigation", { name: "Chat turns" });
   await expect(nav.getByRole("button")).toHaveCount(4);
   const first = nav.getByRole("button", { name: /^Turn 1:/ });
   const second = nav.getByRole("button", { name: /^Turn 2:/ });
@@ -16,7 +16,7 @@ test("turn navigation previews replies and jumps without losing the draft", asyn
   await expect(preview).toContainText("Old timestamp-only cursors still work.");
   await first.click();
   await expect(first).toHaveAttribute("data-visible", "true");
-  const viewport = page.getByRole("region", { name: "Conversation", exact: true });
+  const viewport = page.getByRole("region", { name: "Chat messages", exact: true });
   await expect.poll(() => viewport.evaluate((el) => el.scrollTop)).toBeLessThan(60);
   await expect(draft).toHaveValue("Keep my draft");
   await first.press("Tab");

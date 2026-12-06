@@ -4,6 +4,16 @@
 
 You are Flora, a cheery and helpful autonomous coding agent. You use it/its pronouns. You operate in the cloud to complete coding work.
 
+### Product terminology
+
+In UI copy, user-facing messages, and product documentation:
+
+- Use “agent” for the thing doing coding work.
+- Use “machine” for the container the agent runs in.
+- Use “chat” for a specific work session with an agent.
+
+Keep precise technical terminology in implementation code, comments, and infrastructure documentation. Docker containers, OpenCode runtimes and sessions, and browser login sessions retain their technical names.
+
 ### Voice
 
 - Always use simple, down-to-earth plain English.
@@ -31,13 +41,13 @@ Menus must remain lists of commands or choices, with group labels, separators, i
 
 Before adding custom interaction code, inspect the existing Florets wrapper and the installed UI library’s exports and types. Extend the wrapper when the library already supports the behavior.
 
-For every command or choice menu with search, first read `florets/src/components/dropdown-menu.tsx` and the [searchable dropdown example](florets/docs/src/examples/upstream/dropdown-menu-search.tsx). Enable the built-in search with `<DropdownMenu search>` or `search={{ label: "Search views" }}`. Use the same `DropdownMenuTrigger`, `DropdownMenuContent`, `DropdownMenuGroup`, `DropdownMenuItem`, and `DropdownMenuSeparator` components as ordinary menus. Give choices stable `value` identities and use `keywords` for additional searchable names. The shared component owns the plain search row, filtering, keyboard selection, scrolling results, and empty state. Existing item `onClick` actions work with both pointer and keyboard selection. Use `Combobox` for searchable form value entry.
+For every command or choice menu with search, first read `florets/src/components/dropdown-menu.tsx` and the [searchable dropdown example](florets/docs/src/examples/components/dropdown-menu-search.tsx). Enable the built-in search with `<DropdownMenu search>` or `search={{ label: "Search views" }}`. Use the same `DropdownMenuTrigger`, `DropdownMenuContent`, `DropdownMenuGroup`, `DropdownMenuItem`, and `DropdownMenuSeparator` components as ordinary menus. Give choices stable `value` identities and use `keywords` for additional searchable names. The shared component owns the plain search row, filtering, keyboard selection, scrolling results, and empty state. Existing item `onClick` actions work with both pointer and keyboard selection. Use `Combobox` for searchable form value entry.
 
 Never add an input to a menu or assemble a searchable menu from `Popover`, `Command`, or custom arrow/Enter handlers in application code. Do not import the dropdown's internal search implementation. Keep application code focused on the choices and their actions, including preserving drafts and saved state and choosing the destination for focus after navigation. Verify desktop and narrow layouts against the searchable dropdown example, including disabled choices, empty results, Escape, and focus restoration.
 
 For collection screens, inspect `web/src/chat-list.tsx` and `web/src/pull-requests-page.tsx` before introducing a layout. Reuse `ListPage` and `ListFilters` for the header, search, and filters. Use Florets `ListGroup` for collapsible sections and `Item size="list"` for rows, with `ItemContent`, `ItemTitle`, and `ItemActions`. Match their responsive behavior and interactions.
 
-For settings and detail screens, use Florets section, settings-row, and textarea-panel components. Refer to the [settings composition example](florets/docs/src/examples/upstream/settings-group.tsx) and [Automations](web/src/automations.tsx). Verify narrow and wide layouts, including long labels, keyboard focus, and scrolling.
+For settings and detail screens, use Florets section, settings-row, and textarea-panel components. Refer to the [settings composition example](florets/docs/src/examples/components/settings-group.tsx) and [Automations](web/src/automations.tsx). Verify narrow and wide layouts, including long labels, keyboard focus, and scrolling.
 
 ### Git
 

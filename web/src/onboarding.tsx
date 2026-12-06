@@ -11,7 +11,6 @@ import {
   NativeSelect,
   SettingsGroup,
   SettingsRow,
-  Toaster,
 } from "@flora/florets";
 
 import { AccountSettings } from "./account-settings";
@@ -164,7 +163,6 @@ export function Onboarding({
         </nav>
       }
     >
-      <Toaster id="chat-organization" position="bottom-right" closeButton />
       {actionError && (
         <Alert variant="destructive" role="alert" className="mb-6">
           {actionError}

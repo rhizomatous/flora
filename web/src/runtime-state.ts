@@ -19,7 +19,6 @@ const runtimeSchema = z.object({
     })
     .nullable(),
   collectionError: z.string(),
-  keepAwakeUntil: z.string().nullable(),
 });
 export type Runtime = z.infer<typeof runtimeSchema>;
 export function useRuntime(id: string, open: boolean) {
@@ -62,22 +61,17 @@ export function useRuntime(id: string, open: boolean) {
       clearInterval(timer);
     };
   }, [open, refresh]);
-  async function act(action: "wake" | "keep-awake" | "stop", seconds?: number) {
+  async function act(action: "wake" | "stop") {
     const revision = ++actionRevision.current;
     setError("");
     setPending(action);
     try {
-      await (action === "keep-awake"
-        ? request(z.object({ ok: z.boolean() }), `${path}/${action}`, {
-            method: "POST",
-            body: { seconds },
-          })
-        : request(chatSchema, `${path}/${action}`, { method: "POST", body: {} }));
+      await request(chatSchema, `${path}/${action}`, { method: "POST", body: {} });
     } catch (e) {
       if (revision === actionRevision.current) {
         const message = errorMessage(e, "Machine action failed.");
         setError(message);
-        toast.error(message, { toasterId: "chat-organization" });
+        toast.error(message);
       }
     } finally {
       if (revision === actionRevision.current) {

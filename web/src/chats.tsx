@@ -15,7 +15,7 @@ import {
   ArrowDownIcon,
   Button,
   ButtonLink,
-  FlowerMark,
+  LoadingIndicator,
   Heading,
   Text,
   MessageScrollerProvider,
@@ -846,7 +846,7 @@ function ChatDetail({
       <MessageScrollerProvider autoScroll>
         <AutomationRunJump messageID={runMessageID} />
         <MessageScroller className="-mx-4 w-auto flex-1 sm:-mx-8">
-          <MessageScrollerViewport aria-label="Conversation" className="chat-transcript-viewport">
+          <MessageScrollerViewport aria-label="Chat messages" className="chat-transcript-viewport">
             <MessageScrollerContent className="mx-auto w-full max-w-[900px] gap-4 px-4 py-4">
               {disconnected && <Alert role="status">Disconnected. Reconnecting…</Alert>}
               {activity.some((row) => row.ChatID === id && row.Kind === "capture.gap") && (
@@ -874,7 +874,7 @@ function ChatDetail({
                         >
                           Automation run
                         </a>
-                        {" · "}
+                        {", "}
                         {new Date(run.scheduledAt).toLocaleString()}
                       </div>
                     ))}
@@ -894,15 +894,12 @@ function ChatDetail({
                 </MessageScrollerItem>
               ))}
               {activeTurn && !visibleActivity && (
-                <div role="status" aria-label={chatStatus(chat).label} title={chat.StatusReason}>
-                  <FlowerMark
-                    className={
-                      chatStatus(chat).pulse
-                        ? "text-muted-foreground motion-safe:animate-pulse"
-                        : "text-muted-foreground"
-                    }
-                  />
-                </div>
+                <LoadingIndicator
+                  aria-label={chatStatus(chat).label}
+                  title={chat.StatusReason}
+                  animated={chatStatus(chat).pulse}
+                  className="text-muted-foreground"
+                />
               )}
               {(chat.Status === "failed" ||
                 chat.Status === "stopped" ||

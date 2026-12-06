@@ -11,7 +11,7 @@ import (
 )
 
 func TestChatControlFailureResponse(t *testing.T) {
-	reason := "Container stop could not be confirmed. Check Docker and retry Stop container. New messages and question replies remain blocked."
+	reason := "Machine stop could not be confirmed. Check Docker and retry Stop machine. New messages and question replies remain blocked."
 	for _, tt := range []struct {
 		name    string
 		err     error
@@ -19,7 +19,7 @@ func TestChatControlFailureResponse(t *testing.T) {
 		message string
 	}{
 		{"unconfirmed control", &chat.ControlError{Reason: reason}, http.StatusConflict, reason},
-		{"unexpected failure", errors.New("secret-diagnostic"), http.StatusServiceUnavailable, "Chat runtime or storage unavailable."},
+		{"unexpected failure", errors.New("secret-diagnostic"), http.StatusServiceUnavailable, "Agent service or storage unavailable."},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			w := httptest.NewRecorder()

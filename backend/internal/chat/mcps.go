@@ -40,7 +40,7 @@ func (s *Service) checkMCPs(ctx context.Context, rt *runtime, chatID string) (st
 		Error  string `json:"error"`
 	}
 	if err = rt.call(check, "GET", "/mcp", nil, &statuses); err != nil {
-		return "MCP runtime connection check failed. Check container networking and restart the chat.", nil
+		return "The agent's MCP connection check failed. Check machine networking and restart the chat.", nil
 	}
 	for _, server := range servers {
 		if !server.Enabled {
@@ -48,15 +48,15 @@ func (s *Service) checkMCPs(ctx context.Context, rt *runtime, chatID string) (st
 		}
 		status := statuses[server.Name]
 		if status.Status != "connected" {
-			message := "Runtime could not connect. Check container networking, endpoint and credentials."
+			message := "Agent could not connect. Check machine networking, endpoint and credentials."
 			lower := strings.ToLower(status.Error)
 			switch {
 			case strings.Contains(lower, "401") || strings.Contains(lower, "403") || status.Status == "needs_auth":
-				message = "Runtime credentials rejected. Check server permissions."
+				message = "Agent credentials rejected. Check server permissions."
 			case strings.Contains(lower, "timeout") || strings.Contains(lower, "timed out"):
-				message = "Runtime connection timed out. Check container networking and the server timeout."
+				message = "Agent connection timed out. Check machine networking and the server timeout."
 			case strings.Contains(lower, "tools"):
-				message = "Runtime tool discovery failed. Check tool permissions."
+				message = "Agent tool discovery failed. Check tool permissions."
 			}
 			return server.Name + ": " + message, nil
 		}

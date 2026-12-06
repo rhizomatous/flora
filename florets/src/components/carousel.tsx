@@ -2,7 +2,6 @@
 // oxlint-disable react/jsx-no-constructed-context-values -- The upstream provider passes its current component options to children.
 // oxlint-disable react/only-export-components -- Styling functions and hooks are part of the public component API.
 // oxlint-disable react/set-state-in-effect -- The initial state is synchronized with the browser or external component API.
-// oxlint-disable typescript/no-unnecessary-condition -- Optional checks preserve the upstream behavior for incomplete runtime payloads.
 "use client";
 
 import useEmblaCarousel, { type UseEmblaCarouselType } from "embla-carousel-react";
@@ -111,7 +110,7 @@ function Carousel({
     api.on("select", onSelect);
 
     return () => {
-      api?.off("select", onSelect);
+      api.off("select", onSelect);
     };
   }, [api, onSelect]);
 
@@ -121,7 +120,7 @@ function Carousel({
         carouselRef,
         api,
         opts,
-        orientation: orientation || (opts?.axis === "y" ? "vertical" : "horizontal"),
+        orientation,
         scrollPrev,
         scrollNext,
         canScrollPrev,

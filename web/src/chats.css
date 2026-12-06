@@ -178,6 +178,13 @@ details[open] > .overview-section-heading .overview-section-caret {
   transform: rotate(0deg);
 }
 
+/* Leave room for the tab list's padding when navigation narrows the header. */
+.workspace-tab {
+  max-width: min(14rem, calc(100% - 8px));
+}
+.workspace-tab .chat-diff-tab-trigger {
+  max-width: 100%;
+}
 .workspace-tab[data-active] .chat-diff-tab-close {
   opacity: 1;
   pointer-events: auto;

@@ -26,7 +26,7 @@ type runtime struct {
 type responseError struct{ status int }
 
 func (e *responseError) Error() string {
-	return fmt.Sprintf("runtime rejected request (HTTP %d)", e.status)
+	return fmt.Sprintf("agent rejected request (HTTP %d)", e.status)
 }
 
 func newRuntime(e provisioning.Endpoint) *runtime {

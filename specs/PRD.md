@@ -11,14 +11,14 @@ Flora is inspired by autonomous coding agents like [Google Jules](https://jules.
 ## Objectives
 
 1. **Delegate coding work from a browser.** Connect a GitHub repository, describe a task, and follow the agent’s progress.
-2. **Refine work through persistent conversations.** Send follow-ups against the same workspace and context, including after disconnects or restarts.
+2. **Refine work through persistent chats.** Send follow-ups against the same workspace and context, including after disconnects or restarts.
 3. **Review changes and open pull requests.** Inspect diffs and command results, request refinements, and ask the agent to push changes and open a draft PR.
 4. **Work in multiple projects and chats independently.** Give each project several chats, and each chat an isolated workspace.
 5. **Self-host with minimal setup.** Install and operate Flora on one Linux host using your own GitHub credentials and model provider and minimal hassle.
 
 ## Use Cases
 
-**Viv, repository maintainer: take a bug fix from prompt to pull request.** Viv connects a private GitHub repository, chooses its base branch, configures a setup command, and asks Flora to fix a bug. She leaves the web app while the agent works, then returns to its chat response and diff. A follow-up refines the same workspace. Once satisfied, she asks the agent to open a draft PR and receives its link in the conversation.
+**Viv, repository maintainer: take a bug fix from prompt to pull request.** Viv connects a private GitHub repository, chooses its base branch, configures a setup command, and asks Flora to fix a bug. She leaves the web app while the agent works, then returns to its chat response and diff. A follow-up refines the same workspace. Once satisfied, she asks the agent to open a draft PR and receives its link in the chat.
 
 **Sam, self-hosting developer: continue a chat after stepping away.** Sam gets pulled away while an agent is working and closes the web app. An hour later, Sam returns. The web app reconnects and refreshes the chat state. Sam inspects the state and sends another message to continue.
 
@@ -36,9 +36,9 @@ Flora is inspired by autonomous coding agents like [Google Jules](https://jules.
 
 1.3 Flora shall report actionable configuration and dependency failures, including unavailable Docker, invalid credentials, and unwritable storage, without exposing credential values.
 
-1.4 Flora shall require authenticated access to project data, conversations, logs, diffs, live events, and mutations. Unauthenticated requests and cross-site mutation attempts shall be rejected.
+1.4 Flora shall require authenticated access to project data, chats, logs, diffs, live events, and mutations. Unauthenticated requests and cross-site mutation attempts shall be rejected.
 
-1.5 Users shall be able to configure GitHub and model-provider credentials, container concurrency, resource limits, timeouts, notification sound, and Git commit author name and email through Flora's settings.
+1.5 Users shall be able to configure GitHub and model-provider credentials, machine concurrency, resource limits, timeouts, notification sound, and Git commit author name and email through Flora's settings.
 
 ### 2. Agent environment
 
@@ -68,9 +68,9 @@ Flora is inspired by autonomous coding agents like [Google Jules](https://jules.
 
 ### 3. Chats, messages, and agent activity
 
-3.1 A user shall be able to start a persistent chat in a project, which shall spin up a container and begin agent work.
+3.1 A user shall be able to start a persistent chat in a project, which shall spin up a machine and begin agent work.
 
-3.2 A user shall be able to send follow-up messages within a chat. The agent shall continue using that chat’s existing workspace and conversation history.
+3.2 A user shall be able to send follow-up messages within a chat. The agent shall continue using that chat’s existing workspace and chat history.
 
 3.4 Flora shall display one of five chat statuses:
 
@@ -78,7 +78,7 @@ Flora is inspired by autonomous coding agents like [Google Jules](https://jules.
 - **Waiting:** In-progress work is blocked on user input or an external operation.
 - **Failed:** An error or unexpected interruption prevents progress, with an explanation of what is known.
 - **Idle:** No work is in progress, the chat is running and ready for a new message.
-- **Stopped:** The chat's container is stopped.
+- **Stopped:** The chat's machine is stopped.
 
 3.5 Flora shall display a Chat List view, sectioned by project, exposing status, project, title, and last activity.
 
@@ -86,7 +86,7 @@ Flora is inspired by autonomous coding agents like [Google Jules](https://jules.
 
 3.7 Flora shall use one hosted provider/model, fixed at installation setup, for all chats through OpenCode. A user shall be able to see which provider and model produced each agent response. An unavailable model or provider failure shall produce a visible failure.
 
-3.8 Flora shall notify the user with a toast and audio notification when an agent finishes work. The notification shall identify the chat and link to its conversation.
+3.8 Flora shall notify the user with a toast and audio notification when an agent finishes work. The notification shall identify and link to the chat.
 
 ### 4. Isolation and execution control
 
@@ -98,9 +98,9 @@ Flora is inspired by autonomous coding agents like [Google Jules](https://jules.
 
 4.4 Endpoints shall be private to the execution/application boundary and authenticated.
 
-4.5 A user shall be able to explicitly stop an agent's container to free capacity while preserving its workspace and conversation.
+4.5 A user shall be able to explicitly stop an agent's machine to free capacity while preserving its workspace and chat history.
 
-4.6 A user shall be able to interrupt the agent's current execution without stopping its container. After interruption is confirmed, sending another message shall start new work using the existing context.
+4.6 A user shall be able to interrupt the agent's current execution without stopping its machine. After interruption is confirmed, sending another message shall start new work using the existing context.
 
 4.7 Flora shall stop an agent's container if the agent remains active beyond a configurable time limit.
 
@@ -123,7 +123,7 @@ Flora is inspired by autonomous coding agents like [Google Jules](https://jules.
 
 6.2 A user shall be able to ask the agent to commit and push the chat's changes and open a draft GitHub pull request against the project's repository. This shall be handled through the normal OpenCode mechanisms.
 
-6.3 Flora shall discover pull requests from branches used in each chat and PR links in its conversation and command output, verify them against GitHub, and retain their links and statuses. A chat may be linked to multiple pull requests.
+6.3 Flora shall discover pull requests from branches used in each chat and PR links in its messages and command output, verify them against GitHub, and retain their links and statuses. A chat may be linked to multiple pull requests.
 
 6.4 The Flora agent shall commit its code changes locally after making changes and when explicitly requested. A system prompt is a sufficient mechanism.
 
@@ -133,10 +133,10 @@ All defaults are editable.
 
 | Setting | Default or limit |
 | --- | --- |
-| Maximum running chat containers | 10 |
+| Maximum running machines | 10 |
 | Setup timeout | 10 minutes |
 | Continuous-activity timeout | 1 hour |
-| Chat CPU / memory / process limits | 2 CPUs / 8 GiB / 512 processes |
+| Machine CPU / memory / process limits | 2 CPUs / 8 GiB / 512 processes |
 | Inline file diff | 1 MiB; larger files listed with a full-diff download link |
 | Maximum user-message text | 128 KiB UTF-8; larger messages rejected before saving |
 | Browser session lifetime | 7 days; absolute expiry; logout revokes immediately |
@@ -185,7 +185,11 @@ Out of scope for the initial release:
 
 **Project:** A collection of one or more GitHub repositories and configuration for chats, including repository roles, base branches, and an optional setup command. A project has many chats.
 
-**Chat:** A persistent conversation with a coding agent, with its own repository workspace, container, and OpenCode session. Work in a chat may span multiple branches and pull requests. A chat occurs in a project.
+**Agent:** The coding agent that carries out work, uses tools, and edits files.
+
+**Machine:** The isolated Linux container the agent runs in. Each chat has its own machine.
+
+**Chat:** A persistent work session with an agent, with its own repository workspace, machine, and OpenCode session. Work in a chat may span multiple branches and pull requests. A chat occurs in a project.
 
 **Agent harness:** The software Flora uses to manage model interactions, conversation context, coding tools, and agent execution inside each chat’s container. In this case, OpenCode.
 
