@@ -10,7 +10,7 @@ import {
   ToggleGroupItem,
 } from "@flora/florets";
 
-import { PageTitle, PageTopbar } from "./page-frame";
+import { PageScroll, PageTitle, PageTopbar } from "./page-frame";
 
 /** Owns page heading and search focus while callers own filtering and results. */
 export function ListPage({
@@ -74,7 +74,7 @@ export function ListPage({
         </Button>
         {actions}
       </PageTopbar>
-      <div className="min-h-0 flex-1 overflow-y-auto p-3">
+      <PageScroll className="p-3">
         {filters}
         {searching && (
           <div className="mb-3 flex items-center gap-2">
@@ -101,7 +101,7 @@ export function ListPage({
           </div>
         )}
         {children}
-      </div>
+      </PageScroll>
     </section>
   );
 }

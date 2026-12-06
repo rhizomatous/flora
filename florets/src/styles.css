@@ -213,6 +213,20 @@
   }
 }
 
+/* Base UI updates the distances as content changes, including when overflow disappears. */
+.florets-scroll-fade {
+  --scroll-fade-t: min(16px, var(--scroll-area-overflow-y-start, 0px));
+  --scroll-fade-b: min(16px, var(--scroll-area-overflow-y-end, 0px));
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    #000 var(--scroll-fade-t),
+    #000 calc(100% - var(--scroll-fade-b)),
+    transparent
+  );
+  scroll-padding-block: 20px;
+}
+
 .florets-button-primary {
   background: var(--action);
   color: var(--action-foreground);

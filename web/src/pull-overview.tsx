@@ -9,6 +9,7 @@ import {
   UsersIcon,
   TagIcon,
   CircleDotIcon,
+  ScrollArea,
 } from "@flora/florets";
 import { Markdown } from "@flora/florets/ai";
 
@@ -40,9 +41,12 @@ export function PullOverview({
   const heading = useId();
   const checks = useId();
   return (
-    <section
+    <ScrollArea
+      fade
+      render={<section />}
+      role="region"
       aria-labelledby={heading}
-      className="min-h-0 flex-1 overflow-y-auto"
+      className="min-h-0 flex-1"
       data-pull-overview={pull.url}
     >
       <PullActions pull={pull} />
@@ -211,6 +215,6 @@ export function PullOverview({
           <PullChecksDetails pull={pull} error={error} />
         </div>
       </div>
-    </section>
+    </ScrollArea>
   );
 }

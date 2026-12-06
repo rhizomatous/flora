@@ -15,10 +15,23 @@ import {
   BreadcrumbLink,
   BreadcrumbSeparator,
   Heading,
+  ScrollArea,
   cn,
 } from "@flora/florets";
 
 type PageParent = { label: string; href: string };
+
+/** Keeps page padding inside the viewport so only overflowing content fades. */
+export function PageScroll({
+  className,
+  children,
+}: Pick<ComponentProps<"div">, "className" | "children">) {
+  return (
+    <ScrollArea fade className="min-h-0 flex-1" viewportClassName={className}>
+      {children}
+    </ScrollArea>
+  );
+}
 
 export function PageBreadcrumbs({
   parents,

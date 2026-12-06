@@ -24,7 +24,7 @@ import { ModelsPage } from "./models-page";
 import { useNotifications } from "./notifications";
 import { Onboarding } from "./onboarding";
 import { onboardingSchema, type OnboardingState } from "./onboarding-state";
-import { PageCanvas, PageFrame } from "./page-frame";
+import { PageCanvas, PageFrame, PageScroll } from "./page-frame";
 import { Projects } from "./projects";
 import { PullRequests } from "./pull-requests-page";
 import { errorMessage, request } from "./request";
@@ -236,6 +236,8 @@ function App() {
     contentLayout =
       "mx-auto min-h-0 w-full max-w-5xl flex-1 overflow-y-auto px-4 py-5 sm:px-6 sm:py-7";
   }
+  const Content =
+    settingsPage || automationEditor || path.startsWith("projects") ? PageScroll : "div";
   const ContentSurface = conversation ? "div" : PageCanvas;
 
   const layout = (
@@ -251,7 +253,7 @@ function App() {
       >
         <PageFrame topbar={!newChat && !conversation}>
           <ContentSurface className="flex min-h-0 min-w-0 flex-1 flex-col">
-            <div className={contentLayout}>
+            <Content className={contentLayout}>
               {error !== "" && (
                 <Alert variant="destructive" role="alert" className="mb-6">
                   {error}
@@ -311,7 +313,7 @@ function App() {
                 ) : (
                   <Projects key={path} path={path} onExpired={onExpired} />
                 ))}
-            </div>
+            </Content>
           </ContentSurface>
         </PageFrame>
       </SidebarInset>
