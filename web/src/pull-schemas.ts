@@ -59,6 +59,7 @@ export const pullSummarySchema = z.object({
     .nullable()
     .transform((items) => items ?? []),
   error: z.string(),
+  errorKind: z.enum(["load", "refresh"]).optional(),
   checkedAt: z.string(),
 });
 export type PullSummary = z.infer<typeof pullSummarySchema>;

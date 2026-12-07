@@ -1,6 +1,7 @@
 /* oxlint-disable import/max-dependencies -- App composes workspace navigation alongside its routed views. */
-import { StrictMode, useEffect, useEffectEvent, useState } from "react";
+import { StrictMode, useEffect, useEffectEvent, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { toast } from "sonner";
 
 import {
   Alert,
@@ -16,6 +17,7 @@ import { statusSchema, authenticatedSchema, type Status } from "./auth-schemas";
 import { Automations } from "./automations";
 import { FolderProvider } from "./chat-folders";
 import { Chats } from "./chats";
+import { ConnectionStatus } from "./connection-status";
 import { ConnectionsPage } from "./connections";
 import { FirstRunLayout } from "./first-run-layout";
 import { Installation } from "./installation";
@@ -55,6 +57,7 @@ function App() {
   const [settings, setSettings] = useState<Settings>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const loggingOut = useRef(false);
   const [path, setPath] = useState(currentPath);
   const ready =
     status?.authenticated === true && !status.recoveryAuthorized && settings !== undefined;
@@ -63,9 +66,12 @@ function App() {
   // current view; the action that prompted the check has already reported its own error.
   async function recheckSession() {
     try {
-      setStatus(await request(statusSchema, "auth/status"));
+      const next = await request(statusSchema, "auth/status");
+      setStatus(next);
+      return next;
     } catch {
       // Keep the last known status.
+      return null;
     }
   }
   function onExpired() {
@@ -140,11 +146,39 @@ function App() {
     }
   }
 
-  function logout() {
-    void run(async () => {
-      await request(authenticatedSchema, "auth/logout", { method: "POST" });
-      await refresh();
-    }, "Logout failed. Try again.");
+  async function logout() {
+    if (loggingOut.current) return;
+    loggingOut.current = true;
+    setBusy(true);
+    const id = toast.loading("Logging out…", { id: "logout" });
+    try {
+      const result = await request(authenticatedSchema, "auth/logout", { method: "POST" });
+      toast.dismiss(id);
+      setStatus((current) => current && { ...current, authenticated: result.authenticated });
+      setSettings(undefined);
+      setOnboarding(undefined);
+    } catch {
+      const session = await recheckSession();
+      if (session?.authenticated === false) {
+        toast.dismiss(id);
+      } else {
+        toast.error("Couldn’t log out", {
+          id,
+          duration: Infinity,
+          closeButton: true,
+          action: {
+            label: "Retry",
+            onClick: (event) => {
+              event.preventDefault();
+              void logout();
+            },
+          },
+        });
+      }
+    } finally {
+      loggingOut.current = false;
+      setBusy(false);
+    }
   }
 
   async function saveOnboarding(next: OnboardingState) {
@@ -166,7 +200,9 @@ function App() {
         onSaved={setSettings}
         onState={saveOnboarding}
         onExpired={onExpired}
-        onLogout={logout}
+        onLogout={() => {
+          void logout();
+        }}
         busy={busy}
         run={run}
       />
@@ -241,7 +277,12 @@ function App() {
   const layout = (
     <Layout className="min-h-svh">
       <Sidebar path={path} chats={notifications.chats} onExpired={onExpired}>
-        <WorkspaceMenu busy={busy} onLogout={logout} />
+        <WorkspaceMenu
+          busy={busy}
+          onLogout={() => {
+            void logout();
+          }}
+        />
       </Sidebar>
       <SidebarInset
         id="main-content"
@@ -250,16 +291,15 @@ function App() {
         className="h-dvh min-h-0 min-w-0 overflow-hidden md:h-[calc(100dvh-1rem)]"
       >
         <PageFrame topbar={!newChat && !conversation}>
+          <ConnectionStatus
+            disconnected={notifications.error !== ""}
+            reserveToggle={newChat || conversation}
+          />
           <ContentSurface className="flex min-h-0 min-w-0 flex-1 flex-col">
             <div className={contentLayout}>
               {error !== "" && (
                 <Alert variant="destructive" role="alert" className="mb-6">
                   {error}
-                </Alert>
-              )}
-              {notifications.error !== "" && (
-                <Alert role="status" className="mb-6">
-                  {notifications.error}
                 </Alert>
               )}
               {mcpPage && <MCPs path={path} onExpired={onExpired} />}
@@ -290,6 +330,7 @@ function App() {
                 <PullRequests
                   chats={notifications.chats}
                   disconnected={notifications.error !== ""}
+                  onRetry={notifications.retry}
                 />
               )}
               {!path.startsWith("mcps") &&

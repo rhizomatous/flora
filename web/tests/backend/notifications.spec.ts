@@ -111,11 +111,11 @@ test("completion notifications, reconnects, and sound preferences", async ({ pag
   await page.getByRole("button", { name: "Send message", exact: true }).click();
   await openSettings(page);
   await context.setOffline(true);
-  await page.getByText(/Chat updates and completion notifications disconnected/).waitFor();
+  await page.getByText(/Live updates unavailable/).waitFor();
   await context.setOffline(false);
   await expect.poll(tones).toBe(1);
   await context.setOffline(true);
-  await page.getByText(/Chat updates and completion notifications disconnected/).waitFor();
+  await page.getByText(/Live updates unavailable/).waitFor();
   await context.setOffline(false);
   await page.waitForTimeout(2200);
   assert.equal(await tones(), 1, "reconnect replayed audio");

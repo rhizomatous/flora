@@ -119,6 +119,8 @@ export {
   ClockIcon,
   CheckIcon,
   CloudIcon,
+  WifiOffIcon,
+  CircleAlertIcon,
   ServerIcon,
   DatabaseIcon,
   FolderIcon,
