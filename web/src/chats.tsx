@@ -389,7 +389,7 @@ export function Chats({
       <ChatList
         list={list}
         projects={projects}
-        error={error || listError}
+        error={error || (list === undefined ? listError : "")}
         archived={new URLSearchParams(path.split("?")[1]).get("view") === "archived"}
       />
     );

@@ -32,12 +32,14 @@ export function Sidebar({
   path,
   chats,
   disconnected,
+  chatsUnavailable,
   onExpired,
   children,
 }: {
   path: string;
   chats: Chat[] | undefined;
   disconnected: boolean;
+  chatsUnavailable: boolean;
   onExpired: () => void;
   children: ReactNode;
 }) {
@@ -248,6 +250,7 @@ export function Sidebar({
               projects={projects}
               projectsReady={projectsReady}
               chats={chats}
+              unavailable={chatsUnavailable}
               path={path}
               close={() => {
                 setOpenMobile(false);

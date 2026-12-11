@@ -114,7 +114,7 @@ export function ListFilters<T extends string>({
   children,
 }: {
   label: string;
-  options: readonly { id: T; label: string; count: number }[];
+  options: readonly { id: T; label: string; count?: number | undefined }[];
   value: T;
   onChange: (value: T) => void;
   children: ReactNode;
@@ -135,7 +135,9 @@ export function ListFilters<T extends string>({
         {options.map((option) => (
           <ToggleGroupItem key={option.id} value={option.id}>
             {option.label}
-            <span className="text-xs text-muted-foreground">{option.count}</span>
+            {option.count !== undefined && (
+              <span className="text-xs text-muted-foreground">{option.count}</span>
+            )}
           </ToggleGroupItem>
         ))}
       </ToggleGroup>

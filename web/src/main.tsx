@@ -17,7 +17,6 @@ import { statusSchema, authenticatedSchema, type Status } from "./auth-schemas";
 import { Automations } from "./automations";
 import { FolderProvider } from "./chat-folders";
 import { Chats } from "./chats";
-import { useConnectionStatus } from "./connection-status";
 import { ConnectionsPage } from "./connections";
 import { FirstRunLayout } from "./first-run-layout";
 import { Installation } from "./installation";
@@ -32,12 +31,11 @@ import { PullRequests } from "./pull-requests-page";
 import { errorMessage, request } from "./request";
 import { settingsSchema, type Settings } from "./settings-schemas";
 import { redeemSetupLink } from "./setup-link";
-import { Sidebar } from "./sidebar";
+import { UsagePage } from "./usage-page";
 
 import "./styles.css";
 
-import { UsagePage } from "./usage-page";
-import { WorkspaceMenu } from "./workspace-menu";
+import { WorkspaceNavigation } from "./workspace-navigation";
 
 async function openSetupLink() {
   try {
@@ -79,7 +77,6 @@ function App() {
   }
 
   const notifications = useNotifications(ready, settings?.preferences.sound === true, onExpired);
-  const disconnected = useConnectionStatus(notifications.error !== "");
 
   async function refresh() {
     const next = await request(statusSchema, "auth/status");
@@ -277,25 +274,16 @@ function App() {
 
   const layout = (
     <Layout className="min-h-svh">
-      <div role="status" aria-label="Connection status" className="sr-only">
-        {disconnected && (
-          <span id="connection-status-message">Live updates unavailable. Reconnecting…</span>
-        )}
-      </div>
-      <Sidebar
+      <WorkspaceNavigation
         path={path}
         chats={notifications.chats}
+        feedError={notifications.error}
         onExpired={onExpired}
-        disconnected={disconnected}
-      >
-        <WorkspaceMenu
-          busy={busy}
-          disconnected={disconnected}
-          onLogout={() => {
-            void logout();
-          }}
-        />
-      </Sidebar>
+        busy={busy}
+        onLogout={() => {
+          void logout();
+        }}
+      />
       <SidebarInset
         id="main-content"
         tabIndex={-1}

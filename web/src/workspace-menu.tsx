@@ -20,11 +20,11 @@ import {
 
 export function WorkspaceMenu({
   busy,
-  disconnected,
+  connectionLabel,
   onLogout,
 }: {
   busy: boolean;
-  disconnected: boolean;
+  connectionLabel: string;
   onLogout: () => void;
 }) {
   const navigated = useRef(false);
@@ -34,19 +34,17 @@ export function WorkspaceMenu({
         render={
           <SidebarMenuButton
             aria-label="Workspace menu"
-            aria-describedby={disconnected ? "connection-status-message" : undefined}
+            aria-describedby={connectionLabel ? "connection-status-message" : undefined}
           >
             <span className="flex size-6 shrink-0 items-center justify-center">
-              {disconnected ? (
+              {connectionLabel ? (
                 <WifiOffIcon aria-hidden="true" className="size-4" />
               ) : (
                 <FlowerMark className="text-xl" />
               )}
             </span>
             <span className="min-w-0 flex-1 text-left">
-              <span className="block truncate">
-                {disconnected ? "Live updates unavailable" : "Flora"}
-              </span>
+              <span className="block truncate">{connectionLabel || "Flora"}</span>
             </span>
             <ChevronUpIcon aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
           </SidebarMenuButton>
