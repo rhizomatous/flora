@@ -73,13 +73,47 @@ for (const width of [1280, 390]) {
         page.getByRole("list", { name: "Ready for review pull requests" }),
       ).toBeVisible();
       const menu = page.getByRole("button", { name: "Menu", exact: true });
-      await expect(menu).toHaveAccessibleDescription("Live updates unavailable. Reconnecting…");
+      await expect(menu).not.toHaveAttribute("aria-describedby");
+      const indicator = page.getByRole("img", { name: "Live updates unavailable", exact: true });
+      await expect(indicator).toBeVisible();
+      await expect(indicator).toHaveCount(1);
+      expect(await indicator.evaluate((node) => node.tagName)).toBe("SPAN");
+      const beforeIndicator =
+        width === 1280 ? page.getByRole("link", { name: "Flora home", exact: true }) : menu;
+      await beforeIndicator.press("Tab");
+      await expect(indicator).toBeFocused();
+      await expect(page.locator('[data-slot="tooltip-content"]')).toHaveText(
+        "Live updates unavailable",
+      );
+      await indicator.press("Escape");
+      await expect(page.locator('[data-slot="tooltip-content"]')).toHaveCount(0);
       if (width === 390) await menu.click();
       const workspace = page.getByRole("button", { name: "Workspace menu", exact: true });
-      await expect(workspace).toContainText("Live updates unavailable");
-      await expect(workspace).toHaveAccessibleDescription(
-        "Live updates unavailable. Reconnecting…",
-      );
+      await expect(workspace).toHaveText("Flora");
+      await expect(workspace).not.toHaveAttribute("aria-describedby");
+      await expect(indicator).toBeVisible();
+      await expect(indicator).toHaveCount(1);
+      if (width === 1280) {
+        await menu.click();
+        await expect(menu).toHaveAttribute("aria-expanded", "false");
+        await expect(indicator).toBeVisible();
+        await expect
+          .poll(async () => {
+            const bounds = await menu.boundingBox();
+            return bounds?.x;
+          })
+          .toBe(20);
+        const collapsedHeading = await heading.boundingBox();
+        const collapsedCanvas = await canvas.boundingBox();
+        offline = false;
+        await expect(status).toBeEmpty();
+        await expect(indicator).toHaveCount(0);
+        expect(await heading.boundingBox()).toEqual(collapsedHeading);
+        expect(await canvas.boundingBox()).toEqual(collapsedCanvas);
+        offline = true;
+        await expect(indicator).toBeVisible();
+        await menu.click();
+      }
       await page.getByRole("link", { name: "All chats", exact: true }).click();
       await expect(status).toContainText("Reconnecting…");
       await page.goto(`${base}/#chats/new`);

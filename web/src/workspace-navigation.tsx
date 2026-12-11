@@ -39,14 +39,10 @@ export function WorkspaceNavigation({
         path={path}
         chats={chats}
         chatsUnavailable={feedError !== ""}
-        disconnected={disconnected}
+        connectionLabel={disconnected ? label : ""}
         onExpired={onExpired}
       >
-        <WorkspaceMenu
-          busy={busy}
-          connectionLabel={disconnected ? label : ""}
-          onLogout={onLogout}
-        />
+        <WorkspaceMenu busy={busy} onLogout={onLogout} />
       </Sidebar>
     </>
   );

@@ -19,10 +19,10 @@ import {
   SidebarMenuItem,
   SidebarMenuButton,
   useSidebar,
-  WifiOffIcon,
 } from "@flora/florets";
 
 import type { Chat } from "./chat-schemas";
+import { ConnectionIndicator } from "./connection-indicator";
 import { projectSummarySchema, type ProjectSummary } from "./project-schemas";
 import { errorMessage, isExpired, request } from "./request";
 import { SidebarChats } from "./sidebar-chats";
@@ -31,14 +31,14 @@ import { SidebarChats } from "./sidebar-chats";
 export function Sidebar({
   path,
   chats,
-  disconnected,
+  connectionLabel,
   chatsUnavailable,
   onExpired,
   children,
 }: {
   path: string;
   chats: Chat[] | undefined;
-  disconnected: boolean;
+  connectionLabel: string;
   chatsUnavailable: boolean;
   onExpired: () => void;
   children: ReactNode;
@@ -48,6 +48,7 @@ export function Sidebar({
   const [projectsReady, setProjectsReady] = useState(false);
   const [error, setError] = useState("");
   const { open, isMobile, openMobile, setOpenMobile } = useSidebar();
+  const sidebarVisible = isMobile ? openMobile : open;
   const mobileToggle = useRef<HTMLButtonElement>(null);
   const openedPath = useRef<string | undefined>(undefined);
   const skipToContent = useRef(false);
@@ -91,10 +92,12 @@ export function Sidebar({
           aria-expanded={isMobile ? openMobile : open}
           data-expanded={!isMobile && open}
           className="sidebar-floating-toggle"
-          aria-describedby={disconnected ? "connection-status-message" : undefined}
-        >
-          {disconnected && (isMobile || !open) ? <WifiOffIcon aria-hidden="true" /> : undefined}
-        </SidebarTrigger>
+        />
+      )}
+      {!sidebarVisible && (
+        <div className="sidebar-floating-connection">
+          <ConnectionIndicator label={connectionLabel} />
+        </div>
       )}
       <NavigationSidebar
         variant="inset"
@@ -140,6 +143,9 @@ export function Sidebar({
               >
                 <FlowerMark className="-ml-0.5 text-2xl" />
               </a>
+              <div className="ml-2">
+                <ConnectionIndicator label={sidebarVisible ? connectionLabel : ""} />
+              </div>
               <div className="ml-auto flex">
                 <Button
                   variant="ghost"

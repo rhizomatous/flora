@@ -44,7 +44,10 @@ for (const width of [1280, 390]) {
       await expect(navigation.getByRole("status", { name: "Loading chats" })).toHaveCount(0);
       await expect(navigation).not.toContainText("Folders unavailable");
       const workspace = page.getByRole("button", { name: "Workspace menu", exact: true });
-      await expect(workspace).toContainText("Live updates unavailable");
+      await expect(
+        page.getByRole("img", { name: "Live updates unavailable", exact: true }),
+      ).toBeVisible();
+      await expect(workspace).toHaveText("Flora");
       offline = false;
       await expect(workspace).toHaveText("Flora");
       await expect(navigation.getByRole("link", { name: "Flora 5", exact: true })).toBeVisible();
@@ -85,16 +88,22 @@ test("cached folders and chats survive an outage with one background status", as
   const original = await folder.innerText();
   const workspace = page.getByRole("button", { name: "Workspace menu", exact: true });
   foldersOffline = true;
-  await expect(workspace).toContainText("Folder updates unavailable");
+  await expect(
+    page.getByRole("img", { name: "Folder updates unavailable", exact: true }),
+  ).toBeVisible();
   await expect(folder).toHaveText(original, { useInnerText: true });
   await expect(navigation).not.toContainText("unavailable");
   await expect(page.locator('[data-slot="page-canvas"]')).not.toContainText("unavailable");
   feedOffline = true;
-  await expect(workspace).toContainText("Live updates unavailable");
+  await expect(
+    page.getByRole("img", { name: "Live updates unavailable", exact: true }),
+  ).toBeVisible();
+  await expect(workspace).toHaveText("Flora");
   await expect(folder).toHaveText(original, { useInnerText: true });
   await expect(page.getByText("Folder updates unavailable", { exact: true })).toHaveCount(0);
   foldersOffline = false;
   feedOffline = false;
+  await expect(page.getByRole("status", { name: "Connection status" })).toBeEmpty();
   await expect(workspace).toHaveText("Flora");
 });
 
@@ -111,9 +120,10 @@ test("missing folders leave chats accessible and recover without a folder retry 
   const navigation = page.locator(".sidebar-chats");
   await expect(navigation.getByRole("link", { name: "Flora 5", exact: true })).toBeVisible();
   const workspace = page.getByRole("button", { name: "Workspace menu", exact: true });
-  await expect(workspace).toContainText("Folders unavailable");
+  await expect(page.getByRole("img", { name: "Folders unavailable", exact: true })).toBeVisible();
   await expect(navigation).not.toContainText("unavailable");
   await expect(page.getByRole("button", { name: /Retry folders/ })).toHaveCount(0);
   offline = false;
+  await expect(page.getByRole("status", { name: "Connection status" })).toBeEmpty();
   await expect(workspace).toHaveText("Flora");
 });
