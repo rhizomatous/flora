@@ -402,7 +402,7 @@ export function SidebarChats({
       )}
       {chats === undefined &&
         (unavailable ? (
-          <p className="px-4 py-3 text-xs text-muted-foreground" role="status">
+          <p className="px-2 py-1.5 text-xs text-muted-foreground" role="status">
             Couldn’t load chats
           </p>
         ) : (
