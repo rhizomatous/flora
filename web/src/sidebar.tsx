@@ -19,6 +19,7 @@ import {
   SidebarMenuItem,
   SidebarMenuButton,
   useSidebar,
+  WifiOffIcon,
 } from "@flora/florets";
 
 import type { Chat } from "./chat-schemas";
@@ -30,11 +31,13 @@ import { SidebarChats } from "./sidebar-chats";
 export function Sidebar({
   path,
   chats,
+  disconnected,
   onExpired,
   children,
 }: {
   path: string;
   chats: Chat[] | undefined;
+  disconnected: boolean;
   onExpired: () => void;
   children: ReactNode;
 }) {
@@ -86,7 +89,10 @@ export function Sidebar({
           aria-expanded={isMobile ? openMobile : open}
           data-expanded={!isMobile && open}
           className="sidebar-floating-toggle"
-        />
+          aria-describedby={disconnected ? "connection-status-message" : undefined}
+        >
+          {disconnected && (isMobile || !open) ? <WifiOffIcon aria-hidden="true" /> : undefined}
+        </SidebarTrigger>
       )}
       <NavigationSidebar
         variant="inset"

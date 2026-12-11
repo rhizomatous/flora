@@ -264,7 +264,7 @@ function Sidebar({
   );
 }
 
-function SidebarTrigger({ className, onClick, ...props }: ComponentProps<typeof Button>) {
+function SidebarTrigger({ className, onClick, children, ...props }: ComponentProps<typeof Button>) {
   const { toggleSidebar } = useSidebar();
 
   return (
@@ -280,7 +280,7 @@ function SidebarTrigger({ className, onClick, ...props }: ComponentProps<typeof 
       }}
       {...props}
     >
-      <PanelLeftIcon className="florets-rtl-flip" />
+      {children ?? <PanelLeftIcon className="florets-rtl-flip" />}
       <span className="sr-only">Toggle Sidebar</span>
     </Button>
   );

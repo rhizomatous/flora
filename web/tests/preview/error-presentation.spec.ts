@@ -41,46 +41,57 @@ test("logout errors persist, retry in place, and clear after success", async ({ 
   await expect(page.getByRole("button", { name: "Workspace menu", exact: true })).toHaveCount(0);
 });
 
-test("connection status stays in the shell across navigation and clears on recovery", async ({
-  page,
-}) => {
-  let offline = false;
-  await page.route("**/api/notifications*", async (route) => {
-    await (offline
-      ? route.fulfill({ status: 503, json: { error: "Unavailable" } })
-      : route.continue());
-  });
-  await page.goto(`${base}/#pulls`);
-  await expect(page.getByRole("list", { name: "Ready for review pull requests" })).toBeVisible();
-  offline = true;
-  const status = page.getByRole("status", { name: "Connection status" });
-  await expect(status).toContainText("Live updates unavailable");
-  await expect(page.locator('[data-slot="page-canvas"]')).not.toContainText(
-    "Live updates unavailable",
-  );
-  await expect(page.getByRole("list", { name: "Ready for review pull requests" })).toBeVisible();
-  await page.getByRole("link", { name: "All chats", exact: true }).click();
-  await expect(status).toContainText("Reconnecting…");
-  await page.setViewportSize({ width: 390, height: 844 });
-  const menu = await page.getByRole("button", { name: "Menu", exact: true }).boundingBox();
-  const strip = await status.boundingBox();
-  if (!menu || !strip) throw new Error("Missing shell controls");
-  expect(strip.y).toBeGreaterThanOrEqual(menu.y + menu.height);
-  await page.goto(`${base}/#chats/new`);
-  await expect(status).toContainText("Live updates unavailable");
-  await expect
-    .poll(async () => {
-      const message = await status
-        .getByText("Live updates unavailable", { exact: true })
-        .boundingBox();
-      const toggle = await page.getByRole("button", { name: "Menu", exact: true }).boundingBox();
-      if (!message || !toggle) throw new Error("Missing shell controls");
-      return message.x - toggle.x - toggle.width;
-    })
-    .toBeGreaterThanOrEqual(0);
-  offline = false;
-  await expect(status).toBeEmpty();
-});
+for (const width of [1280, 390]) {
+  for (const theme of ["dark", "light"]) {
+    test(`connection status preserves layout in ${theme} at ${width}px`, async ({ page }) => {
+      let offline = false;
+      await page.setViewportSize({ width, height: 844 });
+      await page.route("**/api/notifications*", async (route) => {
+        await (offline
+          ? route.fulfill({ status: 503, json: { error: "Unavailable" } })
+          : route.continue());
+      });
+      await page.goto(`${base}/#pulls`);
+      await page.getByRole("button", { name: "Hide controls", exact: true }).click();
+      await page.evaluate((value) => {
+        document.documentElement.classList.toggle("dark", value === "dark");
+      }, theme);
+      await expect(
+        page.getByRole("list", { name: "Ready for review pull requests" }),
+      ).toBeVisible();
+      const canvas = page.locator('[data-slot="page-canvas"]');
+      const heading = page.getByRole("heading", { name: "Pull requests", exact: true });
+      const initialCanvas = await canvas.boundingBox();
+      const initialHeading = await heading.boundingBox();
+      offline = true;
+      const status = page.getByRole("status", { name: "Connection status" });
+      await expect(status).toContainText("Live updates unavailable");
+      expect(await canvas.boundingBox()).toEqual(initialCanvas);
+      expect(await heading.boundingBox()).toEqual(initialHeading);
+      await expect(canvas).not.toContainText("Live updates unavailable");
+      await expect(
+        page.getByRole("list", { name: "Ready for review pull requests" }),
+      ).toBeVisible();
+      const menu = page.getByRole("button", { name: "Menu", exact: true });
+      await expect(menu).toHaveAccessibleDescription("Live updates unavailable. Reconnecting…");
+      if (width === 390) await menu.click();
+      const workspace = page.getByRole("button", { name: "Workspace menu", exact: true });
+      await expect(workspace).toContainText("Live updates unavailable");
+      await expect(workspace).toHaveAccessibleDescription(
+        "Live updates unavailable. Reconnecting…",
+      );
+      await page.getByRole("link", { name: "All chats", exact: true }).click();
+      await expect(status).toContainText("Reconnecting…");
+      await page.goto(`${base}/#chats/new`);
+      await expect(status).toContainText("Live updates unavailable");
+      offline = false;
+      await expect(status).toBeEmpty();
+      await expect(menu).not.toHaveAttribute("aria-describedby");
+      if (width === 390) await menu.click();
+      await expect(workspace).toHaveText("Flora");
+    });
+  }
+}
 
 test("a brief polling failure does not flash connection status", async ({ page }) => {
   let failNext = false;

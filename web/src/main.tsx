@@ -17,7 +17,7 @@ import { statusSchema, authenticatedSchema, type Status } from "./auth-schemas";
 import { Automations } from "./automations";
 import { FolderProvider } from "./chat-folders";
 import { Chats } from "./chats";
-import { ConnectionStatus } from "./connection-status";
+import { useConnectionStatus } from "./connection-status";
 import { ConnectionsPage } from "./connections";
 import { FirstRunLayout } from "./first-run-layout";
 import { Installation } from "./installation";
@@ -79,6 +79,7 @@ function App() {
   }
 
   const notifications = useNotifications(ready, settings?.preferences.sound === true, onExpired);
+  const disconnected = useConnectionStatus(notifications.error !== "");
 
   async function refresh() {
     const next = await request(statusSchema, "auth/status");
@@ -276,9 +277,20 @@ function App() {
 
   const layout = (
     <Layout className="min-h-svh">
-      <Sidebar path={path} chats={notifications.chats} onExpired={onExpired}>
+      <div role="status" aria-label="Connection status" className="sr-only">
+        {disconnected && (
+          <span id="connection-status-message">Live updates unavailable. Reconnecting…</span>
+        )}
+      </div>
+      <Sidebar
+        path={path}
+        chats={notifications.chats}
+        onExpired={onExpired}
+        disconnected={disconnected}
+      >
         <WorkspaceMenu
           busy={busy}
+          disconnected={disconnected}
           onLogout={() => {
             void logout();
           }}
@@ -291,10 +303,6 @@ function App() {
         className="h-dvh min-h-0 min-w-0 overflow-hidden md:h-[calc(100dvh-1rem)]"
       >
         <PageFrame topbar={!newChat && !conversation}>
-          <ConnectionStatus
-            disconnected={notifications.error !== ""}
-            reserveToggle={newChat || conversation}
-          />
           <ContentSurface className="flex min-h-0 min-w-0 flex-1 flex-col">
             <div className={contentLayout}>
               {error !== "" && (

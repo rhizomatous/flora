@@ -3,6 +3,7 @@ import { useRef } from "react";
 import {
   SidebarMenuButton,
   FlowerMark,
+  WifiOffIcon,
   DropdownMenu,
   DropdownMenuTrigger,
   DropdownMenuContent,
@@ -17,18 +18,35 @@ import {
   SparklesIcon,
 } from "@flora/florets";
 
-export function WorkspaceMenu({ busy, onLogout }: { busy: boolean; onLogout: () => void }) {
+export function WorkspaceMenu({
+  busy,
+  disconnected,
+  onLogout,
+}: {
+  busy: boolean;
+  disconnected: boolean;
+  onLogout: () => void;
+}) {
   const navigated = useRef(false);
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger
         render={
-          <SidebarMenuButton aria-label="Workspace menu">
+          <SidebarMenuButton
+            aria-label="Workspace menu"
+            aria-describedby={disconnected ? "connection-status-message" : undefined}
+          >
             <span className="flex size-6 shrink-0 items-center justify-center">
-              <FlowerMark className="text-xl" />
+              {disconnected ? (
+                <WifiOffIcon aria-hidden="true" className="size-4" />
+              ) : (
+                <FlowerMark className="text-xl" />
+              )}
             </span>
             <span className="min-w-0 flex-1 text-left">
-              <span className="block">Flora</span>
+              <span className="block truncate">
+                {disconnected ? "Live updates unavailable" : "Flora"}
+              </span>
             </span>
             <ChevronUpIcon aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
           </SidebarMenuButton>
