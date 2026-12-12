@@ -65,6 +65,23 @@
           "{workspaceRoot}/florets/docs-dist"
         ],
         "command": "npm run docs:build"
+      },
+      "browser": {
+        "inputs": [
+          "shared",
+          "{projectRoot}/**/*",
+          "{workspaceRoot}/scripts/florets.browser.ts"
+        ],
+        "dependsOn": [
+          "styleguide",
+          {
+            "projects": [
+              "flora"
+            ],
+            "target": "chromium"
+          }
+        ],
+        "command": "npm run docs:test"
       }
     }
   }

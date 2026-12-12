@@ -12,7 +12,8 @@
       "{workspaceRoot}/**/project.json"
     ],
     "frontend": [
-      "webBuild",
+      "shared",
+      "{workspaceRoot}/florets/**/*",
       "{workspaceRoot}/web/**/*",
       "{workspaceRoot}/scripts/preview/**/*",
       "{workspaceRoot}/scripts/capture-chat-preview.ts",
@@ -23,6 +24,12 @@
       "{workspaceRoot}/backend/**/*",
       "!{workspaceRoot}/backend/internal/webassets/dist/**/*"
     ],
+    "goBuild": ["go", "!{workspaceRoot}/backend/**/*_test.go"],
+    "browser": [
+      "webBuild",
+      "{workspaceRoot}/web/playwright.config.ts",
+      "{workspaceRoot}/web/tests/*"
+    ],
     "image": ["shared", "{workspaceRoot}/agent/**/*"],
     "webBuild": [
       "shared",
@@ -32,6 +39,7 @@
       "{workspaceRoot}/web/package.json",
       "{workspaceRoot}/web/tsconfig.json",
       "{workspaceRoot}/web/vite.config.ts",
+      "{workspaceRoot}/florets/file-icons-plugin.ts",
       "{workspaceRoot}/florets/src/**/*",
       "{workspaceRoot}/florets/package.json",
       "{workspaceRoot}/florets/tsconfig.json"

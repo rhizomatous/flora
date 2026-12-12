@@ -4,12 +4,12 @@ import { assertFitsPhone, logIn, openWorkspaceMenu } from "../helpers.ts";
 test.describe("first run", () => {
   test.use({ scenario: "credential-setup" });
 
-  test("required setup, drafts, sign-out, and resume", async ({ page, backend }, testInfo) => {
+  test("required setup, drafts, sign-out, and resume", async ({ page, backend }) => {
     let unintendedRequests = 0;
     page.on("request", request => {
       if (request.method() === "POST" && /\/api\/(settings\/diagnostics|onboarding\/readiness|projects\/[^/]+\/chats|chats\/[^/]+\/messages)/.test(request.url())) unintendedRequests++;
     });
-    async function captureStep(name: string) {
+    async function checkStepLayout() {
       await expect(page.getByRole("button", { name: "Log out", exact: true })).toBeEnabled();
       await page.mouse.move(0, 0);
       await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
@@ -18,7 +18,6 @@ test.describe("first run", () => {
         for (const theme of ["dark", "light"]) {
           await page.evaluate((dark) => { document.documentElement.classList.toggle("dark", dark); }, theme === "dark");
           await page.emulateMedia({ reducedMotion: "reduce" });
-          await page.screenshot({ path: testInfo.outputPath(`${name}-${width}-${theme}.png`), fullPage: true, animations: "disabled" });
           expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
         }
       }
@@ -42,7 +41,7 @@ test.describe("first run", () => {
     await expect(page.getByRole("button", { name: "Workspace menu", exact: true })).toHaveCount(0);
     const rejected = await page.request.put("/api/onboarding", { headers: { Origin: backend.url }, data: { step: "finish", completed: true, projectID: "" } });
     expect(rejected.status()).toBe(400);
-    await captureStep("model");
+    await checkStepLayout();
     await expect(page.getByRole("button", { name: "Continue", exact: true })).toHaveCount(0);
     await page.getByRole("button", { name: "Connect Anthropic", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Connect Anthropic", exact: true });
@@ -55,7 +54,7 @@ test.describe("first run", () => {
     await page.evaluate(() => { window.location.hash = "onboarding/account"; });
     await expect(dialog).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Secure Flora", exact: true })).toBeFocused();
-    await captureStep("account");
+    await checkStepLayout();
     await page.getByRole("button", { name: "Continue", exact: true }).click();
     await expect(heading).toBeFocused();
     await page.getByRole("button", { name: "Connect Anthropic", exact: true }).click();
@@ -75,14 +74,14 @@ test.describe("first run", () => {
     await page.reload();
     await expect(page.getByText(/An organization owner needs to approve/)).toBeVisible();
     await expect(page.getByRole("button", {name:"Continue",exact:true})).toHaveCount(0);
-    await captureStep("github-pending");
+    await checkStepLayout();
     connectionState = "revoked";
     await page.getByRole("button",{name:"Refresh GitHub connection",exact:true}).click();
     await expect(page.getByText(/Repository access was revoked/)).toBeVisible();
-    await captureStep("github-revoked");
+    await checkStepLayout();
     await page.unroute("**/api/github/connection");
     await page.getByRole("button",{name:"Refresh GitHub connection",exact:true}).click();
-    await captureStep("github");
+    await checkStepLayout();
     await expect(page.getByRole("button", { name: "4. Connect a project", exact: true })).toBeDisabled();
     await expect(page.getByRole("button", { name: "5. Review setup", exact: true })).toHaveCount(0);
     await page.getByRole("button", { name: "Log out", exact: true }).click();
@@ -120,13 +119,13 @@ test.describe("first run", () => {
     await page.getByRole("button", { name: "Continue", exact: true }).click();
     await expect(page.getByRole("alert")).toContainText("GitHub denied repository access");
     await expect(page.getByRole("link",{name:"Manage GitHub access",exact:true})).toHaveCount(0);
-    await captureStep("project-permission-error");
+    await checkStepLayout();
     await page.getByRole("button",{name:"Retry repository discovery",exact:true}).click();
     await expect(page.getByRole("alert")).toContainText("No repositories available");
     await page.getByRole("button",{name:"Retry repositories",exact:true}).click();
     const repositoryChoice = page.getByRole("combobox", { name: "Choose a repository", exact: true });
     await expect(page.getByLabel("Project name",{exact:true})).toHaveCount(0);
-    await captureStep("project-repository-picker");
+    await checkStepLayout();
     await repositoryChoice.fill("missing");
     await expect(page.getByText("No matching repositories", { exact: true })).toBeVisible();
     await page.keyboard.press("Escape");
@@ -171,12 +170,12 @@ test.describe("first run", () => {
     const setupBounds = await page.getByLabel("Setup command (optional)", { exact: true }).boundingBox();
     const formBounds = await page.locator("#onboarding-project").boundingBox();
     expect(setupBounds!.width).toBeGreaterThan(formBounds!.width * 0.9);
-    await captureStep("setup-command");
+    await checkStepLayout();
     await setupCommand.click();
 
     expect(await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }))).not.toContain("fixture-provider-only");
     await expect(page.getByRole("button", { name: "Log out", exact: true })).toBeEnabled();
-    await captureStep("setup");
+    await checkStepLayout();
     let saves = 0;
     await page.route("**/api/onboarding/project", async (route) => {
       saves++;
@@ -202,14 +201,6 @@ test.describe("first run", () => {
     await page.reload();
     await expect(page.getByRole("heading", { name: "Log in", exact: true })).toBeVisible();
     await assertFitsPhone(page);
-    for (const width of [1280, 375]) {
-      await page.setViewportSize({ width, height: width === 375 ? 812 : 900 });
-      for (const theme of ["dark", "light"]) {
-        await page.evaluate((dark) => document.documentElement.classList.toggle("dark", dark), theme === "dark");
-        await page.screenshot({ path: testInfo.outputPath(`sign-in-${width}-${theme}.png`), fullPage: true, animations: "disabled" });
-      }
-    }
-
     await page.getByLabel("Password", { exact: true }).fill("browser test password");
     await page.getByRole("button", { name: "Log in", exact: true }).click();
     await page.setViewportSize({ width: 1280, height: 900 });
@@ -235,7 +226,7 @@ test("configured installations open the app without setup", async ({ page, backe
 });
 
 
-test("finishing project setup opens home and retains the selection after a failed save", async ({ page, backend }, testInfo) => {
+test("finishing project setup opens home and retains the selection after a failed save", async ({ page, backend }) => {
   await logIn(page);
   let unintendedRequests = 0;
   page.on("request", request => {
@@ -266,7 +257,6 @@ test("finishing project setup opens home and retains the selection after a faile
     await page.setViewportSize({width,height:812});
     for (const dark of [true,false]) {
       await page.evaluate(value => document.documentElement.classList.toggle("dark",value),dark);
-      await page.screenshot({path:testInfo.outputPath(`final-project-${width}-${dark ? "dark" : "light"}.png`),fullPage:true,animations:"disabled"});
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     }
   }
@@ -299,7 +289,7 @@ test("saved finish progress returns to the final project action", async ({ page,
 });
 
 
-test("repository-first project picker supports browsing, search, and scrolling", async ({ page }, testInfo) => {
+test("repository-first project picker supports browsing, search, and scrolling", async ({ page }) => {
   await logIn(page);
   let many = false;
   const accessURL = "https://github.com/organizations/flora/settings/installations/40";
@@ -316,19 +306,18 @@ test("repository-first project picker supports browsing, search, and scrolling",
   const access = page.getByRole("link",{name:"Manage GitHub access",exact:true});
   await expect(access).toHaveCount(0);
   await expect(page.getByRole("button", {name:"Create project",exact:true})).toBeDisabled();
-  async function capture(name: string) {
+  async function checkPickerLayout() {
     await page.mouse.move(0,0);
     for (const width of [1280,375]) {
       await page.setViewportSize({width,height:width === 375 ? 812 : 900});
       for (const dark of [true,false]) {
         await page.evaluate(value => document.documentElement.classList.toggle("dark",value),dark);
-        await page.screenshot({path:testInfo.outputPath(`${name}-${width}-${dark ? "dark" : "light"}.png`),animations:"disabled",fullPage:true});
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       }
     }
   }
   await page.getByRole("combobox",{name:"Choose a repository",exact:true}).focus();
-  await capture("project-picker");
+  await checkPickerLayout();
   many = true;
   await page.getByRole("button",{name:"Refresh repositories",exact:true}).click();
   await expect(page.getByRole("option")).toHaveCount(43);
@@ -342,7 +331,7 @@ test("repository-first project picker supports browsing, search, and scrolling",
   await expect(page.getByRole("button",{name:"Change repository",exact:true})).toBeFocused();
   await expect(page.getByLabel("Project name",{exact:true})).toHaveValue("website");
   await expect(page.getByRole("button",{name:"Create project",exact:true})).toBeEnabled();
-  await capture("project-selected");
+  await checkPickerLayout();
   await page.getByRole("button", {name:"Repository options",exact:true}).click();
   await page.getByRole("button", {name:"Add repository",exact:true}).click();
   await page.getByRole("button", {name:"Repository options",exact:true}).last().click();

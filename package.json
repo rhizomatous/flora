@@ -53,10 +53,26 @@
       "frontend-check": {
         "inputs": [
           "frontend",
-          "{workspaceRoot}/florets/docs/**/*",
           "{workspaceRoot}/scripts/**/*.ts"
         ],
         "command": "npm run check"
+      },
+      "chromium": {
+        "inputs": [
+          "shared"
+        ],
+        "command": "npx playwright install --with-deps --only-shell chromium"
+      },
+      "browser": {
+        "inputs": [
+          "browser",
+          "{workspaceRoot}/web/tests/preview/**/*",
+          "{workspaceRoot}/scripts/preview/**/*"
+        ],
+        "dependsOn": [
+          "chromium"
+        ],
+        "command": "npm run test:browser -- --project=preview --output=test-results/preview"
       }
     }
   }
