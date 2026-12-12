@@ -25,42 +25,46 @@ jobs:
     timeout-minutes: 5
     outputs:
       check: ${{ steps.plan.outputs.check }}
+      preview: ${{ steps.plan.outputs.preview }}
       agent: ${{ steps.plan.outputs.agent }}
       package: ${{ steps.plan.outputs.package }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        if: github.event_name == 'pull_request'
         with:
           fetch-depth: 0
-      - uses: cachix/install-nix-action@75c75c31ebece974e48ebc36b4ad125bd97bd97b # v31.11.3
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: github.event_name == 'pull_request'
         with:
-          install_url: https://releases.nixos.org/nix/nix-2.29.2/install
-          install_options: --no-daemon
-          extra_nix_config: accept-flake-config = true
+          node-version: 24
+          package-manager-cache: false
       - name: Restore npm cache
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        if: github.event_name == 'pull_request'
         with:
           path: ~/.npm
           key: npm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
           restore-keys: npm-${{ runner.os }}-${{ runner.arch }}-
       - name: Install task runner
-        run: nix develop --command npm ci
+        if: github.event_name == 'pull_request'
+        run: npm ci --ignore-scripts --no-audit
       - name: Select affected checks
         id: plan
-        shell: nix develop --command bash -euo pipefail {0}
+        shell: bash
         run: |
-          selection=()
-          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            selection=(--affected)
+          if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+            printf '%s=true\n' check preview agent package >> "$GITHUB_OUTPUT"
+            exit 0
           fi
-          for group in check agent package; do
-            case "$group" in
-              check) targets=$CHECK_TARGETS ;;
-              agent) targets=container-check ;;
-              package) targets=package-check ;;
-            esac
-            projects=$(npx nx show projects "${selection[@]}" --with-target="$targets" --json)
-            echo "$group=$(jq "length > 0" <<< "$projects")" >> "$GITHUB_OUTPUT"
-          done
+          npx nx affected -t "$CHECK_TARGETS,preview-browser,container-check,package-check" --graph=stdout |
+            jq -er --arg checks "$CHECK_TARGETS" '
+              [.tasks.tasks[].target.target] as $targets |
+              ($checks | split(",")) as $checks |
+              "check=\(any($targets[]; IN($checks[])))",
+              "preview=\(any($targets[]; . == "preview-browser"))",
+              "agent=\(any($targets[]; . == "container-check"))",
+              "package=\(any($targets[]; . == "package-check"))"
+            ' >> "$GITHUB_OUTPUT"
 
   check:
     needs: changes
@@ -112,6 +116,36 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  preview:
+    needs: changes
+    if: needs.changes.outputs.preview == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Restore npm cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.npm
+          key: npm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: npm-${{ runner.os }}-${{ runner.arch }}-
+      - run: npm ci --no-audit
+      - name: Run preview browser tests
+        timeout-minutes: 12
+        run: npx nx run flora:preview-browser --output-style=static
+      - name: Save browser failure traces and screenshots
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: preview-failures
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
   agent-image:
     needs: changes
     if: needs.changes.outputs.agent == 'true'
@@ -152,7 +186,7 @@ jobs:
 
   result:
     if: always()
-    needs: [changes, check, agent-image, packaging]
+    needs: [changes, check, preview, agent-image, packaging]
     runs-on: ubuntu-24.04
     steps:
       - name: Require successful checks

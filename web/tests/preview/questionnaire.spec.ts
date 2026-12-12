@@ -56,8 +56,7 @@ test("questionnaire validation, navigation, and retry", async ({ page }) => {
       json: accepted ? {} : { error: "Retry this answer" },
     });
   });
-  const base = process.env.FLORA_PREVIEW_URL ?? "http://127.0.0.1:5199";
-  await page.goto(`${base}/#chats/${await publicChatID(page, "waiting")}`);
+  await page.goto(`/#chats/${await publicChatID(page, "waiting")}`);
   const form = page.getByRole("form", { name: "Questions", exact: true });
   await expect(form).toHaveAttribute("data-slot", "questionnaire");
   await form.getByRole("button", { name: "Next", exact: true }).click();

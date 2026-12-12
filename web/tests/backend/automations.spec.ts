@@ -3,7 +3,10 @@ import { expect } from "@playwright/test";
 import { test } from "../fixtures.ts";
 import { assertFitsPhone, logIn, pageErrors } from "../helpers.ts";
 
-test("create, edit, pause, and run an automation in a dedicated chat", async ({ page }, testInfo) => {
+// Selecting New York must change the schedule even on a New York host.
+test.use({ timezoneId: "UTC" });
+
+test("create, edit, pause, and run an automation in a dedicated chat", async ({ page }) => {
   const errors = pageErrors(page);
   await logIn(page);
   await page.getByRole("link", { name: "Automations", exact: true }).click();
@@ -33,14 +36,12 @@ test("create, edit, pause, and run an automation in a dedicated chat", async ({ 
   await page.getByRole("button", { name: "Time zone", exact: true }).scrollIntoViewIfNeeded();
   await expect(page.getByRole("button", { name: "Create automation", exact: true })).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole("button", { name: "Cancel", exact: true })).toBeInViewport({ ratio: 1 });
-  await page.screenshot({ path: testInfo.outputPath("form-phone.png"), fullPage: false, animations: "disabled" });
   await page.setViewportSize({ width: 1280, height: 1000 });
   await expect(async () => {
     const scheduleBox = await page.getByRole("combobox", { name: "Schedule", exact: true }).boundingBox();
     const zoneBox = await page.getByRole("button", { name: "Time zone", exact: true }).boundingBox();
     expect(Math.abs((scheduleBox?.y ?? -100) - (zoneBox?.y ?? 100))).toBeLessThan(4);
   }).toPass();
-  await page.screenshot({ path: testInfo.outputPath("form.png"), fullPage: true, animations: "disabled" });
   await page.getByRole("button", { name: "Create automation", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Weekly dependency check", exact: true })).toBeVisible();
   await expect(topbar.getByRole("heading", { name: "Weekly dependency check", exact: true })).toBeVisible();
@@ -67,7 +68,6 @@ test("create, edit, pause, and run an automation in a dedicated chat", async ({ 
   await expect(startedToast).toHaveAttribute("data-type", "success");
   await expect(page.getByRole("region", { name: "Run history", exact: true }).getByRole("link", { name: "Open chat", exact: true })).toHaveCount(1);
   const firstLink = await page.getByRole("region", { name: "Run history", exact: true }).getByRole("link", { name: "Open chat", exact: true }).getAttribute("href");
-  await page.screenshot({ path: testInfo.outputPath("history.png"), fullPage: true, animations: "disabled" });
   await startedToast.getByRole("button", { name: "Open chat", exact: true }).click();
   await expect(page.getByRole("link", { name: "Automation run", exact: true })).toBeVisible();
   await page.getByRole("radio", { name: /^Yes/ }).click();
@@ -103,6 +103,5 @@ test("create, edit, pause, and run an automation in a dedicated chat", async ({ 
   await page.locator("summary").filter({ hasText: "Active" }).click();
   await expect(table).toBeVisible();
   await assertFitsPhone(page);
-  await page.screenshot({ path: testInfo.outputPath("automation-list.png"), fullPage: true });
   expect(errors).toEqual([]);
 });

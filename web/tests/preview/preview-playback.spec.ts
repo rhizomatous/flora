@@ -1,15 +1,14 @@
 import { test, expect, publicChatID } from "./fixtures.ts";
 
 test("preview navigation and pauseable chat replay", async ({ page }) => {
-  const base = process.env.FLORA_PREVIEW_URL ?? "http://127.0.0.1:5199";
   for (const [id, name] of [
     ["preview", "Flora"],
     ["garden", "Garden storefront"],
     ["fieldnotes", "Fieldnotes API"],
   ] as const) {
-    await page.goto(`${base}/#projects`);
+    await page.goto("/#projects");
     await page.locator("#main-content").getByRole("link", { name, exact: true }).click();
-    await expect(page).toHaveURL(`${base}/#projects/${id}`);
+    await expect(page).toHaveURL(`/#projects/${id}`);
     await expect(page.getByRole("textbox", { name: "Project name", exact: true })).toHaveValue(
       name,
     );
@@ -23,8 +22,8 @@ test("preview navigation and pauseable chat replay", async ({ page }) => {
     ["pagination", "Fix duplicate notes between pages", "#19 Open"],
     ["focus", "Restore focus after removing a repository", "#73 Merged"],
   ] as const) {
-    await page.goto(`${base}/#chats/${await publicChatID(page, id)}`);
-    await expect(page).toHaveURL(`${base}/#chats/${await publicChatID(page, id)}`);
+    await page.goto(`/#chats/${await publicChatID(page, id)}`);
+    await expect(page).toHaveURL(`/#chats/${await publicChatID(page, id)}`);
     await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
     await expect(
       page
@@ -42,13 +41,26 @@ test("preview navigation and pauseable chat replay", async ({ page }) => {
     await expect(page.getByRole("menuitem", { name: "Replay chat", exact: true })).toBeEnabled();
     await page.keyboard.press("Escape");
   }
-  await page.goto(`${base}/#chats/${await publicChatID(page, "recovery")}`);
+  await page.goto(`/#chats/${await publicChatID(page, "recovery")}`);
   await page.getByRole("button", { name: "Preview", exact: true }).click();
+  // Hold the first frame while the browser reloads, even on a slow runner.
+  await page.route(
+    "**/__preview/control?*action=restart",
+    async (route) => {
+      const restart = await route.fetch();
+      await expect(restart).toBeOK();
+      const url = new URL(route.request().url());
+      url.searchParams.set("action", "pause");
+      await expect(await page.request.post(url.href)).toBeOK();
+      await route.fulfill({ response: restart });
+    },
+    { times: 1 },
+  );
   await Promise.all([
     page.waitForEvent("load"),
     page.getByRole("menuitem", { name: "Replay chat", exact: true }).click(),
   ]);
-  await expect(page).toHaveURL(`${base}/#chats/${await publicChatID(page, "recovery")}`);
+  await expect(page).toHaveURL(`/#chats/${await publicChatID(page, "recovery")}`);
   await expect(
     page.getByRole("heading", { name: "Fix the workspace checks", exact: true }),
   ).toBeVisible();
@@ -56,8 +68,10 @@ test("preview navigation and pauseable chat replay", async ({ page }) => {
   await expect(page.getByLabel("Current activity")).toContainText("pending");
   await expect(page.locator('[data-slot="work-summary"]')).not.toContainText("1 failed");
   await page.getByRole("button", { name: "Preview", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Play", exact: true }).click();
+  await page.getByRole("button", { name: "Preview", exact: true }).click();
   await page.getByRole("menuitem", { name: "Pause", exact: true }).click();
-  await page.waitForTimeout(900);
+  await expect(page.getByRole("button", { name: "Preview", exact: true })).toBeEnabled();
   await expect(page.getByLabel("Current activity")).toBeVisible();
   await page.getByRole("button", { name: "Preview", exact: true }).click();
   await page.getByRole("menuitem", { name: "Play", exact: true }).click();
@@ -71,16 +85,16 @@ test("preview navigation and pauseable chat replay", async ({ page }) => {
       .locator('[data-slot="work-summary"]')
       .getByRole("button", { name: /Worked for.*2 steps.*1 failed/ }),
   ).toBeVisible({ timeout: 15_000 });
-  await expect(page).toHaveURL(`${base}/#chats/${await publicChatID(page, "recovery")}`);
-  await page.goto(`${base}/#chats/${await publicChatID(page, "waiting")}`);
+  await expect(page).toHaveURL(`/#chats/${await publicChatID(page, "recovery")}`);
+  await page.goto(`/#chats/${await publicChatID(page, "waiting")}`);
   await page.getByRole("button", { name: "Preview", exact: true }).click();
   await Promise.all([
     page.waitForEvent("load"),
     page.getByRole("menuitem", { name: "Replay chat", exact: true }).click(),
   ]);
   await expect(page.getByRole("form", { name: "Questions", exact: true })).toBeVisible();
-  await expect(page).toHaveURL(`${base}/#chats/${await publicChatID(page, "waiting")}`);
-  await page.goto(`${base}/#chats/new`);
+  await expect(page).toHaveURL(`/#chats/${await publicChatID(page, "waiting")}`);
+  await page.goto("/#chats/new");
   await page.getByRole("button", { name: "Preview", exact: true }).click();
   await expect(page.getByRole("menuitem", { name: "Replay chat", exact: true })).toBeDisabled();
 });

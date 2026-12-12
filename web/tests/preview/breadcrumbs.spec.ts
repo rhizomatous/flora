@@ -1,7 +1,5 @@
 import { expect, publicChatID, test } from "./fixtures.ts";
 
-const base = process.env.FLORA_PREVIEW_URL ?? "http://127.0.0.1:5199";
-
 for (const width of [1440, 390]) {
   test(`breadcrumb links navigate to parents with the keyboard at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
@@ -21,7 +19,7 @@ for (const width of [1440, 390]) {
       ["chats?view=archived", "Chats", "chats"],
       [`chats/${chat}`, "Fieldnotes API", "projects/fieldnotes"],
     ] as const) {
-      await page.goto(`${base}/#${from}`);
+      await page.goto(`/#${from}`);
       const breadcrumb = page.getByRole("navigation", { name: "Page breadcrumb", exact: true });
       const link = breadcrumb.getByRole("link", { name: parent, exact: true });
       await expect(link).toBeVisible();
@@ -31,7 +29,7 @@ for (const width of [1440, 390]) {
       await link.focus();
       await expect(link).toBeFocused();
       await page.keyboard.press("Enter");
-      await expect(page).toHaveURL(`${base}/#${to}`);
+      await expect(page).toHaveURL(`/#${to}`);
       const destination =
         from === "connections/github"
           ? page.getByRole("link", { name: "GitHub connection", exact: true })
@@ -39,7 +37,7 @@ for (const width of [1440, 390]) {
       await expect(destination).toBeFocused();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     }
-    await page.goto(`${base}/#chats/${chat}`);
+    await page.goto(`/#chats/${chat}`);
     await page.getByRole("button", { name: "Hide controls", exact: true }).click();
     const draft = page.getByLabel("Follow-up", { exact: true });
     await draft.fill("Keep this breadcrumb navigation draft");

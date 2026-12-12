@@ -53,8 +53,7 @@ test("sidebar status labels stay stable when chats are read", async ({ page }) =
     }
     await route.fulfill({ response, json: feed });
   });
-  const base = process.env.FLORA_PREVIEW_URL ?? "http://127.0.0.1:5199";
-  await page.goto(`${base}/#chats/new`);
+  await page.goto("/#chats/new");
   const nav = page.getByRole("navigation", { name: "Main", exact: true });
   const completed = nav.getByRole("link", { name: /Review the workspace changes/ });
   const starting = nav.getByRole("link", { name: /Check the project setup/ });

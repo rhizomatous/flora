@@ -2,8 +2,6 @@ import { statusSchema } from "../../src/auth-schemas";
 import { feedSchema } from "../../src/chat-schemas";
 import { expect, test } from "./fixtures.ts";
 
-const base = process.env.FLORA_PREVIEW_URL ?? "http://127.0.0.1:5199";
-
 test("logout errors persist, retry in place, and clear after success", async ({ page }) => {
   await page.clock.install();
   let attempts = 0;
@@ -22,7 +20,7 @@ test("logout errors persist, retry in place, and clear after success", async ({ 
     const body = statusSchema.parse(await response.json());
     await route.fulfill({ response, json: { ...body, authenticated } });
   });
-  await page.goto(`${base}/#pulls`);
+  await page.goto("/#pulls");
   await page.getByRole("button", { name: "Workspace menu", exact: true }).click();
   await page.getByRole("menuitem", { name: "Log out", exact: true }).click();
   const toast = page.locator("[data-sonner-toast]").filter({ hasText: "Couldn’t log out" });
@@ -51,7 +49,7 @@ for (const width of [1280, 390]) {
         ? route.fulfill({ status: 503, json: { error: "Unavailable" } })
         : route.continue());
     });
-    await page.goto(`${base}/#pulls`);
+    await page.goto("/#pulls");
     await page.getByRole("button", { name: "Hide controls", exact: true }).click();
     await expect(page.getByRole("list", { name: "Ready for review pull requests" })).toBeVisible();
     const canvas = page.locator('[data-slot="page-canvas"]');
@@ -118,7 +116,7 @@ for (const width of [1280, 390]) {
     }
     await page.getByRole("link", { name: "All chats", exact: true }).click();
     await expect(status).toContainText("Reconnecting…");
-    await page.goto(`${base}/#chats/new`);
+    await page.goto("/#chats/new");
     await expect(status).toContainText("Live updates unavailable");
     offline = false;
     await expect(status).toBeEmpty();
@@ -139,7 +137,7 @@ test("a brief polling failure does not flash connection status", async ({ page }
     }
     await route.continue();
   });
-  await page.goto(`${base}/#pulls`);
+  await page.goto("/#pulls");
   await expect(page.getByRole("list", { name: "Ready for review pull requests" })).toBeVisible();
   failNext = true;
   await page.waitForResponse(
@@ -162,7 +160,7 @@ test("a failed first load offers retry without claiming there are no pull reques
       ? route.fulfill({ status: 503, json: { error: "Unavailable" } })
       : route.continue());
   });
-  await page.goto(`${base}/#pulls`);
+  await page.goto("/#pulls");
   await expect(page.getByText("Couldn’t load pull requests", { exact: true })).toBeVisible();
   await expect(page.getByText("No linked pull requests yet.", { exact: true })).toHaveCount(0);
   offline = false;
@@ -202,7 +200,7 @@ for (const width of [1280, 390]) {
       }
       await route.fulfill({ response, json: feed });
     });
-    await page.goto(`${base}/#pulls`);
+    await page.goto("/#pulls");
     await page.getByRole("button", { name: "Hide controls", exact: true }).click();
     const notice = page
       .locator('[data-slot="alert"]')

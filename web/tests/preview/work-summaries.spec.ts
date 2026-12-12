@@ -11,8 +11,7 @@ test("live work grouping, disclosure state, and focus", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  const base = process.env.FLORA_PREVIEW_URL ?? "http://127.0.0.1:5199";
-  const canonical = await publicChatID(page, "working", base);
+  const canonical = await publicChatID(page, "working");
   let phase = 0;
   let sequence = 0;
   await page.route("**/api/chats/working/events", (route) => {
@@ -84,7 +83,7 @@ test("live work grouping, disclosure state, and focus", async ({ page }) => {
     });
   });
   phase = 0;
-  await page.goto(`${base}/#chats/${await publicChatID(page, "working")}`);
+  await page.goto(`/#chats/${await publicChatID(page, "working")}`);
   const groups = page.locator('[data-slot="work-summary"]');
   await expect(groups).toHaveCount(1);
   await expect(
@@ -151,8 +150,7 @@ test("empty reasoning, superseded todos, and container plumbing are filtered or 
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  const base = process.env.FLORA_PREVIEW_URL ?? "http://127.0.0.1:5199";
-  const canonical = await publicChatID(page, "completed", base);
+  const canonical = await publicChatID(page, "completed");
   await page.route("**/api/chats/completed", (route) =>
     route.fulfill({
       json: {
@@ -377,7 +375,7 @@ test("empty reasoning, superseded todos, and container plumbing are filtered or 
       },
     }),
   );
-  await page.goto(`${base}/#chats/${canonical}`);
+  await page.goto(`/#chats/${canonical}`);
   const summary = page.locator('[data-slot="work-summary"]');
   const toggle = summary.getByRole("button", {
     name: /Worked for 7s.*6 steps, 2 files edited, 1 subagent/,

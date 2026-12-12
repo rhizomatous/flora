@@ -1,8 +1,7 @@
 import { test, expect, publicChatID } from "./fixtures.ts";
 
 test("usage ranges, breakdowns, metrics and chat links", async ({ page }) => {
-  const base = process.env.FLORA_PREVIEW_URL ?? "http://127.0.0.1:5199";
-  await page.goto(`${base}/#usage`);
+  await page.goto("/#usage");
   await expect(page.getByRole("heading", { name: "Usage", exact: true })).toBeVisible();
   const rows = page.locator("tbody tr");
   await expect(rows).toHaveCount(4);
@@ -30,11 +29,10 @@ test("usage ranges, breakdowns, metrics and chat links", async ({ page }) => {
   await page.getByRole("button", { name: "7d", exact: true }).click();
   await expect(rows).toHaveCount(4);
   await page.getByRole("link", { name: "Review the workspace changes", exact: true }).click();
-  await expect(page).toHaveURL(`${base}/#chats/${await publicChatID(page, "completed")}`);
+  await expect(page).toHaveURL(`/#chats/${await publicChatID(page, "completed")}`);
 });
 
 test("usage failure can be retried", async ({ page }) => {
-  const base = process.env.FLORA_PREVIEW_URL ?? "http://127.0.0.1:5199";
   let failed = true;
   await page.route("**/api/usage?*", async (route) => {
     if (failed) {
@@ -47,7 +45,7 @@ test("usage failure can be retried", async ({ page }) => {
     }
     await route.continue();
   });
-  await page.goto(`${base}/#usage`);
+  await page.goto("/#usage");
   await expect(page.getByRole("alert")).toContainText("Could not load usage");
   failed = false;
   await page.getByRole("button", { name: "Retry", exact: true }).click();

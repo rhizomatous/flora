@@ -1,8 +1,6 @@
 import { feedSchema } from "../../src/chat-schemas";
 import { expect, test } from "./fixtures.ts";
 
-const base = process.env.FLORA_PREVIEW_URL ?? "http://127.0.0.1:5199";
-
 for (const width of [1280, 390]) {
   test(`chat navigation loads, fails, and recovers at ${width}px`, async ({ page }) => {
     const { promise: pending, resolve: release } = Promise.withResolvers<boolean>();
@@ -20,7 +18,7 @@ for (const width of [1280, 390]) {
         ? route.fulfill({ status: 503, json: { error: "Unavailable" } })
         : route.continue());
     });
-    await page.goto(`${base}/#chats`);
+    await page.goto("/#chats");
     await page.getByRole("button", { name: "Hide controls", exact: true }).click();
     await page.evaluate(
       (dark) => document.documentElement.classList.toggle("dark", dark),
@@ -77,7 +75,7 @@ test("cached folders and chats survive an outage with one background status", as
     chat.FolderID = "saved";
     await route.fulfill({ response, json: feed });
   });
-  await page.goto(`${base}/#chats`);
+  await page.goto("/#chats");
   const navigation = page.locator(".sidebar-chats");
   const folder = navigation.getByRole("region", { name: "Saved folder", exact: true });
   await expect(folder.getByRole("listitem")).toHaveCount(1);
@@ -112,7 +110,7 @@ test("missing folders leave chats accessible and recover without a folder retry 
       ? route.fulfill({ status: 503, json: { error: "Unavailable" } })
       : route.continue());
   });
-  await page.goto(`${base}/#chats`);
+  await page.goto("/#chats");
   const navigation = page.locator(".sidebar-chats");
   await expect(navigation.getByRole("link", { name: "Flora 5", exact: true })).toBeVisible();
   const workspace = page.getByRole("button", { name: "Workspace menu", exact: true });

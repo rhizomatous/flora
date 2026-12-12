@@ -1,7 +1,6 @@
 import { publicChatID, test, expect } from "./fixtures.ts";
 
 test("chat cost distinguishes no usage, reported zero, and refresh failures", async ({ page }) => {
-  const base = process.env.FLORA_PREVIEW_URL ?? "http://127.0.0.1:5199";
   const usage = {
     costUSD: 0.035 as number | null,
     steps: 3,
@@ -19,7 +18,7 @@ test("chat cost distinguishes no usage, reported zero, and refresh failures", as
     if (typeof body !== "object" || body === null) throw new Error("Missing chat detail");
     await route.fulfill({ response, json: { ...body, usage } });
   });
-  await page.goto(`${base}/#chats/${await publicChatID(page, "completed")}`);
+  await page.goto(`/#chats/${await publicChatID(page, "completed")}`);
   const cost = page.getByRole("button", { name: "Estimated chat cost", exact: true });
   await expect(cost).toHaveText("$0.04");
   await page.getByRole("button", { name: "Hide controls", exact: true }).click();

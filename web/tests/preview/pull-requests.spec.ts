@@ -1,9 +1,7 @@
 import { test, expect, publicChatID } from "./fixtures.ts";
 
-const base = process.env.FLORA_PREVIEW_URL ?? "http://127.0.0.1:5199";
-
 test("pull requests page filters, searches, and links back to chats", async ({ page }) => {
-  await page.goto(`${base}/#chats/${await publicChatID(page, "pagination")}`);
+  await page.goto(`/#chats/${await publicChatID(page, "pagination")}`);
   await page.getByRole("button", { name: "Hide controls", exact: true }).click();
   await page.getByRole("link", { name: "Pull requests", exact: true }).click();
   const region = page.getByRole("region", { name: "Pull requests", exact: true });
@@ -56,7 +54,7 @@ test("pull requests page filters, searches, and links back to chats", async ({ p
     .getByRole("list", { name: "Closed pull requests" })
     .getByRole("link", { name: "Open chat: Fix duplicate notes between pages", exact: true })
     .click();
-  await expect(page).toHaveURL(`${base}/#chats/${await publicChatID(page, "pagination")}`);
+  await expect(page).toHaveURL(`/#chats/${await publicChatID(page, "pagination")}`);
 });
 
 test("pull request groups update when saved statuses change", async ({ page }) => {
@@ -69,7 +67,7 @@ test("pull request groups update when saved statuses change", async ({ page }) =
       body: merged ? body.replaceAll('"state":"open"', '"state":"merged"') : body,
     });
   });
-  await page.goto(`${base}/#pulls`);
+  await page.goto("/#pulls");
   await page.getByRole("button", { name: "Hide controls", exact: true }).click();
   const region = page.getByRole("region", { name: "Pull requests", exact: true });
   await expect(region.getByRole("list", { name: "Ready for review pull requests" })).toBeVisible();

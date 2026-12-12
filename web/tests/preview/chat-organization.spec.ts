@@ -8,7 +8,6 @@ test.afterEach(async ({ page }) => {
   await page.unrouteAll({ behavior: "wait" });
 });
 
-const base = process.env.FLORA_PREVIEW_URL ?? "http://127.0.0.1:5199";
 const changeSchema = z.object({
   revision: z.number(),
   title: z.string().optional(),
@@ -38,7 +37,7 @@ async function organizationAPI(page: Page) {
       return;
     }
     const change = changeSchema.parse(route.request().postDataJSON());
-    const response = await page.request.get(`${base}/api/chats/${id}`);
+    const response = await page.request.get(`/api/chats/${id}`);
     const detail = detailSchema.parse(await response.json());
     const chat = chatSchema.parse({ ...detail.chat, ...saved.get(id) });
     if (state.fail) {
@@ -82,7 +81,7 @@ test("organize chats across header, sidebar, search, archive, reload, and restor
 }) => {
   const state = await organizationAPI(page);
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto(`${base}/#chats/${await publicChatID(page, "completed")}`);
+  await page.goto(`/#chats/${await publicChatID(page, "completed")}`);
   await page.getByRole("button", { name: "Hide controls", exact: true }).click();
   const nav = page.getByRole("navigation", { name: "Main", exact: true });
   const actions = page.getByRole("button", { name: "More chat actions", exact: true });
@@ -152,7 +151,7 @@ test("rename keeps drafts on errors and conflicts and supports keyboard cancella
   page,
 }) => {
   const state = await organizationAPI(page);
-  await page.goto(`${base}/#chats/${await publicChatID(page, "completed")}`);
+  await page.goto(`/#chats/${await publicChatID(page, "completed")}`);
   await page.getByRole("button", { name: "Hide controls", exact: true }).click();
   const actions = page.getByRole("button", { name: "More chat actions", exact: true });
   await actions.focus();
@@ -188,7 +187,7 @@ test("archive reports failures and keeps its success toast after the list row di
   page,
 }) => {
   const state = await organizationAPI(page);
-  await page.goto(`${base}/#chats`);
+  await page.goto("/#chats");
   await page.getByRole("button", { name: "Hide controls", exact: true }).click();
   const region = page.locator("#main-content").getByRole("region", { name: "Chats", exact: true });
   const actions = region.getByRole("button", {

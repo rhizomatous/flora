@@ -33,8 +33,7 @@ function snapshot(id: string, completed: number): Part {
 test("todo snapshots stay readable through live updates, history, completion, and failed writes", async ({
   page,
 }) => {
-  const base = process.env.FLORA_PREVIEW_URL ?? "http://127.0.0.1:5199";
-  const canonical = await publicChatID(page, "working", base);
+  const canonical = await publicChatID(page, "working");
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   let phase = 0;
@@ -100,7 +99,7 @@ test("todo snapshots stay readable through live updates, history, completion, an
     });
   });
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto(`${base}/#chats/${canonical}`);
+  await page.goto(`/#chats/${canonical}`);
   await page.getByRole("button", { name: "Hide controls", exact: true }).click();
   const checklists = page.locator('[data-slot="todo-checklist"]');
   const initial = checklists.getByRole("button", { name: "Todos 0 of 4 done", exact: true });
