@@ -17,6 +17,37 @@ FLORA_PROVISIONING_TEST_IMAGE=flora-agent-test:local \
   go -C backend test -race -count=1 -v -run TestProvisioningDocker ./internal/provisioning
 ```
 
+## Preview a TypeScript devcontainer
+
+From the Flora checkout after `npm ci`, build a local agent image from the
+sample configuration or replace `agent/testdata/typescript` with a checkout path.
+
+```sh
+image=flora-typescript-proof:local
+node scripts/preview/build-agent.ts agent/testdata/typescript "$image"
+```
+
+The preview reads `.devcontainer/devcontainer.json` first, then
+`.devcontainer.json`. It maps `mcr.microsoft.com/devcontainers/typescript-node:22-bookworm`
+to a pinned Debian image with Flora's runtime. It ignores `name`, `$schema` and
+`customizations` and rejects other properties or images. If neither file exists,
+it builds the default Alpine agent. Only Flora's `agent/image` directory goes to
+Docker. The server still uses one configured image across all chats.
+
+To exercise the TypeScript image with a local Git fixture and a simulated model,
+run the following from the same shell. The chat compiles a TypeScript program
+during setup and runs it through both OpenCode's bash tool and a live terminal.
+
+```sh
+if [ "$(uname -s)" = Linux ]; then
+  export FLORA_CHAT_PROVIDER_HOST="$(docker network inspect bridge --format '{{(index .IPAM.Config 0).Gateway}}')"
+fi
+FLORA_GITHUB_TEST_IMAGE="$image" FLORA_BROKER_GH_TOKEN= \
+  go -C backend test -count=1 -v -run '^TestCheckoutDocker$' ./internal/githubbroker
+FLORA_CHAT_TEST_IMAGE="$image" FLORA_CHAT_TEST_TYPESCRIPT=1 \
+  go -C backend test -count=1 -v -run '^TestChatDocker$' ./internal/chat
+```
+
 ## GitHub transport and checkout
 
 The host-side `githubbroker` package holds the administrator GitHub token outside
