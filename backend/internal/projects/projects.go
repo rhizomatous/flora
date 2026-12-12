@@ -99,6 +99,9 @@ func (s *Service) Validate(ctx context.Context, in Input) (Input, error) {
 	seen := map[string]bool{}
 	for i := range in.Configuration.Repositories {
 		r := &in.Configuration.Repositories[i]
+		if r.BuildCommit != "" {
+			return in, invalid("A checkout commit cannot be supplied in project settings.")
+		}
 		if len(r.URL) > 300 || len(r.Name) > 140 {
 			return in, invalid("Repository URL or name is too long.")
 		}
@@ -146,28 +149,36 @@ func (s *Service) Validate(ctx context.Context, in Input) (Input, error) {
 
 var errRepositoryNotFound = invalid("Repository was not found or the GitHub connection cannot access it. Check the repository and connection's selected repositories.")
 
-// githubGet keeps credentials on the fixed GitHub host and returns only local error messages.
-func (s *Service) githubGet(ctx context.Context, name, endpoint string, branch bool, out any) error {
+// githubResponse confines credentials to the API host. The caller closes the response body.
+func (s *Service) githubResponse(ctx context.Context, name, endpoint string) (*http.Response, error) {
 	token, err := s.connection.TokenWithClient(ctx, s.Client)
 	if errors.Is(err, storage.ErrNotFound) || (err == nil && token == "") {
-		return invalid("Connect GitHub on the Connections page before connecting a project.")
+		return nil, invalid("Connect GitHub on the Connections page before connecting a project.")
 	}
 	if err != nil {
-		return err
+		return nil, err
 	}
 	client := *s.Client
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 
 	req, err := http.NewRequestWithContext(ctx, "GET", "https://api.github.com/repos/"+name+endpoint, nil)
 	if err != nil {
-		return invalid("Unable to prepare GitHub repository validation.")
+		return nil, invalid("Unable to prepare GitHub repository validation.")
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
 	res, err := client.Do(req)
 	if err != nil {
-		return invalid("Cannot reach GitHub. Check the host network and try again.")
+		return nil, invalid("Cannot reach GitHub. Check the host network and try again.")
+	}
+	return res, nil
+}
+
+func (s *Service) githubGet(ctx context.Context, name, endpoint string, branch bool, out any) error {
+	res, err := s.githubResponse(ctx, name, endpoint)
+	if err != nil {
+		return err
 	}
 	defer res.Body.Close()
 	switch res.StatusCode {

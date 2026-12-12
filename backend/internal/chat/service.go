@@ -102,12 +102,13 @@ func (s *Service) CreateWithEnvironment(ctx context.Context, project, title, req
 				return storage.Chat{}, err
 			}
 			image.Repositories = p.Configuration.Repositories
-			id, err := s.Devcontainers.Resolve(ctx, image.Repositories, branches)
+			built, err := s.Devcontainers.Resolve(ctx, image.Repositories, branches)
 			if err != nil {
 				return storage.Chat{}, &ControlError{Reason: err.Error()}
 			}
-			if id != "" {
-				image.Digest = provisioning.LocalImageDigest(id)
+			if built.ID != "" {
+				image.Digest = provisioning.LocalImageDigest(built.ID)
+				image.BuildCommit = built.Commit
 			}
 		}
 	} else if reservedErr != nil {

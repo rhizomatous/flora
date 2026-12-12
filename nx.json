@@ -22,7 +22,7 @@
     "go": [
       "shared",
       "{workspaceRoot}/backend/**/*",
-      "{workspaceRoot}/agent/{go.mod,image.go,image/**/*}",
+      "{workspaceRoot}/agent/{go.mod,image.go,image/**/*,builder/**/*}",
       "!{workspaceRoot}/backend/internal/webassets/dist/**/*"
     ],
     "goBuild": ["go", "!{workspaceRoot}/backend/**/*_test.go"],

@@ -81,6 +81,30 @@ Same-release checksums detect corruption, not compromise of the release source.
 The archive contains the binary, release identity, license, guides and an optional
 systemd example. Manual startup does not install a service.
 
+## Trusted devcontainers
+
+By default, new chats use Flora's release image. To let a repository supply
+the development tools for a chat, run `sudo systemctl edit flora` and list the
+exact GitHub repositories and branches you trust, separated by spaces.
+
+```ini
+[Service]
+Environment="FLORA_TRUSTED_DEVCONTAINERS=owner/repo@main org/other@release/v2"
+```
+
+Run `sudo systemctl restart flora` after saving. For manual startup, set the
+same environment variable on the Flora process.
+
+**Only list branches you trust with the host and chat credentials.** The build
+helper has root-equivalent access through the Docker socket. Review who can
+push to each branch, along with its Dockerfiles, base images and Features.
+The chat runs the resulting image with its normal credentials.
+
+Flora builds the helper on demand. Allow outbound access to Docker Hub,
+registry.npmjs.org, codeload.github.com and the registries and package sources
+used by your repository. See [devcontainer support](https://github.com/rhizomatous/flora/blob/main/agent/README.md#devcontainers)
+for supported configurations and build limits.
+
 ## Browser HTTPS
 
 Flora serves browser HTTP only at `127.0.0.1:8080`. `-listen` can select another

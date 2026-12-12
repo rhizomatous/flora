@@ -218,7 +218,21 @@ func main() {
 			os.Exit(1)
 		}
 		chats = chat.New(ctx, store, manager)
-		chats.Devcontainers = &devcontainer.Resolver{Read: projects.New(store).Devcontainer, Build: engine.BuildAgent}
+		trusted, err := projects.TrustedDevcontainers(os.Getenv("FLORA_TRUSTED_DEVCONTAINERS"))
+		if err != nil {
+			slog.Error(err.Error())
+			os.Exit(1)
+		}
+		if len(trusted) > 0 {
+			repos := projects.New(store)
+			chats.Devcontainers = &devcontainer.Resolver{
+				Trusted: trusted,
+				Head:    repos.BranchCommit,
+				Read:    repos.Devcontainer,
+				Archive: repos.Archive,
+				Build:   engine.BuildDevcontainer,
+			}
+		}
 		go chats.RunUsage(ctx)
 		if err := chats.Reconcile(ctx); err != nil {
 			slog.Error("Saved chat reconciliation unavailable; check storage and Docker")

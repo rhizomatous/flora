@@ -31,11 +31,10 @@ type agentImage struct {
 	id   string
 }
 
-// BuildAgent shares a build across chats using the same trusted base. The
-// embedded context is fixed for this process. Check the cached ID against
-// Docker in case the operator pruned the image between chats.
-func (c *Client) BuildAgent(ctx context.Context, base string) (string, error) {
-	entry, _ := c.agentImages.LoadOrStore(base, &agentImage{slot: make(chan struct{}, 1)})
+// cachedImage shares builds for the same source revision. Only keep the
+// immutable ID returned by Docker, and check for image pruning on reuse.
+func (c *Client) cachedImage(ctx context.Context, key string, build func() (string, error)) (string, error) {
+	entry, _ := c.agentImages.LoadOrStore(key, &agentImage{slot: make(chan struct{}, 1)})
 	image := entry.(*agentImage)
 	select {
 	case image.slot <- struct{}{}:
@@ -52,7 +51,7 @@ func (c *Client) BuildAgent(ctx context.Context, base string) (string, error) {
 			return "", err
 		}
 	}
-	id, err := c.buildAgent(ctx, base)
+	id, err := build()
 	if err != nil {
 		return "", err
 	}
@@ -88,13 +87,18 @@ func (c *Client) buildSession(ctx context.Context) (*session.Session, error) {
 	return s, nil
 }
 
-// Read the entire stream because build errors can follow a successful HTTP
-// response. Only the builder's image ID can identify this particular result.
-func (c *Client) buildAgent(ctx context.Context, base string) (string, error) {
+func (c *Client) buildAgent(ctx context.Context, base, key string) (string, error) {
 	input, err := agent.BuildContext()
 	if err != nil {
 		return "", err
 	}
+	tag := fmt.Sprintf("flora-devcontainer:%x", sha256.Sum256([]byte(key)))
+	return c.buildImage(ctx, input, tag, map[string]*string{"BASE_IMAGE": &base})
+}
+
+// Read the entire stream because build errors can follow a successful HTTP
+// response. Only the builder's image ID can identify this particular result.
+func (c *Client) buildImage(ctx context.Context, input io.Reader, tag string, args map[string]*string) (string, error) {
 	s, err := c.buildSession(ctx)
 	if err != nil {
 		return "", err
@@ -106,8 +110,8 @@ func (c *Client) buildAgent(ctx context.Context, base string) (string, error) {
 		Remove:    true,
 		// Keep the image out of Docker's dangling-image cleanup. Chat identity
 		// always comes from the build result, never from this mutable tag.
-		Tags:      []string{fmt.Sprintf("flora-devcontainer:%x", sha256.Sum256([]byte(base)))},
-		BuildArgs: map[string]*string{"BASE_IMAGE": &base},
+		Tags:      []string{tag},
+		BuildArgs: args,
 	})
 	if err != nil {
 		return "", err

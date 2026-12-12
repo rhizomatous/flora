@@ -3,6 +3,7 @@ package chat
 import (
 	"context"
 	"errors"
+	"io"
 	"strings"
 	"testing"
 
@@ -16,14 +17,27 @@ func TestDevcontainerReservation(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			ctx := context.Background()
 			s, p, project := testService(t, newFixture(t))
+			project.Configuration.Repositories[0].URL = "https://github.com/example/core.git"
+			project.Configuration.Repositories[0].Name = "example/core"
+			if err := s.Store.UpdateProject(ctx, project.ID, project.Name, project.Configuration); err != nil {
+				t.Fatal(err)
+			}
+			commit := strings.Repeat("d", 40)
 			p.startError = true // finish the worker without sending a prompt
 			reads, builds := 0, 0
 			id := "sha256:" + strings.Repeat("c", 64)
 			s.Devcontainers = &devcontainer.Resolver{
-				Read: func(_ context.Context, repo, branch string) ([]byte, error) {
-					reads++
-					if repo != project.Configuration.Repositories[0].URL || branch != "feature/override" {
+				Trusted: map[string]bool{"example/core@feature/override": true},
+				Head: func(_ context.Context, repo, branch string) (string, error) {
+					if repo != "example/core" || branch != "feature/override" {
 						t.Fatal(repo, branch)
+					}
+					return commit, nil
+				},
+				Read: func(_ context.Context, repo, sha string) ([]byte, error) {
+					reads++
+					if sha != commit {
+						t.Fatal(sha)
 					}
 					switch mode {
 					case "absent":
@@ -33,10 +47,10 @@ func TestDevcontainerReservation(t *testing.T) {
 					}
 					return []byte(`{"image":"ubuntu:24.04"}`), nil
 				},
-				Build: func(ctx context.Context, base string) (string, error) {
+				Build: func(ctx context.Context, key string, data []byte, open func() (io.ReadCloser, error)) (string, error) {
 					builds++
-					if !strings.HasPrefix(base, "ubuntu:24.04@sha256:") {
-						t.Fatal(base)
+					if key != "example/core@"+commit || len(data) == 0 {
+						t.Fatal(key)
 					}
 					switch mode {
 					case "build failure":
@@ -51,7 +65,7 @@ func TestDevcontainerReservation(t *testing.T) {
 				},
 			}
 			create := func() (storage.Chat, error) {
-				return s.CreateWithBranches(ctx, project.ID, "Demo", "create", "hello", nil, map[string]string{"core": "feature/override"})
+				return s.CreateWithBranches(ctx, project.ID, "Demo", "create", "hello", nil, map[string]string{"example/core": "feature/override"})
 			}
 			c, err := create()
 			if mode != "build" && mode != "absent" {
@@ -70,6 +84,9 @@ func TestDevcontainerReservation(t *testing.T) {
 			want, wantBuilds := provisioning.LocalImageDigest(id), 1
 			if mode == "absent" {
 				want, wantBuilds = testImage, 0
+			}
+			if (c.Configuration.Repositories[0].BuildCommit == commit) != (mode == "build") {
+				t.Fatal("bad checkout commit")
 			}
 			retry, err := create()
 			if err != nil || c.ImageDigest != want || retry.ID != c.ID || retry.ImageDigest != want || reads != 1 || builds != wantBuilds {
