@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -20,6 +21,7 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+	"github.com/rhizomatous/flora/backend/internal/devcontainer"
 	"github.com/rhizomatous/flora/backend/internal/docker"
 	"github.com/rhizomatous/flora/backend/internal/provisioning"
 	"github.com/rhizomatous/flora/backend/internal/storage"
@@ -89,7 +91,7 @@ func TestChatDocker(t *testing.T) {
 	if image == "" {
 		t.Skip("set FLORA_CHAT_TEST_IMAGE to a locally built pinned agent image")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), 13*time.Minute)
 	defer cancel()
 	engine, err := docker.New(os.Getenv("FLORA_CHAT_DOCKER_SOCKET"))
 	if err != nil {
@@ -214,10 +216,36 @@ func TestChatDocker(t *testing.T) {
 		t.Fatal(err)
 	}
 	svc := New(ctx, store, manager)
+	config := os.Getenv("FLORA_CHAT_TEST_DEVCONTAINER")
+	if config != "" {
+		svc.Devcontainers = &devcontainer.Resolver{
+			Read: func(_ context.Context, repo, branch string) ([]byte, error) {
+				if repo != "https://github.com/example/core" || branch != "main" {
+					t.Fatalf("wrong devcontainer source %s %s", repo, branch)
+				}
+				return []byte(config), nil
+			},
+			Build: func(ctx context.Context, base string) (string, error) {
+				id, err := engine.BuildAgent(ctx, base)
+				if err != nil {
+					message := err.Error()
+					var buildErr *docker.BuildError
+					if errors.As(err, &buildErr) {
+						message = buildErr.Detail
+					}
+					t.Logf("Docker build for %s failed: %.1500q", base, message)
+				}
+				return id, err
+			},
+		}
+	}
 	svc.promptAdmissionTimeout = time.Second
 	c, err := svc.Create(ctx, project.ID, "Real runtime", "initial", "initial marker: inspect the workspace without editing")
 	if err != nil {
 		t.Fatal(err)
+	}
+	if config != "" && c.ImageDigest == testImage {
+		t.Fatal("devcontainer chat used the installation default")
 	}
 	// The deterministic name permits cleanup even if startup fails before the
 	// container is bound. It belongs only to this newly created test chat.

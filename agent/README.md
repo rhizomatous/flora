@@ -17,17 +17,38 @@ FLORA_PROVISIONING_TEST_IMAGE=flora-agent-test:local \
   go -C backend test -race -count=1 -v -run TestProvisioningDocker ./internal/provisioning
 ```
 
-## Building on a development image
+## Devcontainers
 
-Release builds use the pinned Alpine image. To build a managed agent on a
-different trusted base, pass a digest-pinned image to Docker with BuildKit.
-For example, from the repository root:
+When you start a chat in a project with one core repository, Flora reads
+`.devcontainer/devcontainer.json` from the selected GitHub branch. If that
+file is absent, it tries `.devcontainer.json` at the repository root.
 
-```sh
-docker build -t flora-agent-test:ubuntu \
-  --build-arg BASE_IMAGE=ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391 \
-  agent/image
+For example, this config gives the chat TypeScript on Debian.
+
+```json
+{
+  "image": "mcr.microsoft.com/devcontainers/typescript-node:22-bookworm"
+}
 ```
+
+Flora recognizes that image and `ubuntu:24.04` at the digests pinned in
+[`config.go`](../backend/internal/devcontainer/config.go). You can specify
+the tag alone or include the matching digest. Comments, trailing commas,
+`name`, `$schema` and `customizations` are accepted. Other properties,
+including Features, Dockerfiles, Compose and lifecycle commands, make the
+config unsupported.
+
+Missing, invalid and unsupported configs use the installation default.
+So do automations and projects with zero or multiple core repositories.
+A GitHub lookup error or failed build stops chat creation before Flora saves
+the chat. Retrying an existing request reuses its saved image.
+
+Flora builds the agent with Docker Engine's BuildKit before creating the
+chat. The build uses the files embedded from `agent/image`. Repository
+files, project environment variables and chat credentials stay out of
+the build. New chats can reuse the built image while it remains available.
+
+## Agent runtime
 
 `image/flora/` is a local Dev Container Feature. Its installer adds the tools
 and checks the OpenCode executable against the SHA-256 for the distribution
@@ -40,11 +61,10 @@ Install developer tools outside that account's home and put them on the image
 PATH. Each chat mounts its own home at `/home/flora`. Only use bases you trust
 with chat credentials.
 
-New chats record the installation default. Each chat keeps its saved image
-digest for startup, recovery and metadata discovery. Locally built images
-can use a Docker content ID under the reserved `local.invalid/flora-agent`
-name. Flora never pulls those IDs or substitutes the default if an image
-is missing.
+Each chat keeps its saved image digest for startup, recovery and metadata
+discovery. Locally built images use a Docker content ID under the reserved
+`local.invalid/flora-agent` name. Flora never pulls those IDs or substitutes
+the default if a saved image is missing.
 
 Run `bash scripts/check-agent.sh` to exercise the default agent and the pinned
 Ubuntu and Debian TypeScript images. The TypeScript check compiles a program

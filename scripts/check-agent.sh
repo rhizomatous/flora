@@ -14,21 +14,18 @@ FLORA_CHANGES_DOCKER_TEST=1 FLORA_CHANGES_TEST_IMAGE=$image go -C backend test -
 
 # Avoid pulling the development images for unrelated backend changes.
 if [[ ${GITHUB_EVENT_NAME:-} == pull_request ]] &&
-    git diff --quiet "$NX_BASE" "$NX_HEAD" -- agent/image scripts/check-agent.sh backend/internal/chat/docker_test.go backend/internal/provisioning; then
+    git diff --quiet "$NX_BASE" "$NX_HEAD" -- agent/image scripts/check-agent.sh backend/internal/chat/docker_test.go backend/internal/provisioning backend/internal/devcontainer backend/internal/docker/build.go agent/image.go; then
     exit 0
 fi
 
-check_agent_base() {
-    local tag=$1 base=$2 typescript=$3
-    docker build --build-arg "BASE_IMAGE=$base" -t "$tag" agent/image
-    FLORA_CHAT_TEST_IMAGE="$tag" FLORA_CHAT_TEST_TYPESCRIPT="$typescript" \
-        go -C backend test -race -count=1 -v -run '^TestChatDocker$' ./internal/chat
+check_devcontainer() {
+    FLORA_CHAT_TEST_IMAGE=$image FLORA_CHAT_TEST_DEVCONTAINER="$1" FLORA_CHAT_TEST_TYPESCRIPT="$2" \
+        go -C backend test -race -count=1 -timeout 15m -v -run '^TestChatDocker$' ./internal/chat
 }
 
-check_agent_base flora-agent-test:ubuntu \
-    ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391 0
-check_agent_base flora-agent-test:typescript \
-    mcr.microsoft.com/devcontainers/typescript-node:22-bookworm@sha256:1496646b51a0aef4e76367a6bd5607a2b2bfeadfdd92026b9f2ec691bc0d25d9 1
+check_devcontainer '{"image":"ubuntu:24.04"}' 0
+typescript='{"image":"mcr.microsoft.com/devcontainers/typescript-node:22-bookworm"}'
+check_devcontainer "$typescript" 1
 
-FLORA_PROVISIONING_TEST_IMAGE=$image FLORA_TYPESCRIPT_TEST_IMAGE=flora-agent-test:typescript \
+FLORA_PROVISIONING_TEST_IMAGE=$image FLORA_TYPESCRIPT_TEST_CONFIG=$typescript \
     go -C backend test -race -count=1 -v -run '^TestChatImagesDocker$' ./internal/provisioning

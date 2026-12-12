@@ -17,8 +17,10 @@ import (
 	"github.com/rhizomatous/flora/backend/internal/auth"
 	"github.com/rhizomatous/flora/backend/internal/changes"
 	"github.com/rhizomatous/flora/backend/internal/chat"
+	"github.com/rhizomatous/flora/backend/internal/devcontainer"
 	"github.com/rhizomatous/flora/backend/internal/docker"
 	"github.com/rhizomatous/flora/backend/internal/githubbroker"
+	"github.com/rhizomatous/flora/backend/internal/projects"
 	"github.com/rhizomatous/flora/backend/internal/provisioning"
 	"github.com/rhizomatous/flora/backend/internal/server"
 	"github.com/rhizomatous/flora/backend/internal/settings"
@@ -216,6 +218,7 @@ func main() {
 			os.Exit(1)
 		}
 		chats = chat.New(ctx, store, manager)
+		chats.Devcontainers = &devcontainer.Resolver{Read: projects.New(store).Devcontainer, Build: engine.BuildAgent}
 		go chats.RunUsage(ctx)
 		if err := chats.Reconcile(ctx); err != nil {
 			slog.Error("Saved chat reconciliation unavailable; check storage and Docker")
