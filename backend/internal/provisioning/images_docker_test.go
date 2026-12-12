@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/rhizomatous/flora/backend/internal/devcontainer"
 	"github.com/rhizomatous/flora/backend/internal/docker"
 	"github.com/rhizomatous/flora/backend/internal/storage"
 )
@@ -16,9 +17,9 @@ import (
 // Workspace edits must survive without repeating setup or replacing a machine.
 func TestChatImagesDocker(t *testing.T) {
 	alpine := os.Getenv("FLORA_PROVISIONING_TEST_IMAGE")
-	debian := os.Getenv("FLORA_TYPESCRIPT_TEST_IMAGE")
+	debian := os.Getenv("FLORA_TYPESCRIPT_TEST_CONFIG")
 	if alpine == "" || debian == "" {
-		t.Skip("set FLORA_PROVISIONING_TEST_IMAGE and FLORA_TYPESCRIPT_TEST_IMAGE")
+		t.Skip("set FLORA_PROVISIONING_TEST_IMAGE and FLORA_TYPESCRIPT_TEST_CONFIG")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
@@ -35,11 +36,11 @@ func TestChatImagesDocker(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dev, err := engine.ImageInspect(ctx, debian)
+	devID, err := engine.BuildAgent(ctx, devcontainer.Base([]byte(debian)))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if base.ID == dev.ID {
+	if base.ID == devID {
 		t.Fatal("expected distinct agent images")
 	}
 
@@ -50,7 +51,7 @@ func TestChatImagesDocker(t *testing.T) {
 		chatID, containerID     string
 	}{
 		{distro: "alpine", digest: testDigest, imageID: base.ID},
-		{distro: "debian", digest: LocalImageDigest(dev.ID), imageID: dev.ID},
+		{distro: "debian", digest: LocalImageDigest(devID), imageID: devID},
 	}
 	defer func() {
 		cleanup, stop := context.WithTimeout(context.Background(), 30*time.Second)

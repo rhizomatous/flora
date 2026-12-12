@@ -14,6 +14,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/rhizomatous/flora/backend/internal/devcontainer"
 	"github.com/rhizomatous/flora/backend/internal/provisioning"
 	"github.com/rhizomatous/flora/backend/internal/redaction"
 	"github.com/rhizomatous/flora/backend/internal/storage"
@@ -30,6 +31,7 @@ type Provisioner interface {
 }
 
 type Service struct {
+	Devcontainers           *devcontainer.Resolver
 	models                  modelCache
 	AutomationBeforeStop    func(context.Context, string) error
 	Store                   *storage.Store
@@ -76,6 +78,8 @@ func (s *Service) CreateWithEnvironment(ctx context.Context, project, title, req
 	if strings.TrimSpace(title) == "" || len(title) > 200 {
 		return storage.Chat{}, storage.ErrInvalid
 	}
+	digest, harness := s.provisioner.Identity()
+	image := storage.ChatImage{Digest: digest, HarnessVersion: harness}
 	_, reservedErr := s.Store.ChatRequest(ctx, project, requestID)
 	if errors.Is(reservedErr, storage.ErrNotFound) {
 		if err := s.requireConnections(ctx); err != nil {
@@ -89,11 +93,30 @@ func (s *Service) CreateWithEnvironment(ctx context.Context, project, title, req
 		if err := s.checkSelectedAttachments(ctx, project, selection, attachments); err != nil {
 			return storage.Chat{}, err
 		}
+		if s.Devcontainers != nil {
+			if err := storage.ValidateChatRequest(requestID, text, attachments, references, environment); err != nil {
+				return storage.Chat{}, err
+			}
+			p, err := s.Store.Project(ctx, project)
+			if err != nil {
+				return storage.Chat{}, err
+			}
+			image.Repositories = p.Configuration.Repositories
+			id, err := s.Devcontainers.Resolve(ctx, image.Repositories, branches)
+			if err != nil {
+				return storage.Chat{}, &ControlError{Reason: err.Error()}
+			}
+			if id != "" {
+				image.Digest = provisioning.LocalImageDigest(id)
+			}
+		}
 	} else if reservedErr != nil {
 		return storage.Chat{}, reservedErr
 	}
-	image, harness := s.provisioner.Identity()
-	c, err := s.Store.CreateChatRequestWithEnvironment(ctx, project, title, image, harness, requestID, text, selection, branches, references, environment, attachments...)
+	c, err := s.Store.CreateChatRequestWithImage(ctx, project, title, image, requestID, text, selection, branches, references, environment, attachments...)
+	if errors.Is(err, storage.ErrStale) {
+		return c, &ControlError{Reason: "Project repositories changed. Refresh the project and start the chat again."}
+	}
 	if err != nil {
 		return c, err
 	}

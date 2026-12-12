@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -388,7 +389,7 @@ func (s *Store) UpdateProject(ctx context.Context, projectID, name string, c Con
 }
 
 func (s *Store) CreateChat(ctx context.Context, projectID, title, imageDigest, harnessVersion string) (Chat, error) {
-	return s.createChat(ctx, projectID, title, imageDigest, harnessVersion, "", "", nil, nil, nil, nil, nil)
+	return s.createChat(ctx, projectID, title, ChatImage{Digest: imageDigest, HarnessVersion: harnessVersion}, "", "", nil, nil, nil, nil, nil)
 }
 
 // CreateChatRequest reserves a creation identity with the immutable first input.
@@ -410,19 +411,40 @@ func (s *Store) CreateChatRequestWithContext(ctx context.Context, projectID, tit
 	return s.CreateChatRequestWithEnvironment(ctx, projectID, title, imageDigest, harnessVersion, requestID, text, selection, branches, references, nil, attachments...)
 }
 func (s *Store) CreateChatRequestWithEnvironment(ctx context.Context, projectID, title, imageDigest, harnessVersion, requestID, text string, selection *Execution, branches map[string]string, references []ContextReference, environment []EnvironmentChange, attachments ...string) (Chat, error) {
-	if err := ValidateEnvironment(environment); err != nil {
+	return s.CreateChatRequestWithImage(ctx, projectID, title, ChatImage{Digest: imageDigest, HarnessVersion: harnessVersion}, requestID, text, selection, branches, references, environment, attachments...)
+}
+
+// ChatImage identifies the runtime to freeze when reserving a new chat.
+type ChatImage struct {
+	Digest, HarnessVersion string
+	// When set, the project repositories must still match this snapshot
+	// taken before applying branch overrides and building the image.
+	Repositories []Repository
+}
+
+func (s *Store) CreateChatRequestWithImage(ctx context.Context, projectID, title string, image ChatImage, requestID, text string, selection *Execution, branches map[string]string, references []ContextReference, environment []EnvironmentChange, attachments ...string) (Chat, error) {
+	if err := ValidateChatRequest(requestID, text, attachments, references, environment); err != nil {
 		return Chat{}, err
+	}
+	return s.createChat(ctx, projectID, title, image, requestID, text, attachments, selection, branches, references, environment)
+}
+
+// ValidateChatRequest checks the first input before any remote discovery or build.
+func ValidateChatRequest(requestID, text string, attachments []string, references []ContextReference, environment []EnvironmentChange) error {
+	if err := ValidateEnvironment(environment); err != nil {
+		return err
 	}
 
 	if requestID == "" || len(requestID) > 200 || (strings.TrimSpace(text) == "" && len(attachments) == 0 && len(references) == 0) || !utf8.ValidString(text) || len(text) > MaxAllowedMessageBytes {
-		return Chat{}, ErrInvalid
+		return ErrInvalid
 	}
-	return s.createChat(ctx, projectID, title, imageDigest, harnessVersion, requestID, text, attachments, selection, branches, references, environment)
+	return nil
 }
 
-func (s *Store) createChat(ctx context.Context, projectID, title, imageDigest, harnessVersion, requestID, text string, attachments []string, selection *Execution, branches map[string]string, references []ContextReference, environment []EnvironmentChange) (Chat, error) {
+func (s *Store) createChat(ctx context.Context, projectID, title string, image ChatImage, requestID, text string, attachments []string, selection *Execution, branches map[string]string, references []ContextReference, environment []EnvironmentChange) (Chat, error) {
 	s.secretMu.Lock()
 	defer s.secretMu.Unlock()
+	imageDigest, harnessVersion := image.Digest, image.HarnessVersion
 	imageName, digest, pinned := strings.Cut(imageDigest, "@sha256:")
 	if title == "" || imageName == "" || !pinned || !hexHash(digest, 64) || harnessVersion == "" {
 		return Chat{}, ErrInvalid
@@ -478,6 +500,9 @@ func (s *Store) createChat(ctx context.Context, projectID, title, imageDigest, h
 		var snapshot Configuration
 		if err := json.Unmarshal([]byte(config), &snapshot); err != nil {
 			return err
+		}
+		if image.Repositories != nil && !slices.Equal(snapshot.Repositories, image.Repositories) {
+			return ErrStale
 		}
 		remaining := len(branches)
 		for i := range snapshot.Repositories {

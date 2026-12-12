@@ -144,6 +144,8 @@ func (s *Service) Validate(ctx context.Context, in Input) (Input, error) {
 	return in, nil
 }
 
+var errRepositoryNotFound = invalid("Repository was not found or the GitHub connection cannot access it. Check the repository and connection's selected repositories.")
+
 // githubGet keeps credentials on the fixed GitHub host and returns only local error messages.
 func (s *Service) githubGet(ctx context.Context, name, endpoint string, branch bool, out any) error {
 	token, err := s.connection.TokenWithClient(ctx, s.Client)
@@ -183,7 +185,7 @@ func (s *Service) githubGet(ctx context.Context, name, endpoint string, branch b
 		if branch {
 			return invalid("Base branch was not found. Check the branch name and repository access.")
 		}
-		return invalid("Repository was not found or the GitHub connection cannot access it. Check the repository and connection's selected repositories.")
+		return errRepositoryNotFound
 	default:
 		return invalid("GitHub validation is unavailable. Try again later.")
 	}

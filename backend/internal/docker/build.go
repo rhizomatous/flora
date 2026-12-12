@@ -1,0 +1,104 @@
+package docker
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"regexp"
+
+	"github.com/moby/moby/api/types/build"
+	"github.com/moby/moby/client"
+	"github.com/rhizomatous/flora/agent"
+)
+
+var imageIDPattern = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
+
+type agentImage struct {
+	slot chan struct{}
+	id   string
+}
+
+// BuildAgent shares a build across chats using the same trusted base. The
+// embedded context is fixed for this process. Check the cached ID against
+// Docker in case the operator pruned the image between chats.
+func (c *Client) BuildAgent(ctx context.Context, base string) (string, error) {
+	entry, _ := c.agentImages.LoadOrStore(base, &agentImage{slot: make(chan struct{}, 1)})
+	image := entry.(*agentImage)
+	select {
+	case image.slot <- struct{}{}:
+		defer func() { <-image.slot }()
+	case <-ctx.Done():
+		return "", ctx.Err()
+	}
+	if image.id != "" {
+		img, err := c.ImageInspect(ctx, image.id)
+		if err == nil && img.ID == image.id {
+			return image.id, nil
+		}
+		if err != nil && !IsNotFound(err) {
+			return "", err
+		}
+	}
+	id, err := c.buildAgent(ctx, base)
+	if err != nil {
+		return "", err
+	}
+	image.id = id
+	return id, nil
+}
+
+// Read the entire stream because build errors can follow a successful HTTP
+// response. Only the builder's image ID can identify this particular result.
+func (c *Client) buildAgent(ctx context.Context, base string) (string, error) {
+	input, err := agent.BuildContext()
+	if err != nil {
+		return "", err
+	}
+	result, err := c.sdk.ImageBuild(ctx, input, client.ImageBuildOptions{
+		Version: build.BuilderBuildKit, Remove: true,
+		// Keep the image out of Docker's dangling-image cleanup. Chat identity
+		// always comes from the build result, never from this mutable tag.
+		Tags:      []string{fmt.Sprintf("flora-devcontainer:%x", sha256.Sum256([]byte(base)))},
+		BuildArgs: map[string]*string{"BASE_IMAGE": &base},
+	})
+	if err != nil {
+		return "", err
+	}
+	defer result.Body.Close()
+	dec := json.NewDecoder(result.Body)
+	var id string
+	for {
+		var event struct {
+			Error       string
+			ErrorDetail json.RawMessage
+			Aux         json.RawMessage
+		}
+		if err := dec.Decode(&event); err == io.EOF {
+			break
+		} else if err != nil {
+			return "", err
+		}
+		if event.Error != "" || event.ErrorDetail != nil {
+			return "", errors.New("agent image build failed")
+		}
+		// BuildKit also sends progress records with opaque aux data.
+		var image struct{ ID string }
+		if json.Unmarshal(event.Aux, &image) == nil && image.ID != "" {
+			id = image.ID
+		}
+	}
+	if !imageIDPattern.MatchString(id) {
+		return "", errors.New("agent image build returned no ID")
+	}
+	img, err := c.ImageInspect(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	if !imageIDPattern.MatchString(img.ID) {
+		return "", errors.New("invalid built agent ID")
+	}
+	return img.ID, nil
+}

@@ -14,6 +14,7 @@ import (
 	"net/netip"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/containerd/errdefs"
@@ -29,7 +30,8 @@ const DefaultSocket = "/var/run/docker.sock"
 const APIVersion = "1.44"
 
 type Client struct {
-	sdk *client.Client
+	sdk         *client.Client
+	agentImages sync.Map // pinned base -> *agentImage
 }
 
 // Exec runs a noninteractive command in an already running container. Callers

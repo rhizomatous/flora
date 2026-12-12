@@ -1,0 +1,100 @@
+package docker
+
+import (
+	"archive/tar"
+	"context"
+	"fmt"
+	"io"
+	"net/http"
+	"slices"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+)
+
+func TestBuildAgentContextAndCache(t *testing.T) {
+	base := "ubuntu:24.04@sha256:" + strings.Repeat("a", 64)
+	id := "sha256:" + strings.Repeat("b", 64)
+	var builds atomic.Int32
+	var pruned atomic.Bool
+	c, _ := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/v" + APIVersion + "/build":
+			builds.Add(1)
+			q := r.URL.Query()
+			if r.Method != "POST" || q.Get("version") != "2" || q.Get("buildargs") != `{"BASE_IMAGE":"`+base+`"}` || q.Get("remote") != "" {
+				t.Errorf("unexpected build request %s", r.URL)
+			}
+			var files []string
+			tr := tar.NewReader(r.Body)
+			for {
+				h, err := tr.Next()
+				if err == io.EOF {
+					break
+				}
+				if err != nil {
+					t.Error(err)
+					return
+				}
+				if h.Typeflag == tar.TypeReg {
+					files = append(files, h.Name)
+				}
+			}
+			want := []string{"Dockerfile", "entrypoint.sh", "flora/devcontainer-feature.json", "flora/install.sh", "instructions.txt", "opencode.json"}
+			if !slices.Equal(files, want) {
+				t.Errorf("unexpected build files %v", files)
+			}
+			fmt.Fprintf(w, `{"aux":"progress"}{"aux":{"ID":%q}}`, id)
+		case "/v" + APIVersion + "/images/" + id + "/json":
+			if pruned.Swap(false) {
+				http.Error(w, `{"message":"not found"}`, 404)
+				return
+			}
+			fmt.Fprintf(w, `{"Id":%q}`, id)
+		default:
+			t.Errorf("unexpected request %s", r.URL)
+			http.Error(w, "unexpected", 400)
+		}
+	})
+	build := func() {
+		got, err := c.BuildAgent(context.Background(), base)
+		if err != nil || got != id {
+			t.Errorf("build returned %s, %v", got, err)
+		}
+	}
+	var wg sync.WaitGroup
+	for range 5 {
+		wg.Go(build)
+	}
+	wg.Wait()
+	if builds.Load() != 1 {
+		t.Fatal("concurrent chats built the same base multiple times")
+	}
+	pruned.Store(true)
+	build()
+	if builds.Load() != 2 {
+		t.Fatal("missing local image was not rebuilt for a new chat")
+	}
+}
+
+func TestBuildAgentRejectsIncompleteOrFailedResults(t *testing.T) {
+	for _, stream := range []string{
+		`{"stream":"no result"}`,
+		`{"aux":{"ID":"mutable:tag"}}`,
+		`{"aux":{"ID":"sha256:` + strings.Repeat("a", 64) + `"}}{"error":"SECRET"}`,
+		`{"errorDetail":{"message":"SECRET"}}`,
+		`{"stream":`,
+	} {
+		c, _ := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+			if r.Method != "POST" {
+				t.Error("inspected failed build")
+			}
+			io.WriteString(w, stream)
+		})
+		if _, err := c.BuildAgent(context.Background(), "fixture"); err == nil || strings.Contains(err.Error(), "SECRET") {
+			t.Fatal(err)
+		}
+	}
+}
