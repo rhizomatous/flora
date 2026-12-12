@@ -279,6 +279,7 @@ function AutomationForm({
     };
   }, [frequency, days, time, timeZone]);
   function change<K extends keyof Automation>(key: K, next: Automation[K]) {
+    if (Object.is(value[key], next)) return;
     setValue((current) => ({ ...current, [key]: next }));
     if (key === "frequency" || key === "days" || key === "time" || key === "timeZone") {
       setPreview("");
