@@ -3,6 +3,7 @@ package docker
 import (
 	"archive/tar"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -93,8 +94,15 @@ func TestBuildAgentRejectsIncompleteOrFailedResults(t *testing.T) {
 			}
 			io.WriteString(w, stream)
 		})
-		if _, err := c.BuildAgent(context.Background(), "fixture"); err == nil || strings.Contains(err.Error(), "SECRET") {
+		_, err := c.BuildAgent(context.Background(), "fixture")
+		if err == nil || strings.Contains(err.Error(), "SECRET") {
 			t.Fatal(err)
+		}
+		if strings.Contains(stream, "SECRET") {
+			var failure *BuildError
+			if !errors.As(err, &failure) || failure.Detail != "SECRET" {
+				t.Fatal("lost the daemon diagnostic")
+			}
 		}
 	}
 }

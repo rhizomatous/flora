@@ -16,6 +16,14 @@ import (
 
 var imageIDPattern = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
 
+// BuildError keeps Docker's diagnostic available to integration tests.
+// Daemon messages may contain private details and must stay out of chat errors.
+type BuildError struct {
+	Detail string
+}
+
+func (*BuildError) Error() string { return "agent image build failed" }
+
 type agentImage struct {
 	slot chan struct{}
 	id   string
@@ -82,7 +90,11 @@ func (c *Client) buildAgent(ctx context.Context, base string) (string, error) {
 			return "", err
 		}
 		if event.Error != "" || event.ErrorDetail != nil {
-			return "", errors.New("agent image build failed")
+			var detail struct{ Message string }
+			if json.Unmarshal(event.ErrorDetail, &detail) != nil || detail.Message == "" {
+				detail.Message = event.Error
+			}
+			return "", &BuildError{Detail: detail.Message}
 		}
 		// BuildKit also sends progress records with opaque aux data.
 		var image struct{ ID string }

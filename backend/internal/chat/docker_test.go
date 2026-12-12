@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -224,7 +225,18 @@ func TestChatDocker(t *testing.T) {
 				}
 				return []byte(config), nil
 			},
-			Build: engine.BuildAgent,
+			Build: func(ctx context.Context, base string) (string, error) {
+				id, err := engine.BuildAgent(ctx, base)
+				if err != nil {
+					message := err.Error()
+					var buildErr *docker.BuildError
+					if errors.As(err, &buildErr) {
+						message = buildErr.Detail
+					}
+					t.Logf("Docker build for %s failed: %.1500q", base, message)
+				}
+				return id, err
+			},
 		}
 	}
 	svc.promptAdmissionTimeout = time.Second
