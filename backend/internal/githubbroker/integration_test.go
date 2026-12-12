@@ -159,7 +159,13 @@ func privateTLS(t *testing.T, handler http.Handler, image string) (string, strin
 	if runtime.GOOS == "linux" {
 		args = append(args, "--add-host=host.docker.internal:host-gateway")
 	}
-	args = append(args, "--entrypoint", "sh", image, "-c", "apk add --no-cache socat >/dev/null 2>&1 && exec socat TCP-LISTEN:443,fork TCP:host.docker.internal:"+port)
+	args = append(args, "--entrypoint", "sh", image, "-c", `set -e
+if command -v apk >/dev/null; then
+    apk add --no-cache socat
+else
+    apt-get update && apt-get install -y --no-install-recommends socat
+fi
+exec socat TCP-LISTEN:443,fork TCP:host.docker.internal:`+port)
 	if out, err := exec.Command("docker", args...).CombinedOutput(); err != nil {
 		t.Fatalf("test TCP relay: %v %s", err, out)
 	}
