@@ -162,10 +162,10 @@ func TestImageDependencyDiagnosticsNeverExposeDaemonBody(t *testing.T) {
 	for _, pull := range []bool{false, true} {
 		t.Run(fmt.Sprintf("pull=%t", pull), func(t *testing.T) {
 			engine := newFakeEngine()
-			engine.images = map[string]bool{}
+			clear(engine.images)
 			m, _ := newTestManager(t, engine, Config{}, nil)
 			m.engine = failingImageEngine{Engine: engine, pull: pull}
-			_, err := m.resolveImage(context.Background())
+			_, err := m.resolveImage(context.Background(), testDigest, true)
 			var diagnostic *DependencyError
 			if !errors.As(err, &diagnostic) || strings.Contains(err.Error(), "fixture") || !strings.Contains(strings.ToLower(err.Error()), "check") {
 				t.Fatal("unsafe or unhelpful image diagnostic", err)

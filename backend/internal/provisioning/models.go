@@ -13,26 +13,26 @@ import (
 	"github.com/rhizomatous/flora/backend/internal/storage"
 )
 
-// ModelMetadata boots only OpenCode's server from the pinned image. It has no
+// ModelMetadata boots only OpenCode's server from the specified pinned image. It has no
 // host mounts, checkout, setup command, GitHub credentials, or saved sessions.
 // The process deadline and AutoRemove also bound its lifetime if Flora exits.
-func (m *Manager) ModelMetadata(ctx context.Context, credentials storage.Credentials) (json.RawMessage, error) {
-	return m.runtimeMetadata(ctx, credentials, "/provider")
+func (m *Manager) ModelMetadata(ctx context.Context, credentials storage.Credentials, imageDigest string) (json.RawMessage, error) {
+	return m.runtimeMetadata(ctx, credentials, imageDigest, "/provider")
 }
 
-// CommandMetadata reads the installed runtime's command registry without starting a chat.
-func (m *Manager) CommandMetadata(ctx context.Context, credentials storage.Credentials) (json.RawMessage, error) {
-	return m.runtimeMetadata(ctx, credentials, "/command")
+// CommandMetadata reads the selected runtime's command registry without starting a chat.
+func (m *Manager) CommandMetadata(ctx context.Context, credentials storage.Credentials, imageDigest string) (json.RawMessage, error) {
+	return m.runtimeMetadata(ctx, credentials, imageDigest, "/command")
 }
 
-func (m *Manager) runtimeMetadata(ctx context.Context, credentials storage.Credentials, route string) (result json.RawMessage, err error) {
+func (m *Manager) runtimeMetadata(ctx context.Context, credentials storage.Credentials, imageDigest, route string) (result json.RawMessage, err error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	keyName := map[string]string{"anthropic": "ANTHROPIC_API_KEY", "openai": "OPENAI_API_KEY", "google": "GOOGLE_GENERATIVE_AI_API_KEY"}[credentials.Provider]
 	if keyName == "" || credentials.ProviderKey == "" {
 		return nil, errors.New("model provider is not configured")
 	}
-	image, err := m.resolveImage(ctx)
+	image, err := m.resolveImage(ctx, imageDigest, true)
 	if err != nil {
 		return nil, err
 	}

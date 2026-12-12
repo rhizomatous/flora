@@ -44,16 +44,12 @@ func (m *Manager) Runtime(ctx context.Context, id string) (RuntimeState, error) 
 	if err != nil {
 		return r, err
 	}
-	image, err := m.engine.ImageInspect(ctx, m.cfg.ImageRef)
+	imageID, err := m.resolveImage(ctx, c.ImageDigest, false)
 	if err != nil {
-		r.CollectionError = "Could not verify the configured image."
+		r.CollectionError = "Could not verify the chat image."
 		return r, nil
 	}
-	if m.cfg.ImageID != "" && image.ID != m.cfg.ImageID {
-		r.CollectionError = "Configured image identity changed."
-		return r, nil
-	}
-	if err := m.validateOwned(info, c, paths, image.ID); err != nil {
+	if err := m.validateOwned(info, c, paths, imageID); err != nil {
 		r.CollectionError = "Machine identity could not be verified."
 		return r, nil
 	}

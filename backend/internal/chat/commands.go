@@ -17,13 +17,15 @@ type CommandOption struct {
 }
 
 // Commands reads the owning runtime when available. New and stopped chats use
-// the installed runtime without creating a session or waking the chat.
+// the default or saved image without creating a session or waking the chat.
 func (s *Service) Commands(ctx context.Context, chatID string) ([]CommandOption, error) {
 	if s.provisioner == nil {
 		return nil, errors.New("chat runtime is not configured")
 	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
+	image, version := s.provisioner.Identity()
+	var execution storage.Execution
 	var raw json.RawMessage
 	if chatID != "" {
 		c, err := s.Store.Chat(ctx, chatID)
@@ -41,21 +43,21 @@ func (s *Service) Commands(ctx context.Context, chatID string) ([]CommandOption,
 				return nil, err
 			}
 		} else {
-			image, version := s.provisioner.Identity()
-			if c.ImageDigest != image || c.HarnessVersion != version {
+			image, execution = c.ImageDigest, c.Execution
+			if c.HarnessVersion != version {
 				return nil, errors.New("chat runtime differs from the installed runtime")
 			}
 		}
 	}
 	if raw == nil {
-		credentials, err := s.Store.Credentials(ctx)
+		credentials, err := s.Store.ProviderCredentials(ctx, execution)
 		if err != nil && !errors.Is(err, storage.ErrNotFound) {
 			return nil, err
 		}
 		if credentials.ProviderKey == "" || credentials.Model == "" {
 			return nil, &ControlError{Reason: "Configure a model provider on the Models page."}
 		}
-		raw, err = s.provisioner.CommandMetadata(ctx, credentials)
+		raw, err = s.provisioner.CommandMetadata(ctx, credentials, image)
 		if err != nil {
 			return nil, err
 		}

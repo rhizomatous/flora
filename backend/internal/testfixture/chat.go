@@ -269,7 +269,7 @@ func New(ctx context.Context, directory string, interactive bool, compaction ...
 	return &Fixture{Store: store, Service: svc, Auth: authentication, Token: token, Project: project, Close: func() { cancel(); runtime.Close(); store.Close() }}, nil
 }
 
-func (p *Provisioner) ModelMetadata(ctx context.Context, c storage.Credentials) (json.RawMessage, error) {
+func (p *Provisioner) ModelMetadata(ctx context.Context, c storage.Credentials, _ string) (json.RawMessage, error) {
 	if c.Provider == "openai" {
 		return json.RawMessage(`{"connected":["openai"],"default":{"openai":"gpt-5"},"all":[{"id":"openai","models":{"gpt-5":{"name":"GPT-5","limit":{"context":400000,"output":128000},"cost":{"input":1.25,"output":10},"variants":{"low":{},"medium":{},"high":{}},"capabilities":{"toolcall":true,"input":{"image":true,"pdf":true}}}}}]}`), nil
 	}
@@ -291,7 +291,7 @@ func (p *Provisioner) ModelMetadata(ctx context.Context, c storage.Credentials) 
 	return json.RawMessage(raw), err
 }
 
-func (p *Provisioner) CommandMetadata(ctx context.Context, _ storage.Credentials) (json.RawMessage, error) {
+func (p *Provisioner) CommandMetadata(ctx context.Context, _ storage.Credentials, _ string) (json.RawMessage, error) {
 	req, err := http.NewRequestWithContext(ctx, "GET", p.url+"/command", nil)
 	if err != nil {
 		return nil, err

@@ -77,7 +77,7 @@ func TestEndpointAdoptsOwnedUnboundContainerWithoutStarting(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	id, err := engine.ContainerCreate(ctx, manager.containerSpec(c, paths, "fixture-password", 1000, 1000))
+	id, err := engine.ContainerCreate(ctx, manager.containerSpec(c, paths, testImageID, "fixture-password", 1000, 1000))
 	if err != nil {
 		t.Fatal(err)
 	}

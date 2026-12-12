@@ -38,11 +38,19 @@ The Dockerfile adds Flora's settings, account and startup command. It renames
 the account at UID 1000 to `flora` if present and keeps its supplementary groups.
 Install developer tools outside that account's home and put them on the image
 PATH. Each chat mounts its own home at `/home/flora`. Only use bases you trust
-with chat credentials. Flora still runs one configured image per installation.
+with chat credentials.
+
+New chats record the installation default. Each chat keeps its saved image
+digest for startup, recovery and metadata discovery. Locally built images
+can use a Docker content ID under the reserved `local.invalid/flora-agent`
+name. Flora never pulls those IDs or substitutes the default if an image
+is missing.
 
 Run `bash scripts/check-agent.sh` to exercise the default agent and the pinned
 Ubuntu and Debian TypeScript images. The TypeScript check compiles a program
 during setup and runs it through both OpenCode and an interactive terminal.
+The mixed-image check stops Alpine and TypeScript chats, reopens the store
+and verifies that each chat retains its container, workspace and toolchain.
 
 ## GitHub transport and checkout
 
