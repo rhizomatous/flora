@@ -38,3 +38,43 @@ for (const width of [1440, 390]) {
     await expect(trigger).not.toBeVisible();
   });
 }
+
+test.describe("time zone selection", () => {
+  test.use({ timezoneId: "America/New_York" });
+
+  test("reselecting the current zone keeps a completed preview for create and save", async ({
+    page,
+  }) => {
+    await page.goto(`${base}/#automations/new`);
+    await page.getByRole("button", { name: "Hide controls", exact: true }).click();
+    const name = page.getByRole("textbox", { name: "Name", exact: true });
+    await name.fill("Daily review");
+    await page.getByRole("textbox", { name: "Instructions" }).fill("Review recent changes.");
+
+    const zone = page.getByRole("button", { name: "Time zone", exact: true });
+    const search = page.getByRole("searchbox", { name: "Search time zones" });
+    async function reselectNewYork() {
+      await expect(zone).toHaveText("inAmerica/New_York");
+      await zone.click();
+      await search.fill("New York");
+      await search.press("Enter");
+      await expect(search).not.toBeVisible();
+    }
+
+    const create = page.getByRole("button", { name: "Create automation", exact: true });
+    await expect(create).toBeEnabled();
+    await reselectNewYork();
+    await expect(create).toBeEnabled();
+    await create.click();
+
+    const save = page.getByRole("button", { name: "Save", exact: true });
+    await expect(save).toBeDisabled();
+    await name.fill("Daily project review");
+    await expect(save).toBeEnabled();
+    await reselectNewYork();
+    await expect(save).toBeEnabled();
+    await save.click();
+    await expect(page.getByRole("heading", { name: "Daily project review" })).toBeVisible();
+    await expect(save).toBeDisabled();
+  });
+});
