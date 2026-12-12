@@ -160,8 +160,7 @@ type fakeContainer struct {
 // running set from actual container state so capacity accounting is honest.
 type fakeEngine struct {
 	mu         sync.Mutex
-	imageID    string
-	images     map[string]bool
+	images     map[string]string
 	containers map[string]*fakeContainer
 	pulled     []string
 	created    []docker.ContainerSpec
@@ -171,8 +170,7 @@ type fakeEngine struct {
 
 func newFakeEngine() *fakeEngine {
 	return &fakeEngine{
-		imageID:    testImageID,
-		images:     map[string]bool{testDigest: true},
+		images:     map[string]string{testDigest: testImageID},
 		containers: map[string]*fakeContainer{},
 	}
 }
@@ -180,8 +178,8 @@ func newFakeEngine() *fakeEngine {
 func (f *fakeEngine) ImageInspect(_ context.Context, ref string) (docker.Image, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if f.images[ref] {
-		return docker.Image{ID: f.imageID}, nil
+	if id, ok := f.images[ref]; ok {
+		return docker.Image{ID: id}, nil
 	}
 	return docker.Image{}, fmt.Errorf("no such image: %w", errdefs.ErrNotFound)
 }
@@ -190,7 +188,7 @@ func (f *fakeEngine) ImagePull(_ context.Context, ref string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.pulled = append(f.pulled, ref)
-	f.images[ref] = true
+	f.images[ref] = testImageID
 	return nil
 }
 
@@ -205,9 +203,13 @@ func (f *fakeEngine) ContainerCreate(_ context.Context, spec docker.ContainerSpe
 	f.nextID++
 	id := fmt.Sprintf("container-%d", f.nextID)
 	f.created = append(f.created, spec)
+	imageID := spec.Image
+	if resolved, ok := f.images[imageID]; ok {
+		imageID = resolved
+	}
 	f.containers[id] = &fakeContainer{
 		networkID: spec.NetworkID, extraHosts: spec.ExtraHosts,
-		id: id, name: spec.Name, imageID: f.imageID, labels: spec.Labels,
+		id: id, name: spec.Name, imageID: imageID, labels: spec.Labels,
 		binds: spec.Binds, env: spec.Env, port: "49152",
 	}
 	return id, nil
@@ -476,7 +478,7 @@ func TestStartCreatesIsolatedContainer(t *testing.T) {
 		t.Fatalf("expected one created container, got %d", len(engine.created))
 	}
 	spec := engine.created[0]
-	if spec.Name != "flora-chat-"+chat.ID || spec.Image != testDigest {
+	if spec.Name != "flora-chat-"+chat.ID || spec.Image != testImageID {
 		t.Fatalf("spec identity: %+v", spec)
 	}
 	if spec.NanoCPUs != 2e9 || spec.MemoryBytes != 8<<30 || spec.PidsLimit != 512 {
@@ -597,8 +599,7 @@ func TestStartPullsOnlyPinnedImages(t *testing.T) {
 
 	// A present tag whose content ID drifts from the expected ID fails.
 	engine3 := newFakeEngine()
-	engine3.images["flora/agent:dev"] = true
-	engine3.imageID = "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+	engine3.images["flora/agent:dev"] = "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
 	m3, store3 := newTestManager(t, engine3, Config{ImageRef: "flora/agent:dev", ImageDigest: testDigest, ImageID: testImageID}, nil)
 	chat3 := newChat(t, store3)
 	if _, err := m3.Start(context.Background(), chat3.ID); err == nil || !strings.Contains(err.Error(), "expected") {
@@ -684,7 +685,7 @@ func TestStartRejectsForeignNameCollision(t *testing.T) {
 	for name, mutate := range map[string]func(*fakeEngine, string){
 		"wrong chat label": func(e *fakeEngine, id string) { e.containers[id].labels[labelChatID] = "other" },
 		"wrong image": func(e *fakeEngine, _ string) {
-			e.imageID = "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+			e.images[testDigest] = "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
 		},
 		"extra mount": func(e *fakeEngine, id string) {
 			e.containers[id].binds = append(e.containers[id].binds, "/etc:/host-etc")

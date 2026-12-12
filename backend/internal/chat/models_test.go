@@ -371,3 +371,47 @@ func TestConnectionDiscoveryUsesRuntimeDefaultOrAvailableModel(t *testing.T) {
 		}
 	}
 }
+
+type discoveryRecorder struct {
+	*testProvisioner
+	models, commands []string
+}
+
+func (r *discoveryRecorder) ModelMetadata(_ context.Context, _ storage.Credentials, image string) (json.RawMessage, error) {
+	r.models = append(r.models, image)
+	return json.RawMessage(testModelCatalog), nil
+}
+
+func (r *discoveryRecorder) CommandMetadata(_ context.Context, _ storage.Credentials, image string) (json.RawMessage, error) {
+	r.commands = append(r.commands, image)
+	return json.RawMessage("[]"), nil
+}
+
+func TestDiscoveryUsesSavedImageWithoutWakingChat(t *testing.T) {
+	ctx := context.Background()
+	s, p, project := testService(t, newFixture(t))
+	recorder := &discoveryRecorder{testProvisioner: p}
+	s.provisioner = recorder
+	other := "agent@sha256:" + strings.Repeat("c", 64)
+	c, err := s.Store.CreateChat(ctx, project.ID, "Other image", other, "1.2.27")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Store.BindRuntime(ctx, c.ID, "stopped", ""); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"", c.ID, "", c.ID} {
+		if got := s.Models(ctx, id); got.Error != "" {
+			t.Fatal(got.Error)
+		}
+		if _, err := s.Commands(ctx, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !reflect.DeepEqual(recorder.models, []string{testImage, other}) || !reflect.DeepEqual(recorder.commands, []string{testImage, other, testImage, other}) {
+		t.Fatalf("model or command discovery crossed images: %v %v", recorder.models, recorder.commands)
+	}
+	if p.starts.Load() != 0 || p.endpoints.Load() != 0 {
+		t.Fatal("discovery accessed the stopped machine")
+	}
+}

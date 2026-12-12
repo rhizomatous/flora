@@ -70,6 +70,12 @@ func TestMetadataContainerIsolationAndCleanup(t *testing.T) {
 				defer cancel()
 				m.health = func(context.Context, string, string) bool { return false }
 			}
+			digest, wantID := testDigest, testImageID
+			if mode == "success" || mode == "commands" {
+				wantID = "sha256:" + strings.Repeat("c", 64)
+				base.images[wantID] = wantID
+				digest = LocalImageDigest(wantID)
+			}
 			discover := m.ModelMetadata
 			if mode == "commands" {
 				discover = m.CommandMetadata
@@ -78,7 +84,7 @@ func TestMetadataContainerIsolationAndCleanup(t *testing.T) {
 			if mode == "connection discovery" {
 				model = ""
 			}
-			raw, err := discover(ctx, storage.Credentials{Provider: "anthropic", Model: model, ProviderKey: "provider-key", GitHubToken: "github-must-not-appear"})
+			raw, err := discover(ctx, storage.Credentials{Provider: "anthropic", Model: model, ProviderKey: "provider-key", GitHubToken: "github-must-not-appear"}, digest)
 			if mode == "success" || mode == "commands" || mode == "connection discovery" {
 				if err != nil || len(raw) == 0 {
 					t.Fatal(err)
@@ -93,7 +99,7 @@ func TestMetadataContainerIsolationAndCleanup(t *testing.T) {
 				t.Fatal("missing metadata instance")
 			}
 			spec := base.created[0]
-			if spec.Image != testImageID || len(spec.Binds) != 0 || len(spec.ExtraHosts) != 0 || spec.User != "1000:1000" || spec.WorkingDir != "/tmp" || !spec.AutoRemove || spec.Labels[labelManaged] != "" || spec.LoopbackPort != 4096 {
+			if spec.Image != wantID || len(spec.Binds) != 0 || len(spec.ExtraHosts) != 0 || spec.User != "1000:1000" || spec.WorkingDir != "/tmp" || !spec.AutoRemove || spec.Labels[labelManaged] != "" || spec.LoopbackPort != 4096 {
 				t.Fatal("metadata isolation changed")
 			}
 			if strings.Join(spec.Entrypoint, " ") != "timeout -k 5 45 opencode" || strings.Join(spec.Command, " ") != "serve --hostname 0.0.0.0 --port 4096" {

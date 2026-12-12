@@ -21,8 +21,8 @@ import (
 
 type Provisioner interface {
 	Identity() (string, string)
-	ModelMetadata(context.Context, storage.Credentials) (json.RawMessage, error)
-	CommandMetadata(context.Context, storage.Credentials) (json.RawMessage, error)
+	ModelMetadata(context.Context, storage.Credentials, string) (json.RawMessage, error)
+	CommandMetadata(context.Context, storage.Credentials, string) (json.RawMessage, error)
 	Start(context.Context, string) (provisioning.Endpoint, error)
 	Endpoint(context.Context, string) (provisioning.Endpoint, error)
 	BeginActivity(string)

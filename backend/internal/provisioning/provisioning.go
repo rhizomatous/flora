@@ -57,12 +57,12 @@ type Config struct {
 	// Explicit MaxRunningOverride takes precedence over the saved container cap.
 	UseSettings        bool
 	MaxRunningOverride int
-	// ImageRef is the daemon-side reference used to pull or create containers.
+	// ImageRef is the daemon-side reference for the installation default.
 	// A name@sha256:... reference is pulled when absent. Any other reference
 	// (a local tag or ID) must already exist locally and requires ImageID;
 	// mutable tags are never pulled.
 	ImageRef string
-	// ImageDigest is the pinned name@sha256:... identity recorded on each
+	// ImageDigest is the default name@sha256:... identity recorded on a new
 	// chat. When empty it defaults to ImageRef and must then carry a digest.
 	// When ImageRef is digest-pinned, ImageDigest must equal it.
 	ImageDigest string
@@ -109,8 +109,7 @@ func (c Config) withDefaults() (Config, error) {
 	if c.ImageDigest == "" {
 		c.ImageDigest = c.ImageRef
 	}
-	name, digest, pinned := strings.Cut(c.ImageDigest, "@sha256:")
-	if name == "" || !pinned || !hexHash(digest) {
+	if !pinnedImage(c.ImageDigest) {
 		return c, fmt.Errorf("provisioning: image identity %q must be a name@sha256 digest reference", c.ImageDigest)
 	}
 	refPinned := strings.Contains(c.ImageRef, "@sha256:")
@@ -369,12 +368,12 @@ func (m *Manager) start(ctx context.Context, chatID string, existingOnly bool) (
 		// uid; ownership semantics are unchanged since access is by owner.
 		gid = uid
 	}
+	imageID, err := m.resolveImage(ctx, chat.ImageDigest, true)
+	if err != nil {
+		return Endpoint{}, err
+	}
 	containerID := chat.ContainerID
 	if containerID == "" {
-		imageID, err := m.resolveImage(ctx)
-		if err != nil {
-			return Endpoint{}, err
-		}
 		info, err := m.engine.ContainerInspect(ctx, containerName(chatID))
 		switch {
 		case err == nil:
@@ -400,7 +399,7 @@ func (m *Manager) start(ctx context.Context, chatID string, existingOnly bool) (
 			if err != nil {
 				return Endpoint{}, err
 			}
-			spec := m.containerSpec(chat, paths, password, uid, gid)
+			spec := m.containerSpec(chat, paths, imageID, password, uid, gid)
 			spec.Env = append(spec.Env, environment...)
 			runtimeConfig := map[string]any{}
 			credentials, credentialsErr := m.store.ProviderCredentials(ctx, chat.Execution)
@@ -458,14 +457,8 @@ func (m *Manager) start(ctx context.Context, chatID string, existingOnly bool) (
 	if err != nil {
 		return Endpoint{}, err
 	}
-	if chat.ContainerID != "" {
-		imageID, err := m.resolveImage(ctx)
-		if err != nil {
-			return Endpoint{}, err
-		}
-		if err := m.validateOwned(info, chat, paths, imageID); err != nil {
-			return Endpoint{}, err
-		}
+	if err := m.validateOwned(info, chat, paths, imageID); err != nil {
+		return Endpoint{}, err
 	}
 	if m.access != nil && info.EnvValue("FLORA_CHECKOUT_REQUIRED") != "1" {
 		return Endpoint{}, errors.New("provisioning: container lacks the pre-setup checkout barrier; refusing to start it")
@@ -489,10 +482,6 @@ func (m *Manager) start(ctx context.Context, chatID string, existingOnly bool) (
 		// Docker fills endpoint network IDs only when a created container first
 		// starts. Verify resolved membership before delivering broker credentials.
 		info, err = m.engine.ContainerInspect(ctx, containerID)
-		if err != nil {
-			return Endpoint{}, err
-		}
-		imageID, err := m.resolveImage(ctx)
 		if err != nil {
 			return Endpoint{}, err
 		}
@@ -600,29 +589,6 @@ func prepareAgentDirectory(path string, uid, gid int) error {
 	return os.Chown(path, uid, gid)
 }
 
-// resolveImage returns the content ID of the configured image, pulling it
-// first when the reference is digest-pinned and absent. A mutable tag is
-// never pulled; it must exist locally and match the configured image ID.
-func (m *Manager) resolveImage(ctx context.Context) (string, error) {
-	img, err := m.engine.ImageInspect(ctx, m.cfg.ImageRef)
-	if docker.IsNotFound(err) {
-		if !strings.Contains(m.cfg.ImageRef, "@sha256:") {
-			return "", fmt.Errorf("provisioning: image %q is not present locally and the reference is not digest-pinned; refusing to pull a mutable tag", m.cfg.ImageRef)
-		}
-		if err := m.engine.ImagePull(ctx, m.cfg.ImageRef); err != nil {
-			return "", &DependencyError{"Agent image pull failed. Check registry access, host networking, disk space and the pinned image reference."}
-		}
-		img, err = m.engine.ImageInspect(ctx, m.cfg.ImageRef)
-	}
-	if err != nil {
-		return "", &DependencyError{"Cannot inspect the agent image. Start Docker and check socket permissions and the installed image reference."}
-	}
-	if m.cfg.ImageID != "" && img.ID != m.cfg.ImageID {
-		return "", fmt.Errorf("provisioning: local image %q has ID %s, expected %s; rebuild or repin the image", m.cfg.ImageRef, img.ID, m.cfg.ImageID)
-	}
-	return img.ID, nil
-}
-
 // checkCapacity enforces the running-container limit. Idle running containers
 // count toward the limit. Callers hold the storage capacity lock across the check and
 // the subsequent create or start.
@@ -648,7 +614,7 @@ func (m *Manager) checkCapacity(ctx context.Context) error {
 	return nil
 }
 
-func (m *Manager) containerSpec(chat storage.Chat, paths storage.Paths, password string, uid, gid int) docker.ContainerSpec {
+func (m *Manager) containerSpec(chat storage.Chat, paths storage.Paths, imageID, password string, uid, gid int) docker.ContainerSpec {
 	cfg := m.cfg
 	if cfg.UseSettings {
 		r := chat.Configuration.RuntimeDefaults()
@@ -675,7 +641,7 @@ func (m *Manager) containerSpec(chat storage.Chat, paths storage.Paths, password
 		NetworkID:  m.cfg.NetworkID,
 		ExtraHosts: m.brokerHosts(),
 		Name:       containerName(chat.ID),
-		Image:      m.cfg.ImageRef,
+		Image:      imageID,
 		Env:        env,
 		Labels: map[string]string{
 			labelManaged: "true",
@@ -816,7 +782,7 @@ func (m *Manager) Stop(ctx context.Context, chatID string) error {
 		if err != nil {
 			return err
 		}
-		imageID, err := m.resolveImage(ctx)
+		imageID, err := m.resolveImage(ctx, chat.ImageDigest, false)
 		if err != nil {
 			return err
 		}
@@ -840,7 +806,7 @@ func (m *Manager) Stop(ctx context.Context, chatID string) error {
 	if err != nil {
 		return err
 	}
-	imageID, err := m.resolveImage(ctx)
+	imageID, err := m.resolveImage(ctx, chat.ImageDigest, false)
 	if err != nil {
 		return err
 	}
@@ -908,14 +874,11 @@ func (m *Manager) Endpoint(ctx context.Context, chatID string) (Endpoint, error)
 	if err != nil {
 		return Endpoint{}, err
 	}
-	image, err := m.engine.ImageInspect(ctx, m.cfg.ImageRef)
+	imageID, err := m.resolveImage(ctx, chat.ImageDigest, false)
 	if err != nil {
 		return Endpoint{}, err
 	}
-	if m.cfg.ImageID != "" && image.ID != m.cfg.ImageID {
-		return Endpoint{}, errors.New("configured runtime image identity changed")
-	}
-	if err := m.validateOwned(info, chat, paths, image.ID); err != nil {
+	if err := m.validateOwned(info, chat, paths, imageID); err != nil {
 		return Endpoint{}, err
 	}
 	if chat.ContainerID == "" {

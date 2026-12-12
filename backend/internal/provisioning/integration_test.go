@@ -524,7 +524,7 @@ func TestModelMetadataDocker(t *testing.T) {
 			_ = engine.ContainerRemove(context.Background(), id, true)
 		}
 	}()
-	raw, err := m.ModelMetadata(ctx, storage.Credentials{Provider: "anthropic", Model: "claude-sonnet-4-6", ProviderKey: "metadata-only-placeholder"})
+	raw, err := m.ModelMetadata(ctx, storage.Credentials{Provider: "anthropic", Model: "claude-sonnet-4-6", ProviderKey: "metadata-only-placeholder"}, testDigest)
 	if err != nil {
 		t.Fatal(err)
 	}

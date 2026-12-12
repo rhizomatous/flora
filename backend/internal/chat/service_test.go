@@ -646,14 +646,14 @@ func TestRuntimeStreamGapRetainsFinalHistory(t *testing.T) {
 	}
 }
 
-func (p *testProvisioner) ModelMetadata(ctx context.Context, c storage.Credentials) (json.RawMessage, error) {
+func (p *testProvisioner) ModelMetadata(ctx context.Context, c storage.Credentials, _ string) (json.RawMessage, error) {
 	if p.metadata != nil {
 		return p.metadata(ctx, c)
 	}
 	return json.RawMessage(`{"connected":["anthropic"],"all":[{"id":"anthropic","models":{"model":{"capabilities":{"toolcall":true,"input":{"image":true,"pdf":true}}}}}]}`), nil
 }
 
-func (p *testProvisioner) CommandMetadata(ctx context.Context, _ storage.Credentials) (json.RawMessage, error) {
+func (p *testProvisioner) CommandMetadata(ctx context.Context, _ storage.Credentials, _ string) (json.RawMessage, error) {
 	rt := newRuntime(provisioning.Endpoint{URL: p.url, Username: "opencode", Password: "runtime_SECRET"})
 	defer rt.client.CloseIdleConnections()
 	var raw json.RawMessage

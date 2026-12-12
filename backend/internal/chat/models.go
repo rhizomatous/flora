@@ -36,11 +36,7 @@ type ModelOptions struct {
 type modelCache struct {
 	mu      sync.Mutex
 	expires time.Time
-	values  map[string]cachedModels
-}
-type cachedModels struct {
-	value    ModelOptions
-	identity [32]byte
+	values  map[[32]byte]ModelOptions
 }
 
 // runtimeProviders contains only public metadata. Keys and provider options never
@@ -75,7 +71,7 @@ type runtimeProviders struct {
 }
 
 // Models reads the owning runtime for a running chat. New and stopped chats use
-// cached metadata from a disposable instance of the installed, pinned runtime.
+// cached metadata from a disposable instance of the default or saved image.
 // Discovery never creates a session or submits a prompt.
 func (s *Service) Models(ctx context.Context, chatIDs ...string) ModelOptions {
 	credentials, err := s.Store.Credentials(ctx)
@@ -115,6 +111,7 @@ func (s *Service) modelsForProvider(ctx context.Context, credentials storage.Cre
 	}
 	lookup, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
+	image, version := s.provisioner.Identity()
 	if len(chatIDs) > 0 && chatIDs[0] != "" {
 		c, err := s.Store.Chat(lookup, chatIDs[0])
 		if err != nil {
@@ -133,24 +130,23 @@ func (s *Service) modelsForProvider(ctx context.Context, credentials storage.Cre
 			}
 			return providerOptions(providers, fallback)
 		}
-		image, version := s.provisioner.Identity()
-		if c.ImageDigest != image || c.HarnessVersion != version {
+		image = c.ImageDigest
+		if c.HarnessVersion != version {
 			return fallback
 		}
 	}
 	// A changed credential or pinned runtime must not reuse an older discovery.
-	image, version := s.provisioner.Identity()
 	identity := sha256.Sum256([]byte(credentials.Provider + "\x00" + credentials.Model + "\x00" + credentials.ProviderKey + "\x00" + image + "\x00" + version))
 	s.models.mu.Lock()
 	defer s.models.mu.Unlock()
 	if !time.Now().Before(s.models.expires) {
-		s.models.values = map[string]cachedModels{}
+		s.models.values = map[[32]byte]ModelOptions{}
 		s.models.expires = time.Now().Add(5 * time.Minute)
 	}
-	if cached, ok := s.models.values[credentials.Provider]; ok && cached.identity == identity {
-		return cached.value
+	if cached, ok := s.models.values[identity]; ok {
+		return cached
 	}
-	raw, err := s.provisioner.ModelMetadata(lookup, credentials)
+	raw, err := s.provisioner.ModelMetadata(lookup, credentials, image)
 	if err != nil {
 		return fallback
 	}
@@ -160,7 +156,7 @@ func (s *Service) modelsForProvider(ctx context.Context, credentials storage.Cre
 	}
 	result := providerOptions(providers, fallback)
 	if result.Error == "" {
-		s.models.values[credentials.Provider] = cachedModels{value: result, identity: identity}
+		s.models.values[identity] = result
 	}
 	return result
 }
@@ -329,7 +325,8 @@ func (s *Service) DiscoverProviderModel(ctx context.Context, c storage.Credentia
 	if s.provisioner == nil {
 		return "", errors.New("runtime unavailable")
 	}
-	raw, err := s.provisioner.ModelMetadata(ctx, c)
+	image, _ := s.provisioner.Identity()
+	raw, err := s.provisioner.ModelMetadata(ctx, c, image)
 	if err != nil {
 		return "", err
 	}
