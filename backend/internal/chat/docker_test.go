@@ -2,12 +2,14 @@ package chat
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -17,6 +19,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gorilla/websocket"
 	"github.com/rhizomatous/flora/backend/internal/docker"
 	"github.com/rhizomatous/flora/backend/internal/provisioning"
 	"github.com/rhizomatous/flora/backend/internal/storage"
@@ -102,6 +105,7 @@ func TestChatDocker(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer store.Close()
+	testTypeScript := os.Getenv("FLORA_CHAT_TEST_TYPESCRIPT") == "1"
 	var calls atomic.Int32
 	var followupContext atomic.Bool
 	questionReplyCaptured := make(chan struct{})
@@ -149,6 +153,9 @@ func TestChatDocker(t *testing.T) {
 		if n == 1 || n == 2 || n == 5 || n == 6 || n == 7 || n == 9 || n == 11 || n == 13 {
 			stopReason = "tool_use"
 			tool, input := "bash", `{"command":"pwd && git status --short","description":"Inspect workspace"}`
+			if n == 1 && testTypeScript {
+				input = `{"command":"pwd && git status --short && node proof.js","description":"Run the compiled TypeScript program"}`
+			}
 			if n == 2 || n == 11 {
 				tool, input = "question", `{"questions":[{"header":"Continue","question":"Confirm read-only inspection?","options":[{"label":"Yes","description":"Continue"}]}]}`
 			}
@@ -185,6 +192,11 @@ func TestChatDocker(t *testing.T) {
 		t.Fatal(err)
 	}
 	setupCommand := "printf 'setup complete\\n'; echo setup >> /workspace/setup-count; test -f /workspace/sample"
+	if testTypeScript {
+		setupCommand += ` && test "$(id -un)" = flora && sudo -n true &&
+            printf '%s\n' 'const result: number = 6 * 7; console.log("typescript-result " + result)' > proof.ts &&
+            tsc proof.ts`
+	}
 	testLSP := os.Getenv("FLORA_CHAT_TEST_LSP") == "1"
 	if testLSP {
 		setupCommand += "; sudo apk add --no-cache go gopls"
@@ -275,6 +287,9 @@ func TestChatDocker(t *testing.T) {
 		return storage.Chat{}
 	}
 	first := wait()
+	if testTypeScript {
+		checkTypeScriptShell(t, ctx, svc, c.ID)
+	}
 	if _, err := svc.Submit(ctx, c.ID, "followup", "followup marker: confirm prior context"); err != nil {
 		t.Fatal(err)
 	}
@@ -430,7 +445,9 @@ func TestChatDocker(t *testing.T) {
 	foundTool, foundModel := false, false
 	for _, m := range messages {
 		if strings.Contains(string(m.Payload), "/workspace") && strings.Contains(string(m.Payload), `"tool":"bash"`) {
-			foundTool = true
+			if !testTypeScript || strings.Contains(string(m.Payload), "typescript-result 42") {
+				foundTool = true
+			}
 		}
 		if m.Provider == "anthropic" && m.Model == "claude-sonnet-4-6" {
 			foundModel = true
@@ -582,4 +599,49 @@ func TestChatDocker(t *testing.T) {
 	}
 	rows, _ = store.Activities(ctx, c.ID, 0, 1000)
 	t.Logf("Pinned OpenCode: %d provider fixture calls, %d saved messages, %d saved events; same session/workspace on follow-up", calls.Load(), len(messages), len(rows))
+}
+
+// Check the interactive PTY separately from the agent's non-interactive bash tool.
+// Only the compiled program prints the expected result, so terminal echo cannot pass.
+func checkTypeScriptShell(t *testing.T, ctx context.Context, svc *Service, chatID string) {
+	t.Helper()
+	shell, err := svc.CreateShell(ctx, chatID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := svc.CloseShell(ctx, chatID, shell.ID); err != nil {
+			t.Error(err)
+		}
+	}()
+	_, ep, err := svc.ShellEndpoint(ctx, chatID, shell.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, err := url.Parse(ep.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u.Scheme = "ws"
+	u.Path = "/pty/" + shell.RuntimeID + "/connect"
+	u.RawQuery = "directory=%2Fworkspace"
+	header := http.Header{}
+	header.Set("Authorization", "Basic "+base64.StdEncoding.EncodeToString([]byte(ep.Username+":"+ep.Password)))
+	conn, _, err := websocket.DefaultDialer.DialContext(ctx, u.String(), header)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	conn.SetReadDeadline(time.Now().Add(10 * time.Second))
+	if err := conn.WriteMessage(websocket.TextMessage, []byte("tsc --version && node proof.js\r")); err != nil {
+		t.Fatal(err)
+	}
+	var output strings.Builder
+	for !strings.Contains(output.String(), "typescript-result 42") {
+		_, data, err := conn.ReadMessage()
+		if err != nil {
+			t.Fatalf("TypeScript terminal: %v, output %q", err, output.String())
+		}
+		output.Write(data)
+	}
 }
