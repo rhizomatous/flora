@@ -7,19 +7,73 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
+
+	"github.com/moby/moby/client"
 )
+
+// The session uses an upgraded socket alongside the ordinary build request.
+func newBuildClient(t *testing.T, handler http.HandlerFunc) *Client {
+	t.Helper()
+	var active sync.Map
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/session" {
+			id := r.Header.Get("X-Docker-Expose-Session-Uuid")
+			if id == "" || r.Header.Get("Upgrade") != "h2c" {
+				t.Error("missing BuildKit session headers")
+				http.Error(w, "bad session", 400)
+				return
+			}
+			conn, _, err := w.(http.Hijacker).Hijack()
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			defer conn.Close()
+			active.Store(id, true)
+			defer active.Delete(id)
+			io.WriteString(conn, "HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: h2c\r\n\r\n")
+			io.Copy(io.Discard, conn)
+			return
+		}
+		if r.Method == "POST" {
+			if _, ok := active.Load(r.URL.Query().Get("session")); !ok {
+				t.Error("build has no active session")
+			}
+		}
+		handler(w, r)
+	}))
+	t.Cleanup(server.Close)
+	sdk, err := client.New(client.WithHost("tcp://"+server.Listener.Addr().String()), client.WithAPIVersion(APIVersion))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { sdk.Close() })
+	return &Client{sdk: sdk}
+}
+
+func TestBuildAgentSessionUnavailable(t *testing.T) {
+	c, err := New("/nonexistent/flora-test.sock")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	if _, err := c.BuildAgent(t.Context(), "fixture"); err == nil || !strings.Contains(err.Error(), "open BuildKit session") {
+		t.Fatalf("expected session setup failure, got %v", err)
+	}
+}
 
 func TestBuildAgentContextAndCache(t *testing.T) {
 	base := "ubuntu:24.04@sha256:" + strings.Repeat("a", 64)
 	id := "sha256:" + strings.Repeat("b", 64)
 	var builds atomic.Int32
 	var pruned atomic.Bool
-	c, _ := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+	c := newBuildClient(t, func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
 		case "/v" + APIVersion + "/build":
@@ -88,7 +142,7 @@ func TestBuildAgentRejectsIncompleteOrFailedResults(t *testing.T) {
 		`{"errorDetail":{"message":"SECRET"}}`,
 		`{"stream":`,
 	} {
-		c, _ := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		c := newBuildClient(t, func(w http.ResponseWriter, r *http.Request) {
 			if r.Method != "POST" {
 				t.Error("inspected failed build")
 			}

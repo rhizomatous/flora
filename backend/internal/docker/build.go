@@ -7,8 +7,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"regexp"
 
+	"github.com/moby/buildkit/session"
 	"github.com/moby/moby/api/types/build"
 	"github.com/moby/moby/client"
 	"github.com/rhizomatous/flora/agent"
@@ -58,6 +60,34 @@ func (c *Client) BuildAgent(ctx context.Context, base string) (string, error) {
 	return id, nil
 }
 
+// BuildKit can ask for registry credentials even when pulling a public base.
+// Open the session before submitting the build and leave its credential,
+// filesystem and secret providers unregistered so pulls stay anonymous.
+func (c *Client) buildSession(ctx context.Context) (*session.Session, error) {
+	s, err := session.NewSession(ctx, "")
+	if err != nil {
+		return nil, err
+	}
+	ready := make(chan error, 1)
+	go func() {
+		err := s.Run(ctx, func(ctx context.Context, proto string, meta map[string][]string) (net.Conn, error) {
+			conn, err := c.sdk.DialHijack(ctx, "/session", proto, meta)
+			if err == nil {
+				ready <- nil
+			}
+			return conn, err
+		})
+		if err != nil {
+			ready <- err
+		}
+	}()
+	if err := <-ready; err != nil {
+		s.Close()
+		return nil, fmt.Errorf("open BuildKit session: %w", err)
+	}
+	return s, nil
+}
+
 // Read the entire stream because build errors can follow a successful HTTP
 // response. Only the builder's image ID can identify this particular result.
 func (c *Client) buildAgent(ctx context.Context, base string) (string, error) {
@@ -65,8 +95,15 @@ func (c *Client) buildAgent(ctx context.Context, base string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	s, err := c.buildSession(ctx)
+	if err != nil {
+		return "", err
+	}
+	defer s.Close()
 	result, err := c.sdk.ImageBuild(ctx, input, client.ImageBuildOptions{
-		Version: build.BuilderBuildKit, Remove: true,
+		SessionID: s.ID(),
+		Version:   build.BuilderBuildKit,
+		Remove:    true,
 		// Keep the image out of Docker's dangling-image cleanup. Chat identity
 		// always comes from the build result, never from this mutable tag.
 		Tags:      []string{fmt.Sprintf("flora-devcontainer:%x", sha256.Sum256([]byte(base)))},
