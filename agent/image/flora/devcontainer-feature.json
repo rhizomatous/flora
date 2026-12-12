@@ -1,0 +1,6 @@
+{
+  "id": "flora",
+  "version": "1.0.0",
+  "name": "Flora agent tools",
+  "description": "Install OpenCode, Git, GitHub CLI and shell tools for Flora on Alpine, Debian or Ubuntu."
+}
