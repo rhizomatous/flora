@@ -45,7 +45,7 @@ test.describe("time zone selection", () => {
   test("reselecting the current zone keeps a completed preview for create and save", async ({
     page,
   }) => {
-    await page.goto(`${base}/#automations/new`);
+    await page.goto("/#automations/new");
     await page.getByRole("button", { name: "Hide controls", exact: true }).click();
     const name = page.getByRole("textbox", { name: "Name", exact: true });
     await name.fill("Daily review");
