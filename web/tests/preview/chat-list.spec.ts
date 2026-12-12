@@ -1,12 +1,10 @@
 import { detailSchema, feedSchema } from "../../src/chat-schemas";
 import { test, expect } from "./fixtures.ts";
 
-const base = process.env.FLORA_PREVIEW_URL ?? "http://127.0.0.1:5199";
-
 test("chats can be filtered, searched, collapsed, and opened on a narrow screen", async ({
   page,
 }) => {
-  await page.goto(`${base}/#chats`);
+  await page.goto("/#chats");
   const region = page.locator("#main-content").getByRole("region", { name: "Chats", exact: true });
   const states = region.getByRole("group", { name: "Chat state" });
   await expect(
@@ -80,7 +78,7 @@ test("automatic retries appear as Working in the list, filters, sidebar, and sum
     detail.chat.StatusReason = reason;
     await route.fulfill({ response, json: detail });
   });
-  await page.goto(`${base}/#chats`);
+  await page.goto("/#chats");
   await page.getByRole("button", { name: "Hide controls", exact: true }).click();
   const region = page.locator("#main-content").getByRole("region", { name: "Chats", exact: true });
   const row = region.getByRole("link", {

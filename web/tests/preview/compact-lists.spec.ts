@@ -1,13 +1,11 @@
 import { feedSchema } from "../../src/chat-schemas";
 import { test, expect } from "./fixtures.ts";
 
-const base = process.env.FLORA_PREVIEW_URL ?? "http://127.0.0.1:5199";
-
 test("list pages share compact rows and keyboard-accessible filters and details", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto(`${base}/#chats`);
+  await page.goto("/#chats");
   await page.getByRole("button", { name: "Hide controls", exact: true }).click();
   const main = page.locator("#main-content");
   const chat = main.getByRole("link", {
@@ -58,7 +56,7 @@ test("additional linked chats are available from the compact PR row", async ({ p
     });
     await route.fulfill({ response, json: feed });
   });
-  await page.goto(`${base}/#pulls`);
+  await page.goto("/#pulls");
   await page.getByRole("button", { name: "Hide controls", exact: true }).click();
   const more = page.locator("#main-content").getByRole("button", { name: "1 more linked chat" });
   await more.focus();

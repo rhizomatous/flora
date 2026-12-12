@@ -3,8 +3,7 @@ import { test, expect, publicChatID } from "./fixtures.ts";
 test("sidebar searches, collapses projects, and preserves navigation on narrow screens", async ({
   page,
 }) => {
-  const base = process.env.FLORA_PREVIEW_URL ?? "http://127.0.0.1:5199";
-  await page.goto(`${base}/#chats/${await publicChatID(page, "pagination")}`);
+  await page.goto(`/#chats/${await publicChatID(page, "pagination")}`);
   await page.getByRole("button", { name: "Hide controls", exact: true }).click();
   const nav = page.getByRole("navigation", { name: "Main", exact: true });
   const target = nav.getByRole("link", { name: /Fix duplicate notes between pages/ });
@@ -38,7 +37,7 @@ test("sidebar searches, collapses projects, and preserves navigation on narrow s
   await page.getByRole("button", { name: "Menu", exact: true }).click();
   await expect(nav).toBeVisible();
   await nav.getByRole("link", { name: /Keep the cart after signing in/ }).click();
-  await expect(page).toHaveURL(`${base}/#chats/${await publicChatID(page, "checkout")}`);
+  await expect(page).toHaveURL(`/#chats/${await publicChatID(page, "checkout")}`);
   await expect(nav).not.toBeVisible();
   const heading = page.getByRole("heading", {
     name: "Keep the cart after signing in",
@@ -52,9 +51,8 @@ test("sidebar searches, collapses projects, and preserves navigation on narrow s
 test("sidebar and page topbars align while settings leave room for navigation", async ({
   page,
 }) => {
-  const base = process.env.FLORA_PREVIEW_URL ?? "http://127.0.0.1:5199";
   for (const route of ["projects", `chats/${await publicChatID(page, "pagination")}`]) {
-    await page.goto(`${base}/#${route}`);
+    await page.goto(`/#${route}`);
     const header = await page.locator(".florets-topbar").boundingBox();
     const brand = await page.locator(".sidebar-brand-row").boundingBox();
     if (!header || !brand) throw new Error("Missing topbar");
@@ -69,7 +67,7 @@ test("sidebar and page topbars align while settings leave room for navigation", 
   expect(brand.y + brand.height / 2).toBe(header.y + header.height / 2);
   await page.keyboard.press("Escape");
 
-  await page.goto(`${base}/#settings`);
+  await page.goto("/#settings");
   const heading = page.getByRole("heading", { name: "Settings", exact: true });
   await expect(heading).toBeVisible();
   await expect(page.locator(".florets-topbar")).toHaveCount(1);
@@ -84,8 +82,7 @@ test("sidebar and page topbars align while settings leave room for navigation", 
 });
 
 test("selected sidebar links retain the hover foreground", async ({ page }) => {
-  const base = process.env.FLORA_PREVIEW_URL ?? "http://127.0.0.1:5199";
-  await page.goto(`${base}/#chats/new`);
+  await page.goto("/#chats/new");
   const nav = page.getByRole("navigation", { name: "Main", exact: true });
   const selected = nav.getByRole("link", { name: "New chat", exact: true });
   const other = nav.getByRole("link", { name: "All chats", exact: true });
@@ -103,9 +100,8 @@ test("selected sidebar links retain the hover foreground", async ({ page }) => {
 test("mobile sidebar focuses its toggle and keeps the skip link keyboard accessible", async ({
   page,
 }) => {
-  const base = process.env.FLORA_PREVIEW_URL ?? "http://127.0.0.1:5199";
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(`${base}/#chats/${await publicChatID(page, "pagination")}`);
+  await page.goto(`/#chats/${await publicChatID(page, "pagination")}`);
   await page.getByRole("button", { name: "Hide controls", exact: true }).click();
   await page.getByRole("button", { name: "Menu", exact: true }).click();
   const nav = page.getByRole("navigation", { name: "Main", exact: true });
@@ -126,8 +122,7 @@ test("mobile sidebar focuses its toggle and keeps the skip link keyboard accessi
 });
 
 test("one desktop toggle moves between sidebar and page without losing focus", async ({ page }) => {
-  const base = process.env.FLORA_PREVIEW_URL ?? "http://127.0.0.1:5199";
-  await page.goto(`${base}/#chats/${await publicChatID(page, "pagination")}`);
+  await page.goto(`/#chats/${await publicChatID(page, "pagination")}`);
   await page.getByRole("button", { name: "Hide controls", exact: true }).click();
   const toggle = page.getByRole("button", { name: "Menu", exact: true });
   await expect(page.locator('[data-slot="sidebar-trigger"]')).toHaveCount(1);

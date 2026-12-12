@@ -1,11 +1,9 @@
 import { test, expect } from "./fixtures.ts";
 
-const base = process.env.FLORA_PREVIEW_URL ?? "http://127.0.0.1:5199";
-
 for (const width of [1440, 390]) {
   test(`inline automation fields save explicitly at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto(`${base}/#automations/new`);
+    await page.goto("/#automations/new");
     await page.getByRole("button", { name: "Hide controls", exact: true }).click();
     const title = page.getByRole("textbox", { name: "Name", exact: true });
     const description = page.getByRole("textbox", { name: "Description", exact: true });

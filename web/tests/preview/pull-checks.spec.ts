@@ -3,9 +3,8 @@ import { test, expect, publicChatID } from "./fixtures.ts";
 test("selected PR overview matches the compact chat and flat checks layout", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   const screenshotDir = process.env.FLORA_SCREENSHOT_DIR;
-  const base = process.env.FLORA_PREVIEW_URL ?? "http://127.0.0.1:5199";
   await page.setViewportSize({ width: 1440, height: 1050 });
-  await page.goto(`${base}/#chats/${await publicChatID(page, "pagination")}`);
+  await page.goto(`/#chats/${await publicChatID(page, "pagination")}`);
   await page.getByRole("button", { name: "Preview", exact: true }).click();
   await page.getByRole("menuitem", { name: "Passing", exact: true }).click();
   const inline = page.locator(
@@ -117,13 +116,12 @@ test("selected PR overview matches the compact chat and flat checks layout", asy
   await side.getByRole("button", { name: "Close side panel", exact: true }).click();
   await expect(draft).toHaveValue("Keep my draft while checking CI");
   // Restore the default fixture for the other preview scenarios.
-  await page.request.post(`${base}/__preview/checks?chat=pagination&state=saved`);
+  await page.request.post("/__preview/checks?chat=pagination&state=saved");
 });
 
 test("PR icons follow checks across the feed, sidebar, inline links, and controls", async ({
   page,
 }) => {
-  const base = process.env.FLORA_PREVIEW_URL ?? "http://127.0.0.1:5199";
   let mode = "failure";
   await page.route("**/api/notifications*", async (route) => {
     const response = await route.fetch();
@@ -141,7 +139,7 @@ test("PR icons follow checks across the feed, sidebar, inline links, and control
     if (mode === "draft") body = body.replaceAll('"draft":false', '"draft":true');
     await route.fulfill({ response, body });
   });
-  await page.goto(`${base}/#chats/${await publicChatID(page, "pagination")}`);
+  await page.goto(`/#chats/${await publicChatID(page, "pagination")}`);
   await page.getByRole("button", { name: "Hide controls", exact: true }).click();
   const inline = page.locator(
     '[data-inline-pr][href="https://github.com/example/fieldnotes/pull/19"]',
@@ -172,8 +170,7 @@ test("PR icons follow checks across the feed, sidebar, inline links, and control
 
 test("preview controls let reviewers try yellow and green PR icons", async ({ page }) => {
   const screenshotDir = process.env.FLORA_SCREENSHOT_DIR;
-  const base = process.env.FLORA_PREVIEW_URL ?? "http://127.0.0.1:5199";
-  await page.goto(`${base}/#chats/${await publicChatID(page, "pagination")}`);
+  await page.goto(`/#chats/${await publicChatID(page, "pagination")}`);
   const trigger = page.getByRole("button", { name: "Linked pull requests (2)", exact: true });
   for (const state of ["pending", "success"]) {
     await page.getByRole("button", { name: "Preview", exact: true }).click();
@@ -196,11 +193,10 @@ test("preview controls let reviewers try yellow and green PR icons", async ({ pa
 });
 
 test("PR collection rows open the selected PR beside its chat", async ({ page }) => {
-  const base = process.env.FLORA_PREVIEW_URL ?? "http://127.0.0.1:5199";
-  await page.goto(`${base}/#pulls`);
+  await page.goto("/#pulls");
   await page.getByRole("button", { name: "Hide controls", exact: true }).click();
   await page.getByRole("link", { name: /example\/fieldnotes #19:/ }).click();
-  await expect(page).toHaveURL(`${base}/#chats/${await publicChatID(page, "pagination")}`);
+  await expect(page).toHaveURL(`/#chats/${await publicChatID(page, "pagination")}`);
   const side = page.getByRole("complementary", { name: "Side panel" });
   await expect(side.getByRole("tab", { name: "PR #19", exact: true })).toHaveAttribute(
     "aria-selected",
@@ -213,7 +209,6 @@ test("PR descriptions render Markdown headings, lists, links, code, and tables",
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  const base = process.env.FLORA_PREVIEW_URL ?? "http://127.0.0.1:5199";
   const markdown = [
     "## Summary",
     "Keep **notes** stable using `cursor`.",
@@ -238,7 +233,7 @@ test("PR descriptions render Markdown headings, lists, links, code, and tables",
     );
     await route.fulfill({ response, body });
   });
-  await page.goto(`${base}/#chats/${await publicChatID(page, "pagination")}`);
+  await page.goto(`/#chats/${await publicChatID(page, "pagination")}`);
   await page.getByRole("button", { name: "Hide controls", exact: true }).click();
   await page.locator('[data-inline-pr="open"]').click();
   const description = page.locator(
@@ -280,8 +275,7 @@ test("author metadata stays aligned when the avatar replaces its fallback", asyn
     });
   });
   try {
-    const base = process.env.FLORA_PREVIEW_URL ?? "http://127.0.0.1:5199";
-    await page.goto(`${base}/#chats/${await publicChatID(page, "pagination")}`);
+    await page.goto(`/#chats/${await publicChatID(page, "pagination")}`);
     await page.getByRole("button", { name: "Hide controls", exact: true }).click();
     await page.locator('[data-inline-pr="open"]').click();
     const header = page.locator(

@@ -14,7 +14,6 @@ test("subagent links, menus, and restored tabs share a saved conversation", asyn
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.setViewportSize({ width: 1440, height: 1000 });
-  const base = process.env.FLORA_PREVIEW_URL ?? "http://127.0.0.1:5199";
   const agent: Subagent = {
     id: "child",
     number: 1,
@@ -60,7 +59,7 @@ test("subagent links, menus, and restored tabs share a saved conversation", asyn
       },
     }),
   );
-  await page.goto(`${base}/#chats/${await publicChatID(page, "completed")}`);
+  await page.goto(`/#chats/${await publicChatID(page, "completed")}`);
   await page.getByRole("button", { name: "Hide controls", exact: true }).click();
   const draft = page.getByLabel("Follow-up", { exact: true });
   await draft.fill("Keep my draft");
@@ -117,8 +116,7 @@ test("chat hover cards show saved subagent names and tasks", async ({ page }) =>
     ];
     await route.fulfill({ json: feed });
   });
-  const base = process.env.FLORA_PREVIEW_URL ?? "http://127.0.0.1:5199";
-  await page.goto(`${base}/#chats/new`);
+  await page.goto("/#chats/new");
   await page.getByRole("button", { name: "Hide controls", exact: true }).click();
   const nav = page.getByRole("navigation", { name: "Main", exact: true });
   await nav.getByRole("link", { name: /Review the workspace changes/ }).hover();
@@ -136,9 +134,8 @@ test("chat hover cards show saved subagent names and tasks", async ({ page }) =>
 });
 
 test("subagent tabs follow their pane and close like Diffs", async ({ page }) => {
-  const base = process.env.FLORA_PREVIEW_URL ?? "http://127.0.0.1:5199";
   await page.setViewportSize({ width: 1600, height: 1000 });
-  await page.goto(`${base}/#chats/${await publicChatID(page, "subagents")}`);
+  await page.goto(`/#chats/${await publicChatID(page, "subagents")}`);
   await page.getByRole("button", { name: "Hide controls", exact: true }).click();
   const main = page.locator(".chat-main-pane");
   await main.getByRole("button", { name: "Chat views", exact: true }).click();

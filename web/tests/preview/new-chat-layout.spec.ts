@@ -1,11 +1,9 @@
 import { test, expect } from "./fixtures.ts";
 
-const base = process.env.FLORA_PREVIEW_URL ?? "http://127.0.0.1:5199";
-
 for (const width of [1440, 390]) {
   test(`new chat has no empty topbar at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto(`${base}/#chats/new`);
+    await page.goto("/#chats/new");
     await page.getByRole("button", { name: "Hide controls", exact: true }).click();
     const main = page.locator("#main-content");
     const composer = main.getByRole("combobox", { name: "Message", exact: true });

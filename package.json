@@ -72,7 +72,7 @@
         "dependsOn": [
           "chromium"
         ],
-        "command": "npm run test:browser -- --project=preview --output=test-results/preview"
+        "command": "npm run test:browser -- --project=preview --workers=2 --output=test-results/preview"
       }
     }
   }

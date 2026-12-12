@@ -7,10 +7,9 @@ test("chat drafts, activity, and responsive layout", async ({ page }) => {
   page.setDefaultTimeout(10_000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  const base = process.env.FLORA_PREVIEW_URL ?? "http://127.0.0.1:5199";
-  await page.request.post(`${base}/__preview/control?action=restart`);
-  await page.request.post(`${base}/__preview/control?action=pause`);
-  await page.goto(`${base}/#chats/${await publicChatID(page, "working")}`);
+  await page.request.post("/__preview/control?action=restart");
+  await page.request.post("/__preview/control?action=pause");
+  await page.goto(`/#chats/${await publicChatID(page, "working")}`);
   const draft = page.getByLabel("Follow-up", { exact: true });
   await expect(draft).toBeEnabled();
   await draft.fill("Keep this draft");
@@ -27,23 +26,23 @@ test("chat drafts, activity, and responsive layout", async ({ page }) => {
   assert.ok(
     menu && heading && Math.abs(menu.y + menu.height / 2 - heading.y - heading.height / 2) < 2,
   );
-  await page.request.post(`${base}/__preview/control?action=play`);
+  await page.request.post("/__preview/control?action=play");
   await expect(
     page
       .getByLabel("Current activity")
       .getByRole("button", { name: /Check workspace|Running command/ }),
   ).toBeVisible();
-  await page.request.post(`${base}/__preview/control?action=pause`);
+  await page.request.post("/__preview/control?action=pause");
   await page.reload();
   await expect(page.getByLabel("Current activity")).toBeVisible();
   await expect(draft).toHaveValue("Keep this draft\n");
-  await page.request.post(`${base}/__preview/control?action=play`);
+  await page.request.post("/__preview/control?action=play");
   await expect(page.getByLabel("Current activity")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Worked for/ }).first()).toHaveAttribute(
     "aria-expanded",
     "false",
   );
-  await page.goto(`${base}/#chats/${await publicChatID(page, "completed")}`);
+  await page.goto(`/#chats/${await publicChatID(page, "completed")}`);
   await expect(draft).toHaveValue("");
   await page.locator('[data-slot="markdown"]').waitFor();
   const summary = page.getByRole("button", { name: /Worked for/ }).first();
@@ -79,14 +78,14 @@ test("chat drafts, activity, and responsive layout", async ({ page }) => {
   await expect(draft).toHaveValue("");
   await page.reload();
   await expect(draft).toHaveValue("");
-  await page.goto(`${base}/#chats/${await publicChatID(page, "working")}`);
+  await page.goto(`/#chats/${await publicChatID(page, "working")}`);
   await expect(draft).toHaveValue("Keep this draft\n");
-  await page.goto(`${base}/#chats/${await publicChatID(page, "recovery")}`);
+  await page.goto(`/#chats/${await publicChatID(page, "recovery")}`);
   await expect(page.getByRole("button", { name: /1 failed/ })).toHaveAttribute(
     "aria-expanded",
     "false",
   );
-  await page.goto(`${base}/#chats/${await publicChatID(page, "long")}`);
+  await page.goto(`/#chats/${await publicChatID(page, "long")}`);
   await page.locator('[data-slot="markdown"]').first().waitFor();
   const viewport = page.getByLabel("Chat messages", { exact: true });
   await viewport.hover();
@@ -100,7 +99,7 @@ test("chat drafts, activity, and responsive layout", async ({ page }) => {
   await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
   assert.deepEqual(await draft.boundingBox(), before);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(`${base}/#chats/${await publicChatID(page, "waiting")}`);
+  await page.goto(`/#chats/${await publicChatID(page, "waiting")}`);
   await expect(page.getByRole("form", { name: "Questions", exact: true })).toBeVisible();
   await expect(draft).toBeEnabled();
   const bounds = await draft.boundingBox();
@@ -115,7 +114,6 @@ test("shared composer stays compact and preserves drafts", async ({ page }) => {
   page.on("console", (message) => {
     if (message.type() === "error") errors.push(message.text());
   });
-  const base = process.env.FLORA_PREVIEW_URL ?? "http://127.0.0.1:5199";
   await page.route("**/api/chats/*/runtime", (route) =>
     route.fulfill({
       status: 200,
@@ -132,11 +130,11 @@ test("shared composer stays compact and preserves drafts", async ({ page }) => {
   );
   for (const width of [1512, 390]) {
     await page.setViewportSize({ width, height: 844 });
-    await page.goto(`${base}/#chats/new`);
+    await page.goto("/#chats/new");
     const message = page.getByLabel("Message", { exact: true });
     await message.fill("Draft a task");
     const start = await page.getByRole("button", { name: "Start chat", exact: true }).boundingBox();
-    await page.goto(`${base}/#chats/${await publicChatID(page, "completed")}`);
+    await page.goto(`/#chats/${await publicChatID(page, "completed")}`);
     const followUp = page.getByLabel("Follow-up", { exact: true });
     await followUp.fill("Draft a follow-up");
     const send = await page
@@ -182,8 +180,7 @@ test("shared composer stays compact and preserves drafts", async ({ page }) => {
 });
 
 test("title summary opens independently of the plus menu", async ({ page }) => {
-  const base = process.env.FLORA_PREVIEW_URL ?? "http://127.0.0.1:5199";
-  await page.goto(`${base}/#chats/${await publicChatID(page, "completed")}`);
+  await page.goto(`/#chats/${await publicChatID(page, "completed")}`);
   await page.getByRole("button", { name: "Hide controls", exact: true }).click();
   const title = page.getByRole("button", { name: "Review the workspace changes", exact: true });
   const summary = page.getByLabel("Chat summary", { exact: true });
