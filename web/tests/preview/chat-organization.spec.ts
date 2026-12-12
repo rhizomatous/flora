@@ -79,7 +79,7 @@ async function organizationAPI(page: Page) {
 
 test("organize chats across header, sidebar, search, archive, reload, and restore", async ({
   page,
-}, testInfo) => {
+}) => {
   const state = await organizationAPI(page);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(`${base}/#chats/${await publicChatID(page, "completed")}`);
@@ -108,10 +108,6 @@ test("organize chats across header, sidebar, search, archive, reload, and restor
   );
   await expect(nav.getByRole("link", { name: /Release checklist/ })).toHaveCount(1);
   await expect(page.getByRole("menu")).toHaveCount(0);
-  await page.screenshot({
-    animations: "disabled",
-    path: testInfo.outputPath("pinned-desktop.png"),
-  });
   await actions.click();
   await page.getByRole("menuitem", { name: "Archive", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -139,16 +135,8 @@ test("organize chats across header, sidebar, search, archive, reload, and restor
   await region.getByRole("textbox", { name: "Search chats", exact: true }).fill("Release");
   await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
-  await page.screenshot({
-    animations: "disabled",
-    path: testInfo.outputPath("archived-narrow.png"),
-  });
   await region.getByRole("button", { name: "Actions for Release checklist", exact: true }).click();
   await expect(page.getByRole("menuitem", { name: "Pin", exact: true })).toBeDisabled();
-  await page.screenshot({
-    animations: "disabled",
-    path: testInfo.outputPath("restore-menu-narrow.png"),
-  });
   await page.getByRole("menuitem", { name: "Restore", exact: true }).click();
   await expect(page.getByText("Chat restored", { exact: true })).toBeVisible();
   await expect(region.getByText("No archived chats.")).toBeVisible();
@@ -162,7 +150,7 @@ test("organize chats across header, sidebar, search, archive, reload, and restor
 
 test("rename keeps drafts on errors and conflicts and supports keyboard cancellation", async ({
   page,
-}, testInfo) => {
+}) => {
   const state = await organizationAPI(page);
   await page.goto(`${base}/#chats/${await publicChatID(page, "completed")}`);
   await page.getByRole("button", { name: "Hide controls", exact: true }).click();
@@ -184,10 +172,6 @@ test("rename keeps drafts on errors and conflicts and supports keyboard cancella
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("changed elsewhere");
   await expect(title).toHaveValue("My retained draft");
-  await page.screenshot({
-    animations: "disabled",
-    path: testInfo.outputPath("rename-conflict.png"),
-  });
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "My retained draft", exact: true })).toBeVisible();

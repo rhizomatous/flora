@@ -58,7 +58,7 @@ test("settings pages preserve concurrent edits, units, and failed drafts", async
   expect(errors).toEqual([]);
 });
 
-test("focused settings pages fit both themes and viewport sizes", async ({ page }, testInfo) => {
+test("focused settings pages fit both themes and viewport sizes", async ({ page }) => {
   await logIn(page);
   const destinations = [
     ["settings", "Settings"], ["settings/notifications", "Notifications"], ["settings/security", "Security"],
@@ -88,13 +88,12 @@ test("focused settings pages fit both themes and viewport sizes", async ({ page 
           }
           await expect(page.getByRole("button", { name: "Save", exact: true })).toBeInViewport();
         }
-        await page.screenshot({ animations: "disabled", path: testInfo.outputPath(`${path.replaceAll("/", "-")}-${width}-${theme}.png`) });
       }
     }
   }
 });
 
-test("recovery help is available before signing in", async ({ page }, testInfo) => {
+test("recovery help is available before signing in", async ({ page }) => {
   await page.goto("/");
   const recovery = page.getByRole("link", { name: "Recover account", exact: true });
   await expect(recovery).toHaveAttribute("href", "https://github.com/rhizomatous/flora#account-recovery");
@@ -106,7 +105,6 @@ test("recovery help is available before signing in", async ({ page }, testInfo) 
       await recovery.focus();
       await expect(recovery).toBeFocused();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-      await page.screenshot({ animations: "disabled", path: testInfo.outputPath(`recovery-link-${width}-${theme}.png`) });
     }
   }
 });

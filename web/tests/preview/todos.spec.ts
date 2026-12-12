@@ -32,7 +32,7 @@ function snapshot(id: string, completed: number): Part {
 
 test("todo snapshots stay readable through live updates, history, completion, and failed writes", async ({
   page,
-}, testInfo) => {
+}) => {
   const base = process.env.FLORA_PREVIEW_URL ?? "http://127.0.0.1:5199";
   const canonical = await publicChatID(page, "working", base);
   const errors: string[] = [];
@@ -131,10 +131,6 @@ test("todo snapshots stay readable through live updates, history, completion, an
         .getByRole("listitem")
         .evaluateAll((items) => items.every((item) => item.scrollWidth <= item.clientWidth));
       expect(wrapped).toBe(true);
-      await page.screenshot({
-        path: testInfo.outputPath(`todos-${width}-${theme}.png`),
-        animations: "disabled",
-      });
     }
   }
   phase = 1;

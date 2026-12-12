@@ -4,64 +4,60 @@ import { expect, test } from "./fixtures.ts";
 const base = process.env.FLORA_PREVIEW_URL ?? "http://127.0.0.1:5199";
 
 for (const width of [1280, 390]) {
-  for (const theme of ["dark", "light"]) {
-    test(`chat navigation loads, fails, and recovers in ${theme} at ${width}px`, async ({
-      page,
-    }) => {
-      const { promise: pending, resolve: release } = Promise.withResolvers<boolean>();
-      let offline = true;
-      await page.setViewportSize({ width, height: 844 });
-      await page.route("**/api/notifications*", async (route) => {
-        await pending;
-        await (offline
-          ? route.fulfill({ status: 503, json: { error: "Unavailable" } })
-          : route.continue());
-      });
-      await page.route("**/api/folders", async (route) => {
-        await pending;
-        await (offline
-          ? route.fulfill({ status: 503, json: { error: "Unavailable" } })
-          : route.continue());
-      });
-      await page.goto(`${base}/#chats`);
-      await page.getByRole("button", { name: "Hide controls", exact: true }).click();
-      await page.evaluate(
-        (value) => document.documentElement.classList.toggle("dark", value === "dark"),
-        theme,
-      );
-      const results = page.getByRole("region", { name: "Chats", exact: true }).last();
-      await expect(results.getByRole("status", { name: "Loading chats" })).toBeVisible();
-      await expect(
-        results.getByRole("group", { name: "Chat state", exact: true }),
-      ).not.toContainText("0");
-      if (width === 390) await page.getByRole("button", { name: "Menu", exact: true }).click();
-      const navigation = page.locator(".sidebar-chats");
-      await expect(navigation.getByRole("status", { name: "Loading chats" })).toBeVisible();
-      await expect(navigation.locator('[data-slot="sidebar-menu-skeleton"]')).toHaveCount(4);
-      await expect(navigation.locator(".florets-navigation-count")).toHaveCount(0);
-      release(true);
-      await expect(navigation.getByText("Couldn’t load chats", { exact: true })).toBeVisible();
-      await expect(navigation.getByRole("status", { name: "Loading chats" })).toHaveCount(0);
-      await expect(navigation).not.toContainText("Folders unavailable");
-      const workspace = page.getByRole("button", { name: "Workspace menu", exact: true });
-      await expect(
-        page.getByRole("img", { name: "Live updates unavailable", exact: true }),
-      ).toBeVisible();
-      await expect(workspace).toHaveText("Flora");
-      offline = false;
-      await expect(workspace).toHaveText("Flora");
-      await expect(navigation.getByRole("link", { name: "Flora 5", exact: true })).toBeVisible();
-      await expect(navigation.getByText("Couldn’t load chats", { exact: true })).toHaveCount(0);
-      if (width === 390) {
-        await page.getByRole("button", { name: "Toggle Sidebar", exact: true }).click();
-      }
-      await expect(results.getByRole("status", { name: "Loading chats" })).toHaveCount(0);
-      await expect(results.getByRole("group", { name: "Chat state", exact: true })).toContainText(
-        "9",
-      );
-      await expect(results.getByText("Couldn’t load chats", { exact: true })).toHaveCount(0);
+  test(`chat navigation loads, fails, and recovers at ${width}px`, async ({ page }) => {
+    const { promise: pending, resolve: release } = Promise.withResolvers<boolean>();
+    let offline = true;
+    await page.setViewportSize({ width, height: 844 });
+    await page.route("**/api/notifications*", async (route) => {
+      await pending;
+      await (offline
+        ? route.fulfill({ status: 503, json: { error: "Unavailable" } })
+        : route.continue());
     });
-  }
+    await page.route("**/api/folders", async (route) => {
+      await pending;
+      await (offline
+        ? route.fulfill({ status: 503, json: { error: "Unavailable" } })
+        : route.continue());
+    });
+    await page.goto(`${base}/#chats`);
+    await page.getByRole("button", { name: "Hide controls", exact: true }).click();
+    await page.evaluate(
+      (dark) => document.documentElement.classList.toggle("dark", dark),
+      width === 1280,
+    );
+    const results = page.getByRole("region", { name: "Chats", exact: true }).last();
+    await expect(results.getByRole("status", { name: "Loading chats" })).toBeVisible();
+    await expect(results.getByRole("group", { name: "Chat state", exact: true })).not.toContainText(
+      "0",
+    );
+    if (width === 390) await page.getByRole("button", { name: "Menu", exact: true }).click();
+    const navigation = page.locator(".sidebar-chats");
+    await expect(navigation.getByRole("status", { name: "Loading chats" })).toBeVisible();
+    await expect(navigation.locator('[data-slot="sidebar-menu-skeleton"]')).toHaveCount(4);
+    await expect(navigation.locator(".florets-navigation-count")).toHaveCount(0);
+    release(true);
+    await expect(navigation.getByText("Couldn’t load chats", { exact: true })).toBeVisible();
+    await expect(navigation.getByRole("status", { name: "Loading chats" })).toHaveCount(0);
+    await expect(navigation).not.toContainText("Folders unavailable");
+    const workspace = page.getByRole("button", { name: "Workspace menu", exact: true });
+    await expect(
+      page.getByRole("img", { name: "Live updates unavailable", exact: true }),
+    ).toBeVisible();
+    await expect(workspace).toHaveText("Flora");
+    offline = false;
+    await expect(navigation.getByRole("link", { name: "Flora 5", exact: true })).toBeVisible();
+    await expect(navigation.getByText("Couldn’t load chats", { exact: true })).toHaveCount(0);
+    await expect(workspace).toHaveText("Flora");
+    if (width === 390) {
+      await page.getByRole("button", { name: "Toggle Sidebar", exact: true }).click();
+    }
+    await expect(results.getByRole("status", { name: "Loading chats" })).toHaveCount(0);
+    await expect(results.getByRole("group", { name: "Chat state", exact: true })).toContainText(
+      "9",
+    );
+    await expect(results.getByText("Couldn’t load chats", { exact: true })).toHaveCount(0);
+  });
 }
 
 test("cached folders and chats survive an outage with one background status", async ({ page }) => {

@@ -36,6 +36,12 @@ jobs:
           install_url: https://releases.nixos.org/nix/nix-2.29.2/install
           install_options: --no-daemon
           extra_nix_config: accept-flake-config = true
+      - name: Restore npm cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.npm
+          key: npm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: npm-${{ runner.os }}-${{ runner.arch }}-
       - name: Install task runner
         run: nix develop --command npm ci
       - name: Select affected checks
@@ -60,7 +66,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.check == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -76,18 +82,25 @@ jobs:
           path: |
             ~/.cache/go-build
             ~/go/pkg/mod
-            ~/.npm
-          key: build-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-${{ hashFiles('flake.lock', 'backend/go.sum', 'package-lock.json') }}-${{ github.sha }}
+          key: go-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-${{ hashFiles('flake.lock', 'backend/go.sum') }}-${{ github.sha }}
           restore-keys: |
-            build-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-${{ hashFiles('flake.lock', 'backend/go.sum', 'package-lock.json') }}-
+            go-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-${{ hashFiles('flake.lock', 'backend/go.sum') }}-
+      - name: Restore npm cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.npm
+          key: npm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: npm-${{ runner.os }}-${{ runner.arch }}-
       - name: Install locked dependencies
         run: nix develop --command make deps
       - name: Run selected checks
+        # Leave time to upload failure artifacts if the checks time out.
+        timeout-minutes: 20
         run: |
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            nix develop --command npx nx affected -t "$CHECK_TARGETS" --parallel=1 --output-style=static
+            nix develop --command npx nx affected -t "$CHECK_TARGETS" --parallel=2 --output-style=static
           else
-            nix develop --command npx nx run-many -t "$CHECK_TARGETS" --parallel=1 --output-style=static
+            nix develop --command npx nx run-many -t "$CHECK_TARGETS" --parallel=2 --output-style=static
           fi
 
       - name: Save browser failure traces and screenshots
@@ -118,10 +131,15 @@ jobs:
           path: |
             ~/.cache/go-build
             ~/go/pkg/mod
-            ~/.npm
-          key: build-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-${{ hashFiles('flake.lock', 'backend/go.sum', 'package-lock.json') }}-${{ github.sha }}
+          key: go-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-${{ hashFiles('flake.lock', 'backend/go.sum') }}-${{ github.sha }}
           restore-keys: |
-            build-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-${{ hashFiles('flake.lock', 'backend/go.sum', 'package-lock.json') }}-
+            go-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-${{ hashFiles('flake.lock', 'backend/go.sum') }}-
+      - name: Restore npm cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.npm
+          key: npm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: npm-${{ runner.os }}-${{ runner.arch }}-
       - name: Install task runner
         run: nix develop --command npm ci
       - name: Run container integration tests

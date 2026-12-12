@@ -31,8 +31,8 @@
     },
     "binary": {
       "inputs": [
-        "go",
-        "frontend"
+        "goBuild",
+        "webBuild"
       ],
       "dependsOn": [
         {
@@ -46,8 +46,8 @@
     },
     "smoke": {
       "inputs": [
-        "go",
-        "frontend",
+        "goBuild",
+        "webBuild",
         "{workspaceRoot}/scripts/smoke.test.ts"
       ],
       "dependsOn": [
@@ -57,26 +57,25 @@
     },
     "browser": {
       "inputs": [
-        "go",
-        "frontend",
-        "{workspaceRoot}/florets/docs/**/*",
-        "{workspaceRoot}/scripts/florets.browser.ts"
+        "goBuild",
+        "browser",
+        "{workspaceRoot}/web/tests/backend/**/*"
       ],
-      "command": "npx playwright install --with-deps --only-shell chromium && FLORA_BROWSER_PREBUILT=1 npm run test:browser && npm run docs:test",
+      "command": "FLORA_BROWSER_PREBUILT=1 npm run test:browser -- --project=backend --output=test-results/backend",
       "dependsOn": [
         "browser-build",
         {
           "projects": [
-            "@flora/florets"
+            "flora"
           ],
-          "target": "styleguide"
+          "target": "chromium"
         }
       ]
     },
     "browser-build": {
       "cache": true,
       "inputs": [
-        "go",
+        "goBuild",
         "webBuild",
         {
           "runtime": "go env GOOS GOARCH GOVERSION"
