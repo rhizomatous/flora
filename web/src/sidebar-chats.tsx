@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
   Button,
+  SidebarMenuSkeleton,
   InboxIcon,
   ChevronRightIcon,
   SearchIcon,
@@ -151,6 +152,7 @@ export function SidebarChats({
   projects,
   projectsReady,
   chats,
+  unavailable,
   path,
   close,
   searching,
@@ -159,6 +161,7 @@ export function SidebarChats({
   projects: Project[];
   projectsReady: boolean;
   chats: Chat[] | undefined;
+  unavailable: boolean;
   path: string;
   close: () => void;
   searching: boolean;
@@ -189,7 +192,7 @@ export function SidebarChats({
       clearInterval(timer);
     };
   }, []);
-  const { folders, error: folderError, openFolder } = useFolders();
+  const { folders, openFolder } = useFolders();
   const filter = query.trim().toLowerCase();
   const projectFilter =
     projectsReady && !projects.some((p) => p.id === selectedProject) ? "" : selectedProject;
@@ -397,16 +400,18 @@ export function SidebarChats({
           </Button>
         </div>
       )}
-      {folderError && (
-        <p role="status" className="px-4 py-1.5 text-xs text-destructive">
-          {folderError}
-        </p>
-      )}
-      {chats === undefined && (
-        <p className="sidebar-empty px-4 py-1.5 text-xs text-muted-foreground" role="status">
-          Loading chats…
-        </p>
-      )}
+      {chats === undefined &&
+        (unavailable ? (
+          <p className="px-2 py-1.5 text-xs text-muted-foreground" role="status">
+            Couldn’t load chats
+          </p>
+        ) : (
+          <div role="status" aria-label="Loading chats" className="py-2">
+            {[0, 1, 2, 3].map((row) => (
+              <SidebarMenuSkeleton key={row} showIcon aria-hidden="true" />
+            ))}
+          </div>
+        ))}
       {pinned.length > 0 && (
         <section aria-label="Pinned" className="florets-navigation-group">
           <div className="florets-navigation-group-heading">
@@ -454,6 +459,7 @@ export function SidebarChats({
         </section>
       )}
       {groups.map(({ project, rows, folder }) => {
+        if (chats === undefined) return null;
         const expanded = !!filter || !collapsed.includes(project.id);
         return (
           <section
@@ -539,7 +545,7 @@ export function SidebarChats({
                     now={now}
                   />
                 ))}
-                {chats !== undefined && rows.length === 0 && (
+                {rows.length === 0 && (
                   <li>
                     {folder ? (
                       <p className="sidebar-empty px-4 py-1.5 text-xs text-muted-foreground">

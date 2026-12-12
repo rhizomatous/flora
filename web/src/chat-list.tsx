@@ -15,6 +15,7 @@ import {
   ButtonLink,
   PlusIcon,
   PinIcon,
+  Skeleton,
 } from "@flora/florets";
 
 import { FolderActions, NewFolderButton } from "./chat-folders";
@@ -69,7 +70,7 @@ export function ChatList({
       window.clearInterval(timer);
     };
   }, []);
-  const { folders, error: folderError } = useFolders();
+  const { folders } = useFolders();
   const rows = (list ?? []).filter((chat) => (chat.Archived === true) === archived);
   const emptyMessage = archived ? "No archived chats." : "No chats yet.";
   const projectNames = new Map(projects?.map((item) => [item.id, item.name]));
@@ -121,8 +122,11 @@ export function ChatList({
           label="Chat state"
           options={filters.map((option) => ({
             ...option,
-            count: rows.filter((chat) => option.id === "all" || chatStatus(chat).id === option.id)
-              .length,
+            count:
+              list === undefined
+                ? undefined
+                : rows.filter((chat) => option.id === "all" || chatStatus(chat).id === option.id)
+                    .length,
           }))}
           value={filter}
           onChange={setFilter}
@@ -163,21 +167,23 @@ export function ChatList({
         </ListFilters>
       }
     >
-      {folderError && (
-        <p role="status" className="mb-4 text-sm text-destructive">
-          {folderError}
-        </p>
-      )}
-      {error !== "" && (
+      {error !== "" && list !== undefined && (
         <p role="alert" className="mb-4 text-sm text-destructive">
           {error}
         </p>
       )}
-      {list === undefined && (
-        <p role="status" className="py-12 text-center text-sm text-muted-foreground">
-          {error ? "Chats unavailable. Reconnecting…" : "Loading chats…"}
-        </p>
-      )}
+      {list === undefined &&
+        (error ? (
+          <ListEmpty>
+            <p>Couldn’t load chats</p>
+          </ListEmpty>
+        ) : (
+          <div role="status" aria-label="Loading chats" className="space-y-4 py-4">
+            {[0, 1, 2, 3].map((row) => (
+              <Skeleton key={row} aria-hidden="true" className="h-10" />
+            ))}
+          </div>
+        ))}
       {list !== undefined &&
         visible.length === 0 &&
         ((folders?.length ?? 0) === 0 ||

@@ -22,6 +22,7 @@ import {
 } from "@flora/florets";
 
 import type { Chat } from "./chat-schemas";
+import { ConnectionIndicator } from "./connection-indicator";
 import { projectSummarySchema, type ProjectSummary } from "./project-schemas";
 import { errorMessage, isExpired, request } from "./request";
 import { SidebarChats } from "./sidebar-chats";
@@ -30,11 +31,15 @@ import { SidebarChats } from "./sidebar-chats";
 export function Sidebar({
   path,
   chats,
+  connectionLabel,
+  chatsUnavailable,
   onExpired,
   children,
 }: {
   path: string;
   chats: Chat[] | undefined;
+  connectionLabel: string;
+  chatsUnavailable: boolean;
   onExpired: () => void;
   children: ReactNode;
 }) {
@@ -43,6 +48,7 @@ export function Sidebar({
   const [projectsReady, setProjectsReady] = useState(false);
   const [error, setError] = useState("");
   const { open, isMobile, openMobile, setOpenMobile } = useSidebar();
+  const sidebarVisible = isMobile ? openMobile : open;
   const mobileToggle = useRef<HTMLButtonElement>(null);
   const openedPath = useRef<string | undefined>(undefined);
   const skipToContent = useRef(false);
@@ -88,6 +94,11 @@ export function Sidebar({
           className="sidebar-floating-toggle"
         />
       )}
+      {!sidebarVisible && (
+        <div className="sidebar-floating-connection">
+          <ConnectionIndicator label={connectionLabel} />
+        </div>
+      )}
       <NavigationSidebar
         variant="inset"
         className="flora-navigation p-0"
@@ -132,6 +143,9 @@ export function Sidebar({
               >
                 <FlowerMark className="-ml-0.5 text-2xl" />
               </a>
+              <div className="ml-2">
+                <ConnectionIndicator label={sidebarVisible ? connectionLabel : ""} />
+              </div>
               <div className="ml-auto flex">
                 <Button
                   variant="ghost"
@@ -242,6 +256,7 @@ export function Sidebar({
               projects={projects}
               projectsReady={projectsReady}
               chats={chats}
+              unavailable={chatsUnavailable}
               path={path}
               close={() => {
                 setOpenMobile(false);

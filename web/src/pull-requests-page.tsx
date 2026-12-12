@@ -1,6 +1,16 @@
 import { useState } from "react";
 
 import {
+  Alert,
+  AlertTitle,
+  AlertDescription,
+  AlertAction,
+  CircleAlertIcon,
+  ButtonLink,
+  Empty,
+  EmptyHeader,
+  EmptyTitle,
+  EmptyContent,
   Popover,
   PopoverTrigger,
   PopoverContent,
@@ -149,12 +159,75 @@ function PullRow({ row }: { row: TrackedPull }) {
   );
 }
 
+function PullErrors({ chats }: { chats: Chat[] }) {
+  const [chat] = chats;
+  if (!chat) return null;
+  if (chats.length === 1) {
+    const problems = {
+      load: "Couldn’t load pull requests",
+      refresh: "Couldn’t refresh pull request statuses",
+    };
+    const problem = chat.pulls?.errorKind
+      ? problems[chat.pulls.errorKind]
+      : "Pull requests unavailable";
+    const title = `${problem} for ${chat.PublicID}`;
+    return (
+      <Alert role="status" className="mb-3 p-3">
+        <CircleAlertIcon aria-hidden="true" />
+        <AlertTitle>{title}</AlertTitle>
+        <AlertDescription>{chat.Title || "Untitled chat"}</AlertDescription>
+        <AlertAction>
+          <ButtonLink href={`#chats/${chat.PublicID}`} variant="outline" size="sm">
+            Open chat
+          </ButtonLink>
+        </AlertAction>
+      </Alert>
+    );
+  }
+  let title = "Some pull requests are unavailable";
+  if (chats.every((row) => row.pulls?.errorKind === "load")) {
+    title = "Some pull requests couldn’t be loaded";
+  } else if (chats.every((row) => row.pulls?.errorKind === "refresh")) {
+    title = "Some pull request statuses couldn’t be refreshed";
+  }
+  return (
+    <Alert role="status" className="mb-3 p-3">
+      <CircleAlertIcon aria-hidden="true" />
+      <AlertTitle>{title}</AlertTitle>
+      <AlertDescription>
+        <Collapsible>
+          <CollapsibleTrigger
+            render={<Button variant="ghost" size="sm" className="group/disclosure -ml-2" />}
+          >
+            <ChevronRightIcon
+              aria-hidden="true"
+              className="transition-transform group-aria-expanded/disclosure:rotate-90"
+            />
+            View affected chats ({chats.length})
+          </CollapsibleTrigger>
+          <CollapsibleContent>
+            <ul className="mt-2 space-y-2">
+              {chats.map((row) => (
+                <li key={row.ID}>
+                  <ChatLink chat={row} expanded />
+                </li>
+              ))}
+            </ul>
+          </CollapsibleContent>
+        </Collapsible>
+      </AlertDescription>
+    </Alert>
+  );
+}
+
 export function PullRequests({
   chats,
   disconnected,
+  onRetry,
 }: {
   chats: Chat[] | undefined;
   disconnected: boolean;
+  onRetry: () => void;
 }) {
   const [filter, setFilter] = useState<Filter>("open");
   const [query, setQuery] = useState("");
@@ -208,71 +281,53 @@ export function PullRequests({
         </ListFilters>
       }
     >
-      {unavailable.length > 0 && (
-        <Collapsible className="mb-4 rounded-md border border-border p-3 text-xs text-muted-foreground">
-          <CollapsibleTrigger
-            render={
-              <Button
-                variant="ghost"
-                size="sm"
-                className="group/disclosure -ml-2 h-auto max-w-full justify-start text-left font-normal whitespace-normal text-muted-foreground"
-              />
-            }
-          >
-            <ChevronRightIcon
-              aria-hidden="true"
-              className="size-3.5 transition-transform group-aria-expanded/disclosure:rotate-90"
-            />
-            <span>
-              PR updates unavailable for {unavailable.length}{" "}
-              {unavailable.length === 1 ? "chat" : "chats"}. Saved statuses may be out of date.
-            </span>
-          </CollapsibleTrigger>
-          <CollapsibleContent keepMounted>
-            <ul className="mt-2 space-y-1">
-              {unavailable.map((chat) => (
-                <li key={chat.ID}>
-                  <a className="underline" href={`#chats/${chat.PublicID}`}>
-                    {chat.Title || chat.PublicID}
-                  </a>
-                  : {chat.pulls?.error}
-                </li>
-              ))}
-            </ul>
-          </CollapsibleContent>
-        </Collapsible>
-      )}
-      {chats === undefined && (
-        <p role="status" className="py-12 text-center text-sm text-muted-foreground">
-          {disconnected ? "Pull requests unavailable. Reconnecting…" : "Loading pull requests…"}
-        </p>
-      )}
-      {chats !== undefined && visible.length === 0 && (
-        <ListEmpty>
-          <p>
-            {rows.length === 0
-              ? "No linked pull requests yet."
-              : "No pull requests match these filters."}
+      {unavailable.length > 0 && <PullErrors chats={unavailable} />}
+      {chats === undefined &&
+        (disconnected ? (
+          <Empty role="status">
+            <EmptyHeader>
+              <CircleAlertIcon aria-hidden="true" className="size-5" />
+              <EmptyTitle>Couldn’t load pull requests</EmptyTitle>
+            </EmptyHeader>
+            <EmptyContent>
+              <Button variant="outline" onClick={onRetry}>
+                Retry
+              </Button>
+            </EmptyContent>
+          </Empty>
+        ) : (
+          <p role="status" className="py-12 text-center text-sm text-muted-foreground">
+            Loading pull requests…
           </p>
-          {rows.length === 0 ? (
-            <a href="#chats/new" className="mt-3 inline-block underline">
-              Start a chat
-            </a>
-          ) : (
-            <Button
-              variant="link"
-              className="mt-2"
-              onClick={() => {
-                setFilter("all");
-                setQuery("");
-                setRepository("");
-              }}
-            >
-              Show all pull requests
-            </Button>
-          )}
-        </ListEmpty>
-      )}
+        ))}
+      {chats !== undefined &&
+        visible.length === 0 &&
+        !(rows.length === 0 && unavailable.length > 0) && (
+          <ListEmpty>
+            <p>
+              {rows.length === 0
+                ? "No linked pull requests yet."
+                : "No pull requests match these filters."}
+            </p>
+            {rows.length === 0 ? (
+              <a href="#chats/new" className="mt-3 inline-block underline">
+                Start a chat
+              </a>
+            ) : (
+              <Button
+                variant="link"
+                className="mt-2"
+                onClick={() => {
+                  setFilter("all");
+                  setQuery("");
+                  setRepository("");
+                }}
+              >
+                Show all pull requests
+              </Button>
+            )}
+          </ListEmpty>
+        )}
       {chats !== undefined && visible.length > 0 && (
         <div className="space-y-2">
           {groups.map(({ id, label }) => {

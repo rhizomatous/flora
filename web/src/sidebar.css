@@ -58,10 +58,16 @@
 .sidebar-floating-toggle[data-expanded="true"] {
   transform: translateX(calc(var(--sidebar-width) - 42px));
 }
+.sidebar-floating-connection {
+  position: fixed;
+  top: 17px;
+  left: 50px;
+  z-index: 40;
+}
 .sidebar-toggle-space {
   display: block;
   flex-shrink: 0;
-  width: 30px;
+  width: 60px;
   transition: width var(--sidebar-motion-duration) var(--sidebar-motion-easing);
 }
 [data-slot="sidebar-wrapper"]:has(.sidebar-floating-toggle[data-expanded="true"])
@@ -69,6 +75,10 @@
   width: 0;
 }
 @media (max-width: 767px) {
+  .sidebar-floating-connection {
+    top: 9px;
+    left: 43px;
+  }
   .sidebar-floating-toggle {
     top: 9px;
     transform: translateX(13px);

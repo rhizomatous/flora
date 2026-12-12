@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { latestOrganization, organizationEvent } from "./chat-organization";
 import { feedSchema, chatSchema, type Chat, type Completion } from "./chat-schemas";
@@ -26,6 +26,10 @@ export function notificationTitle(kind: Completion["Kind"]) {
 export function useNotifications(authenticated: boolean, sound: boolean, onExpired: () => void) {
   const [chats, setChats] = useState<Chat[]>();
   const [error, setError] = useState("");
+  const reload = useRef<(() => Promise<void>) | undefined>(undefined);
+  const retry = useCallback(() => {
+    void reload.current?.();
+  }, []);
   const audio = useCompletionSound(sound);
   const system = useSystemNotifications();
   const notify = useEffectEvent(async (event: ChatNotification) => {
@@ -90,9 +94,7 @@ export function useNotifications(authenticated: boolean, sound: boolean, onExpir
         for (const event of completed) void notify(event);
       } catch (error_) {
         if (!active) return;
-        setError(
-          "Chat updates and completion notifications disconnected. Reconnecting automatically…",
-        );
+        setError("Live updates unavailable");
         if (isExpired(error_)) expire();
       } finally {
         loading = false;
@@ -125,12 +127,14 @@ export function useNotifications(authenticated: boolean, sound: boolean, onExpir
     };
     window.addEventListener(readEvent, read);
     window.addEventListener(organizationEvent, organize);
+    reload.current = load;
     void load();
     const timer = setInterval(() => {
       void load();
     }, 1000);
     return () => {
       active = false;
+      reload.current = undefined;
       window.removeEventListener(readEvent, read);
       window.removeEventListener(organizationEvent, organize);
       clearInterval(timer);
@@ -139,5 +143,5 @@ export function useNotifications(authenticated: boolean, sound: boolean, onExpir
     };
   }, [authenticated]);
 
-  return { chats, error, audio, system };
+  return { chats, error, audio, system, retry };
 }

@@ -28,7 +28,7 @@ export function WorkspaceMenu({ busy, onLogout }: { busy: boolean; onLogout: () 
               <FlowerMark className="text-xl" />
             </span>
             <span className="min-w-0 flex-1 text-left">
-              <span className="block">Flora</span>
+              <span className="block truncate">Flora</span>
             </span>
             <ChevronUpIcon aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
           </SidebarMenuButton>

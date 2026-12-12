@@ -50,6 +50,8 @@ type PullSummary struct {
 	Items     []Pull `json:"items"`
 	CheckedAt string `json:"checkedAt"`
 	Error     string `json:"error"`
+	// ErrorKind distinguishes unreadable saved data from failed PR refreshes.
+	ErrorKind string `json:"errorKind,omitempty"`
 }
 
 // ReadPulls reads saved PRs without loading diffs or contacting GitHub.
@@ -65,10 +67,13 @@ func (s *Service) ReadPulls(ctx context.Context, id string) PullSummary {
 		}
 	}
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return PullSummary{Items: []Pull{}, Error: "Saved pull requests unavailable."}
+		return PullSummary{Items: []Pull{}, Error: "Saved pull requests unavailable.", ErrorKind: "load"}
 	}
 	if result.Items == nil {
 		result.Items = []Pull{}
+	}
+	if result.Error != "" {
+		result.ErrorKind = "refresh"
 	}
 	return result
 }

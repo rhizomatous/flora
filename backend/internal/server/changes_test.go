@@ -138,14 +138,25 @@ func TestChatPullSummaries(t *testing.T) {
 		t.Fatal(err)
 	}
 	empty := changes.New(store, nil).ReadPulls(context.Background(), c.ID)
-	if empty.Items == nil || len(empty.Items) != 0 || empty.Error != "" {
+	if empty.Items == nil || len(empty.Items) != 0 || empty.Error != "" || empty.ErrorKind != "" {
 		t.Fatalf("missing artifact: %+v", empty)
 	}
 	if err := os.WriteFile(filepath.Join(paths.Artifacts, "pulls.json"), []byte("invalid"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	broken := changes.New(store, nil).ReadPulls(context.Background(), c.ID)
-	if broken.Items == nil || len(broken.Items) != 0 || broken.Error == "" {
+	if broken.Items == nil || len(broken.Items) != 0 || broken.Error == "" || broken.ErrorKind != "load" {
 		t.Fatalf("corrupt artifact: %+v", broken)
+	}
+	stale, err := json.Marshal(changes.Pulls{Items: expected.Items, Error: "Discovery unavailable"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(paths.Artifacts, "pulls.json"), stale, 0600); err != nil {
+		t.Fatal(err)
+	}
+	retained := changes.New(store, nil).ReadPulls(context.Background(), c.ID)
+	if retained.ErrorKind != "refresh" || !reflect.DeepEqual(retained.Items, expected.Items) {
+		t.Fatalf("failed refresh lost saved PRs or failure kind: %+v", retained)
 	}
 }
