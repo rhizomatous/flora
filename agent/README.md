@@ -17,6 +17,33 @@ FLORA_PROVISIONING_TEST_IMAGE=flora-agent-test:local \
   go -C backend test -race -count=1 -v -run TestProvisioningDocker ./internal/provisioning
 ```
 
+## Building on a development image
+
+Release builds use the pinned Alpine image. To build a managed agent on a
+different trusted base, pass a digest-pinned image to Docker with BuildKit.
+For example, from the repository root:
+
+```sh
+docker build -t flora-agent-test:ubuntu \
+  --build-arg BASE_IMAGE=ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391 \
+  agent/image
+```
+
+`image/flora/` is a local Dev Container Feature. Its installer adds the tools
+and checks the OpenCode executable against the SHA-256 for the distribution
+and architecture. It supports Alpine with musl and Debian or Ubuntu with
+glibc on Linux amd64 and arm64. OS packages come from the base's repositories.
+
+The Dockerfile adds Flora's settings, account and startup command. It renames
+the account at UID 1000 to `flora` if present and keeps its supplementary groups.
+Install developer tools outside that account's home and put them on the image
+PATH. Each chat mounts its own home at `/home/flora`. Only use bases you trust
+with chat credentials. Flora still runs one configured image per installation.
+
+Run `bash scripts/check-agent.sh` to exercise the default agent and the pinned
+Ubuntu and Debian TypeScript images. The TypeScript check compiles a program
+during setup and runs it through both OpenCode and an interactive terminal.
+
 ## GitHub transport and checkout
 
 The host-side `githubbroker` package holds the administrator GitHub token outside

@@ -16,7 +16,7 @@ fi
 # workspace and home stay owned by the backend's service account on the host,
 # and files either side creates remain readable and writable by the other.
 # Only the two mount points are chowned; nothing else changes hands.
-if [ "$(id -u flora)" != "$FLORA_UID" ]; then
+if [ "$(id -u flora)" != "$FLORA_UID" ] || [ "$(id -g flora)" != "$FLORA_GID" ]; then
     groupmod -o -g "$FLORA_GID" flora
     usermod -o -u "$FLORA_UID" -g "$FLORA_GID" flora
 fi
@@ -39,7 +39,7 @@ if [ ! -f /var/lib/flora-setup.done ]; then
     if [ -n "${SETUP_COMMAND:-}" ]; then
         # The kill-after bound stops a command that ignores SIGTERM from
         # running forever and holding its capacity slot without a result.
-        sudo -E -u flora timeout -k "${SETUP_KILL_GRACE_SECONDS:-30}" "${SETUP_TIMEOUT_SECONDS:-600}" sh -c "$SETUP_COMMAND" >> /home/flora/setup/output.log 2>&1
+        sudo -E -u flora env PATH="$PATH" timeout -k "${SETUP_KILL_GRACE_SECONDS:-30}" "${SETUP_TIMEOUT_SECONDS:-600}" sh -c "$SETUP_COMMAND" >> /home/flora/setup/output.log 2>&1
         status=$?
     else
         status=0
@@ -52,6 +52,10 @@ if [ ! -f /var/lib/flora-setup.done ]; then
     fi
     touch /var/lib/flora-setup.done
 fi
-# The pinned PTY library needs glibc symbols even in the musl runtime. Load
-# gcompat after sudo, which strips dynamic-loader variables from its own input.
-exec sudo -E -u flora env LD_PRELOAD=/lib/libgcompat.so.0 opencode serve --hostname 0.0.0.0 --port 4096
+# sudo replaces PATH on Debian, hiding tools installed by the base image.
+# The glibc PTY library also needs gcompat after sudo on Alpine.
+set -- env PATH="$PATH"
+if [ -f /etc/alpine-release ]; then
+    set -- "$@" LD_PRELOAD=/lib/libgcompat.so.0
+fi
+exec sudo -E -u flora "$@" /usr/local/bin/opencode serve --hostname 0.0.0.0 --port 4096
