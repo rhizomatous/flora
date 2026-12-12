@@ -214,6 +214,10 @@ func (s *Service) controlObserved(_ context.Context, observed storage.Chat, stop
 	if stop {
 		s.captureControlHistory(ctx, c)
 	}
+	if stop && c.ImagePending {
+		// The builder has been joined and no chat container can exist before the image is pinned.
+		return s.Store.Transition(ctx, chatID, c.ActiveMessageID, storage.Stopped, "Preparation stopped")
+	}
 	if stop {
 		p, ok := s.provisioner.(interface {
 			Stop(context.Context, string) error

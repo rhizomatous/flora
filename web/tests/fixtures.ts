@@ -22,6 +22,7 @@ type Fixtures = {
     | "model-summary"
     | "models"
     | "chat"
+    | "preparation"
     | "changes"
     | "enrollment"
     | "credential-setup"

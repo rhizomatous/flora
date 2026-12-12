@@ -21,6 +21,7 @@ import (
 
 	"github.com/rhizomatous/flora/backend/internal/agentfiles"
 	"github.com/rhizomatous/flora/backend/internal/docker"
+	"github.com/rhizomatous/flora/backend/internal/preparation"
 	"github.com/rhizomatous/flora/backend/internal/redaction"
 	"github.com/rhizomatous/flora/backend/internal/storage"
 )
@@ -344,6 +345,9 @@ func (m *Manager) start(ctx context.Context, chatID string, existingOnly bool) (
 	if err != nil {
 		return Endpoint{}, err
 	}
+	if chat.ImagePending {
+		return Endpoint{}, errors.New("image selection is still pending")
+	}
 	paths, err := m.store.Paths(ctx, chatID)
 	if err != nil {
 		return Endpoint{}, err
@@ -490,6 +494,7 @@ func (m *Manager) start(ctx context.Context, chatID string, existingOnly bool) (
 		}
 	}
 	if m.access != nil {
+		preparation.Report(ctx, "Checking out repository", "")
 		if err := m.access.Checkout(ctx, chat, paths, containerID); err != nil {
 			cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
 			defer cancel()
@@ -497,6 +502,11 @@ func (m *Manager) start(ctx context.Context, chatID string, existingOnly bool) (
 			revokeErr := m.access.Revoke(cleanup, chatID)
 			return Endpoint{}, errors.Join(fmt.Errorf("checkout: %w", err), stopErr, revokeErr)
 		}
+	}
+	if chat.Configuration.SetupCommand != "" {
+		preparation.Report(ctx, "Running setup", "")
+	} else {
+		preparation.Report(ctx, "Starting agent", "")
 	}
 	return m.awaitReady(ctx, chatID, paths, containerID)
 }

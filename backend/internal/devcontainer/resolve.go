@@ -6,6 +6,7 @@ import (
 	"io"
 	"time"
 
+	"github.com/rhizomatous/flora/backend/internal/preparation"
 	"github.com/rhizomatous/flora/backend/internal/storage"
 )
 
@@ -44,6 +45,7 @@ func (r *Resolver) Resolve(ctx context.Context, repos []storage.Repository, bran
 	if !r.Trusted[core.Name+"@"+branch] {
 		return Image{}, nil
 	}
+	preparation.Report(ctx, "Checking devcontainer", "")
 	sha, err := r.Head(ctx, core.Name, branch)
 	if err != nil {
 		return Image{}, errors.New("Could not resolve the devcontainer branch. Check GitHub access and try again.")
@@ -61,8 +63,12 @@ func (r *Resolver) Resolve(ctx context.Context, repos []storage.Repository, bran
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 	defer cancel()
 	id, err := r.Build(ctx, core.Name+"@"+sha, data, func() (io.ReadCloser, error) {
+		preparation.Report(ctx, "Downloading repository", "")
 		return r.Archive(ctx, core.Name, sha)
 	})
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return Image{}, errors.New("The devcontainer build timed out.")
+	}
 	if err != nil || id == "" {
 		return Image{}, errors.New("Could not build the devcontainer agent. Check the repository configuration, GitHub access, Docker and registry access.")
 	}

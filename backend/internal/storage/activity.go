@@ -7,6 +7,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
 
@@ -138,6 +139,9 @@ func (s *Store) AcceptMessageWithCommand(ctx context.Context, chatID, requestID,
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, "UPDATE chats SET status='working',status_reason='Message accepted',active_message_id=?,updated_at=? WHERE id=?", m.ID, m.CreatedAt, chatID); err != nil {
+			return err
+		}
+		if err := beginPreparation(ctx, tx, chatID, m.ID); err != nil {
 			return err
 		}
 		payload, _ := json.Marshal(map[string]string{"message_id": m.ID, "request_id": requestID})
@@ -283,6 +287,11 @@ func (s *Store) transition(ctx context.Context, chatID, expectedMessageID string
 		}
 		if _, err := tx.ExecContext(ctx, "UPDATE chats SET status=?,status_reason=?,active_message_id=nullif(?,''),updated_at=? WHERE id=?", status, reason, next, now(), chatID); err != nil {
 			return err
+		}
+		if active != "" && (status == Failed || status == Stopped) {
+			if _, err := tx.ExecContext(ctx, "UPDATE chat_preparation SET ended=?,outcome=? WHERE chat_id=? AND message_id=? AND outcome='running'", time.Now().UnixMilli(), status, chatID, active); err != nil {
+				return err
+			}
 		}
 		if active != "" {
 			runStatus := string(status)

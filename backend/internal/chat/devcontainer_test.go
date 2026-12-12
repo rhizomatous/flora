@@ -6,8 +6,10 @@ import (
 	"io"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/rhizomatous/flora/backend/internal/devcontainer"
+	"github.com/rhizomatous/flora/backend/internal/preparation"
 	"github.com/rhizomatous/flora/backend/internal/provisioning"
 	"github.com/rhizomatous/flora/backend/internal/storage"
 )
@@ -30,14 +32,14 @@ func TestDevcontainerReservation(t *testing.T) {
 				Trusted: map[string]bool{"example/core@feature/override": true},
 				Head: func(_ context.Context, repo, branch string) (string, error) {
 					if repo != "example/core" || branch != "feature/override" {
-						t.Fatal(repo, branch)
+						t.Errorf("unexpected source %s %s", repo, branch)
 					}
 					return commit, nil
 				},
 				Read: func(_ context.Context, repo, sha string) ([]byte, error) {
 					reads++
 					if sha != commit {
-						t.Fatal(sha)
+						t.Errorf("unexpected commit %s", sha)
 					}
 					switch mode {
 					case "absent":
@@ -50,7 +52,7 @@ func TestDevcontainerReservation(t *testing.T) {
 				Build: func(ctx context.Context, key string, data []byte, open func() (io.ReadCloser, error)) (string, error) {
 					builds++
 					if key != "example/core@"+commit || len(data) == 0 {
-						t.Fatal(key)
+						t.Errorf("unexpected key %s", key)
 					}
 					switch mode {
 					case "build failure":
@@ -58,7 +60,7 @@ func TestDevcontainerReservation(t *testing.T) {
 					case "project changed":
 						project.Configuration.Repositories[0].URL = "https://github.com/another/core"
 						if err := s.Store.UpdateProject(ctx, project.ID, project.Name, project.Configuration); err != nil {
-							t.Fatal(err)
+							t.Error(err)
 						}
 					}
 					return id, nil
@@ -68,29 +70,28 @@ func TestDevcontainerReservation(t *testing.T) {
 				return s.CreateWithBranches(ctx, project.ID, "Demo", "create", "hello", nil, map[string]string{"example/core": "feature/override"})
 			}
 			c, err := create()
-			if mode != "build" && mode != "absent" {
-				if err == nil || strings.Contains(err.Error(), "SECRET") || (mode == "project changed" && !strings.Contains(err.Error(), "Project repositories changed")) {
-					t.Fatal(err)
-				}
-				if _, err := s.Store.ChatRequest(ctx, project.ID, "create"); !errors.Is(err, storage.ErrNotFound) {
-					t.Fatal("reserved a chat on failure")
-				}
-				return
-			}
 			if err != nil {
 				t.Fatal(err)
 			}
-			waitStatus(t, s, c.ID, storage.Failed)
-			want, wantBuilds := provisioning.LocalImageDigest(id), 1
-			if mode == "absent" {
-				want, wantBuilds = testImage, 0
+			c = waitStatus(t, s, c.ID, storage.Failed)
+			if err := s.quiesce(ctx, c.ID); err != nil {
+				t.Fatal(err)
 			}
-			if (c.Configuration.Repositories[0].BuildCommit == commit) != (mode == "build") {
+			failed := mode == "build failure" || mode == "read failure"
+			built := mode == "build" || mode == "project changed"
+			if strings.Contains(c.StatusReason, "SECRET") || c.ImagePending != failed || (p.starts.Load() == 0) != failed {
+				t.Fatal(c.StatusReason, c.ImagePending, p.starts.Load())
+			}
+			if (c.Configuration.Repositories[0].BuildCommit == commit) != built {
 				t.Fatal("bad checkout commit")
 			}
+			want := testImage
+			if built {
+				want = provisioning.LocalImageDigest(id)
+			}
 			retry, err := create()
-			if err != nil || c.ImageDigest != want || retry.ID != c.ID || retry.ImageDigest != want || reads != 1 || builds != wantBuilds {
-				t.Fatal(err, c.ImageDigest, retry.ImageDigest, reads, builds)
+			if err != nil || retry.ID != c.ID || retry.ImageDigest != want || reads != 1 || (builds == 1) != (built || mode == "build failure") {
+				t.Fatal(err, retry.ImageDigest, reads, builds)
 			}
 		})
 	}
@@ -104,5 +105,112 @@ func TestInvalidRequestSkipsDevcontainer(t *testing.T) {
 	}}
 	if _, err := s.Create(context.Background(), project.ID, "Demo", "id", "  "); !errors.Is(err, storage.ErrInvalid) {
 		t.Fatal(err)
+	}
+}
+
+func TestBackgroundPreparation(t *testing.T) {
+	for _, mode := range []string{"retry", "default", "stop", "restart"} {
+		t.Run(mode, func(t *testing.T) {
+			ctx := t.Context()
+			f := newFixture(t)
+			s, prov, project := testService(t, f)
+			project.Configuration.Repositories[0].URL = "https://github.com/example/core.git"
+			project.Configuration.Repositories[0].Name = "example/core"
+			if err := s.Store.UpdateProject(ctx, project.ID, project.Name, project.Configuration); err != nil {
+				t.Fatal(err)
+			}
+			started, release := make(chan struct{}), make(chan struct{})
+			builds := 0
+			s.Devcontainers = &devcontainer.Resolver{
+				Trusted: map[string]bool{"example/core@main": true},
+				Head:    func(context.Context, string, string) (string, error) { return strings.Repeat("a", 40), nil },
+				Read:    func(context.Context, string, string) ([]byte, error) { return []byte(`{"image":"ubuntu"}`), nil },
+				Build: func(ctx context.Context, key string, data []byte, open func() (io.ReadCloser, error)) (string, error) {
+					builds++
+					if builds == 1 {
+						preparation.Report(ctx, "Building devcontainer", "step 4 provider_SECRET https://example.com/log?token=SECRET")
+						close(started)
+						select {
+						case <-ctx.Done():
+							return "", ctx.Err()
+						case <-release:
+							return "", errors.New("private build log")
+						case <-time.After(5 * time.Second):
+							return "", errors.New("creation blocked")
+						}
+					}
+					return "sha256:" + strings.Repeat("d", 64), nil
+				},
+			}
+			createCtx, cancel := context.WithCancel(ctx)
+			c, err := s.Create(createCtx, project.ID, "New", "request", "hello")
+			cancel()
+			if err != nil || c.Status != storage.Working {
+				t.Fatal(err, c.Status)
+			}
+			select {
+			case <-started:
+			case <-time.After(3 * time.Second):
+				t.Fatal("build did not start")
+			}
+			p, err := s.Store.Preparation(ctx, c.ID)
+			if err != nil || p == nil || p.Outcome != "running" || len(p.Steps) < 2 || prov.starts.Load() != 0 {
+				t.Fatal(p, err)
+			}
+			log := p.Steps[len(p.Steps)-1].Output
+			if strings.Contains(log, "SECRET") || !strings.Contains(log, "step 4") {
+				t.Fatal(log)
+			}
+			if err := s.RetryPreparation(ctx, c.ID, p.Attempt, true); !errors.Is(err, storage.ErrStale) {
+				t.Fatal(err)
+			}
+			switch mode {
+			case "stop":
+				if err = s.Stop(ctx, c.ID); err != nil {
+					t.Fatal(err)
+				}
+				waitStatus(t, s, c.ID, storage.Stopped)
+			case "restart":
+				if err = s.quiesce(ctx, c.ID); err != nil {
+					t.Fatal(err)
+				}
+				s = New(ctx, s.Store, prov)
+				if err = s.Reconcile(ctx); err != nil {
+					t.Fatal(err)
+				}
+				waitStatus(t, s, c.ID, storage.Failed)
+				if prov.starts.Load() != 0 {
+					t.Fatal("replayed on restart")
+				}
+				return
+			default:
+				close(release)
+				waitStatus(t, s, c.ID, storage.Failed)
+			}
+			if err = s.RetryPreparation(ctx, c.ID, p.Attempt, mode == "default"); err != nil {
+				t.Fatal(err)
+			}
+			select {
+			case <-f.started:
+			case <-time.After(5 * time.Second):
+				saved, _ := s.Store.Chat(ctx, c.ID)
+				t.Fatal("no prompt", saved.StatusReason)
+			}
+			f.release <- false
+			saved := waitStatus(t, s, c.ID, storage.Idle)
+			if err = s.quiesce(ctx, c.ID); err != nil {
+				t.Fatal(err)
+			}
+			if (saved.ImageDigest == testImage) != (mode == "default") || (builds == 1) != (mode == "default") || f.prompts.Load() != 1 {
+				t.Fatal(saved.ImageDigest, builds, f.prompts.Load())
+			}
+			if err = s.RetryPreparation(ctx, c.ID, p.Attempt, false); !errors.Is(err, storage.ErrStale) {
+				t.Fatal(err)
+			}
+			messages, err := s.Store.Messages(ctx, c.ID)
+			if err != nil || len(messages) == 0 || messages[0].ID != p.MessageID {
+				t.Fatal(err)
+			}
+		})
 	}
 }

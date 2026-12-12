@@ -50,10 +50,17 @@ the result using BuildKit. The socket stays out of the chat.
 
 Flora manages the user, mounts, startup and setup. It does not apply
 devcontainer runtime settings or run lifecycle commands. Compose and
-`build.options` are rejected. A lookup error, invalid config or failed build
-stops chat creation. Builds have ten minutes to finish. Within a single
-Flora process, chats at the same commit can reuse a local image. Retrying
-a saved request keeps its original image and checkout commit.
+`build.options` are rejected. Builds have ten minutes to finish. Within a single
+Flora process, chats at the same commit can reuse a local image.
+
+Flora saves the first message before building. The chat shows progress and
+recent output during the build, checkout and setup. Closing the browser leaves
+the work running. Stop cancels preparation. If the host restarts mid-build,
+Flora waits for an explicit retry.
+
+Retry uses the saved prompt. Until a build succeeds, Retry checks the selected
+branch again and **Use Flora default** skips the devcontainer. Once Flora saves
+an image, checkout and setup retries keep that image and its starting commit.
 
 ## Agent runtime
 

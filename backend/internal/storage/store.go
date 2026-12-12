@@ -13,7 +13,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -243,6 +242,7 @@ const (
 )
 
 type Chat struct {
+	ImagePending                                        bool `json:"-"`
 	ActivityRevision, LastViewedRevision                int64
 	ExecutionRevision                                   int64
 	Execution                                           Execution
@@ -416,13 +416,10 @@ func (s *Store) CreateChatRequestWithEnvironment(ctx context.Context, projectID,
 	return s.CreateChatRequestWithImage(ctx, projectID, title, ChatImage{Digest: imageDigest, HarnessVersion: harnessVersion}, requestID, text, selection, branches, references, environment, attachments...)
 }
 
-// ChatImage identifies the runtime to freeze when reserving a new chat.
+// ChatImage supplies the default image and enables background preparation for manual chats.
 type ChatImage struct {
-	BuildCommit            string
 	Digest, HarnessVersion string
-	// When set, the project repositories must still match this snapshot
-	// taken before applying branch overrides and building the image.
-	Repositories []Repository
+	Prepare, Discover      bool
 }
 
 func (s *Store) CreateChatRequestWithImage(ctx context.Context, projectID, title string, image ChatImage, requestID, text string, selection *Execution, branches map[string]string, references []ContextReference, environment []EnvironmentChange, attachments ...string) (Chat, error) {
@@ -504,18 +501,9 @@ func (s *Store) createChat(ctx context.Context, projectID, title string, image C
 		if err := json.Unmarshal([]byte(config), &snapshot); err != nil {
 			return err
 		}
-		if image.Repositories != nil && !slices.Equal(snapshot.Repositories, image.Repositories) {
-			return ErrStale
-		}
-		if image.BuildCommit != "" && (!hexHash(image.BuildCommit, 40) || image.Repositories == nil) {
-			return ErrInvalid
-		}
 		remaining := len(branches)
 		for i := range snapshot.Repositories {
 			r := &snapshot.Repositories[i]
-			if r.Role == "core" {
-				r.BuildCommit = image.BuildCommit
-			}
 			if branch, ok := branches[r.Name]; ok {
 				if branch == "" || len(branch) > 255 {
 					return ErrInvalid
@@ -541,6 +529,11 @@ func (s *Store) createChat(ctx context.Context, projectID, title string, image C
 		_, err = tx.ExecContext(ctx, `INSERT INTO chats (id,project_id,title,config,image_digest,harness_version,execution,status,status_reason,created_at,updated_at) VALUES (?,?,?,?,?,?,?,'stopped','Not started',?,?)`, chatID, projectID, title, config, imageDigest, harnessVersion, selectionJSON(&execution), stamp, stamp)
 		if err != nil {
 			return err
+		}
+		if image.Prepare {
+			if _, err = tx.ExecContext(ctx, "INSERT INTO chat_preparation(chat_id,image) VALUES(?,CASE WHEN ? THEN NULL ELSE ? END)", chatID, image.Discover, imageDigest); err != nil {
+				return err
+			}
 		}
 		if err := s.snapshotEnvironment(ctx, tx, projectID, chatID, environment); err != nil {
 			return err
@@ -577,6 +570,22 @@ func (s *Store) Chat(ctx context.Context, chatID string) (Chat, error) {
 		_ = json.Unmarshal([]byte(execution), &c.Execution)
 		if err := json.Unmarshal([]byte(config), &c.Configuration); err != nil {
 			return err
+		}
+		var digest, commit string
+		err = tx.QueryRowContext(ctx, "SELECT coalesce(image,''),build_commit,image IS NULL FROM chat_preparation WHERE chat_id=?", c.ID).Scan(&digest, &commit, &c.ImagePending)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		if digest != "" {
+			c.ImageDigest = digest
+		}
+		if commit != "" {
+			for i := range c.Configuration.Repositories {
+				r := &c.Configuration.Repositories[i]
+				if r.Role == "core" {
+					r.BuildCommit = commit
+				}
+			}
 		}
 		rows, err := tx.QueryContext(ctx, "SELECT repository,commit_sha FROM starting_commits WHERE chat_id=?", c.ID)
 		if err != nil {

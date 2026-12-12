@@ -98,6 +98,7 @@ export function Composer({
   canSend,
   sendLabel,
   onInterrupt,
+  preparing = false,
   settings,
   draftScope,
   projectID,
@@ -112,6 +113,7 @@ export function Composer({
   disabled: boolean;
   canSend: boolean;
   sendLabel: string;
+  preparing?: boolean;
   onInterrupt?: (() => void) | undefined;
   settings?: ReactNode;
   draftScope?: string;
@@ -166,8 +168,8 @@ export function Composer({
       type="button"
       disabled={disabled}
       onClick={onInterrupt}
-      aria-label="Interrupt"
-      title="Interrupt work and keep the machine running"
+      aria-label={preparing ? "Stop preparation" : "Interrupt"}
+      title={preparing ? "Stop preparation" : "Interrupt work and keep the machine running"}
     >
       <SquareIcon />
     </Button>

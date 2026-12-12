@@ -263,6 +263,24 @@ func (a *api) chatRoutes(mux *http.ServeMux) {
 		}
 		jsonResponse(w, 200, state)
 	})
+	mux.HandleFunc("POST /api/chats/{id}/preparation/retry", func(w http.ResponseWriter, r *http.Request) {
+		if a.chats == nil {
+			failure(w, 503, chatServiceUnavailable)
+			return
+		}
+		var in struct {
+			Attempt    string `json:"attempt"`
+			UseDefault bool   `json:"useDefault"`
+		}
+		if !decodeChat(w, r, &in) {
+			return
+		}
+		if err := a.chats.RetryPreparation(r.Context(), r.PathValue("id"), in.Attempt, in.UseDefault); err != nil {
+			chatError(w, err)
+			return
+		}
+		jsonResponse(w, 202, map[string]bool{"accepted": true})
+	})
 	for _, action := range []string{"interrupt", "stop", "wake"} {
 		mux.HandleFunc("POST /api/chats/{id}/"+action, func(w http.ResponseWriter, r *http.Request) {
 			if a.chats == nil {
@@ -402,7 +420,12 @@ func (a *api) chatRoutes(mux *http.ServeMux) {
 			chatError(w, err)
 			return
 		}
-		jsonResponse(w, 200, map[string]any{"chat": a.chatView(r.Context(), c), "messages": messages, "subagents": subagents, "automationRuns": runs, "continuationBlockedReason": blocked, "usage": usage, "contextUsage": contextUsage})
+		prep, err := store.Preparation(r.Context(), c.ID)
+		if err != nil {
+			chatError(w, err)
+			return
+		}
+		jsonResponse(w, 200, map[string]any{"preparation": prep, "chat": a.chatView(r.Context(), c), "messages": messages, "subagents": subagents, "automationRuns": runs, "continuationBlockedReason": blocked, "usage": usage, "contextUsage": contextUsage})
 	})
 	mux.HandleFunc("GET /api/chats/{id}/subagents/{session}", func(w http.ResponseWriter, r *http.Request) {
 		messages, err := store.SubagentMessages(r.Context(), r.PathValue("id"), r.PathValue("session"))

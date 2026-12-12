@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/rhizomatous/flora/backend/internal/devcontainer"
+	"github.com/rhizomatous/flora/backend/internal/preparation"
 	"github.com/rhizomatous/flora/backend/internal/provisioning"
 	"github.com/rhizomatous/flora/backend/internal/redaction"
 	"github.com/rhizomatous/flora/backend/internal/storage"
@@ -79,7 +80,7 @@ func (s *Service) CreateWithEnvironment(ctx context.Context, project, title, req
 		return storage.Chat{}, storage.ErrInvalid
 	}
 	digest, harness := s.provisioner.Identity()
-	image := storage.ChatImage{Digest: digest, HarnessVersion: harness}
+	image := storage.ChatImage{Digest: digest, HarnessVersion: harness, Prepare: true, Discover: s.Devcontainers != nil}
 	_, reservedErr := s.Store.ChatRequest(ctx, project, requestID)
 	if errors.Is(reservedErr, storage.ErrNotFound) {
 		if err := s.requireConnections(ctx); err != nil {
@@ -93,31 +94,10 @@ func (s *Service) CreateWithEnvironment(ctx context.Context, project, title, req
 		if err := s.checkSelectedAttachments(ctx, project, selection, attachments); err != nil {
 			return storage.Chat{}, err
 		}
-		if s.Devcontainers != nil {
-			if err := storage.ValidateChatRequest(requestID, text, attachments, references, environment); err != nil {
-				return storage.Chat{}, err
-			}
-			p, err := s.Store.Project(ctx, project)
-			if err != nil {
-				return storage.Chat{}, err
-			}
-			image.Repositories = p.Configuration.Repositories
-			built, err := s.Devcontainers.Resolve(ctx, image.Repositories, branches)
-			if err != nil {
-				return storage.Chat{}, &ControlError{Reason: err.Error()}
-			}
-			if built.ID != "" {
-				image.Digest = provisioning.LocalImageDigest(built.ID)
-				image.BuildCommit = built.Commit
-			}
-		}
 	} else if reservedErr != nil {
 		return storage.Chat{}, reservedErr
 	}
 	c, err := s.Store.CreateChatRequestWithImage(ctx, project, title, image, requestID, text, selection, branches, references, environment, attachments...)
-	if errors.Is(err, storage.ErrStale) {
-		return c, &ControlError{Reason: "Project repositories changed. Refresh the project and start the chat again."}
-	}
 	if err != nil {
 		return c, err
 	}
@@ -216,10 +196,14 @@ func (s *Service) SubmitWithContext(ctx context.Context, chatID, requestID, text
 	if err != nil || a.Duplicate {
 		return a, err
 	}
-	// Only the process that first accepts the message starts delivery. A crash
-	// between acceptance and launch leaves saved uncertainty, never an auto-retry.
+	s.launch(chatID, a.Message, c.Status == storage.Stopped, threshold)
+	return a, nil
+}
+
+// Call under the operation lock after durable admission or explicit retry.
+func (s *Service) launch(chatID string, message storage.Message, resume bool, threshold *int64) {
 	workerCtx, cancel := context.WithCancel(s.ctx)
-	job := &turnJob{cancel: cancel, done: make(chan struct{}), resume: c.Status == storage.Stopped, compactionThreshold: threshold}
+	job := &turnJob{cancel: cancel, done: make(chan struct{}), resume: resume, compactionThreshold: threshold}
 	s.turnMu.Lock()
 	s.jobs[chatID] = job
 	s.turnMu.Unlock()
@@ -231,9 +215,8 @@ func (s *Service) SubmitWithContext(ctx context.Context, chatID, requestID, text
 			s.turnMu.Unlock()
 		}()
 		defer cancel()
-		s.run(workerCtx, chatID, a.Message, job)
+		s.run(workerCtx, chatID, message, job)
 	}()
-	return a, nil
 }
 
 func (s *Service) transition(chatID, messageID string, status storage.Status, reason string) error {
@@ -264,9 +247,37 @@ func (s *Service) run(ctx context.Context, chatID string, message storage.Messag
 		fail("Connect GitHub on the Connections page before starting a chat.")
 		return
 	}
+	var prep *storage.Preparation
+	if c.SessionID == "" {
+		prep, err = s.Store.Preparation(ctx, c.ID)
+		if err != nil {
+			fail("Could not load environment preparation.")
+			return
+		}
+		if prep != nil && prep.Outcome == "running" && prep.MessageID == message.ID {
+			ctx = s.progressContext(ctx, c.ID, prep)
+			if c.ImagePending {
+				if err = s.selectImage(ctx, c, prep); err != nil {
+					fail(err.Error())
+					return
+				}
+				c, err = s.Store.Chat(ctx, chatID)
+				if err != nil || c.ImagePending {
+					fail("Could not load the prepared image.")
+					return
+				}
+			}
+		} else {
+			prep = nil
+		}
+	}
 	var endpoint provisioning.Endpoint
 	if c.ContainerID == "" || c.SessionID == "" || job.resume {
-		_ = s.transition(chatID, message.ID, storage.Working, "Preparing checkout and setup")
+		if prep != nil {
+			preparation.Report(ctx, "Starting machine", "")
+		} else {
+			_ = s.transition(chatID, message.ID, storage.Working, "Preparing checkout and setup")
+		}
 		monitorCtx, stopMonitor := context.WithCancel(ctx)
 		monitorDone := make(chan struct{})
 		go func() { defer close(monitorDone); s.captureSetup(monitorCtx, chatID, credentials.ProviderKey) }()
@@ -306,6 +317,15 @@ func (s *Service) run(ctx context.Context, chatID string, message storage.Messag
 	}
 	if ctx.Err() != nil {
 		return
+	}
+	if prep != nil {
+		prep.Outcome = "ready"
+		prep.Ended = time.Now().UnixMilli()
+		if err = s.Store.SavePreparation(ctx, chatID, prep); err != nil {
+			fail("Could not save environment preparation.")
+			return
+		}
+		_ = s.transition(chatID, message.ID, storage.Working, "Starting agent")
 	}
 	activity := &turnActivity{provisioner: s.provisioner, containerID: endpoint.ContainerID, messageID: message.ID, questions: map[string]bool{}}
 	s.turnMu.Lock()

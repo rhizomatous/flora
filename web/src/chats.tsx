@@ -46,6 +46,7 @@ import {
   type Question,
   activitySchema,
   requestIdentitySchema,
+  retrySchema,
   detailSchema,
   questionSchema,
   chatSchema,
@@ -59,6 +60,7 @@ import { Composer } from "./composer";
 import { ConversationMessage, WorkSummary } from "./conversation";
 import { NewChatComposer } from "./new-chat-composer";
 import { PageBreadcrumbs, PageCanvas, PageTitle } from "./page-frame";
+import { PreparationSummary } from "./preparation";
 import { projectSummarySchema, type ProjectSummary } from "./project-schemas";
 import { pullEvents } from "./pull-events";
 import { QuestionForm } from "./question";
@@ -353,13 +355,17 @@ export function Chats({
     }
   }
 
-  async function controlWork(action: "interrupt" | "stop") {
+  async function controlWork(
+    action: "interrupt" | "stop" | { attempt: string; useDefault: boolean },
+  ) {
     if (submitting.current) return;
     submitting.current = true;
     setBusy(true);
     setError("");
     try {
-      await request(chatSchema, `${chatPath}/${action}`, { method: "POST", body: {} });
+      await (typeof action === "string"
+        ? request(chatSchema, `${chatPath}/${action}`, { method: "POST", body: {} })
+        : request(retrySchema, `${chatPath}/preparation/retry`, { method: "POST", body: action }));
       setQuestions([]);
     } catch (e) {
       report(e);
@@ -829,11 +835,13 @@ function ChatDetail({
   activity: Activity[];
   disconnected: boolean;
   busy: boolean;
-  onControl: (action: "interrupt" | "stop") => void;
+  onControl: (action: "interrupt" | "stop" | { attempt: string; useDefault: boolean }) => void;
   onSend: (event: React.SubmitEvent<HTMLFormElement>) => void;
   children: React.ReactNode;
 }) {
-  const { chat } = detail;
+  const { chat, preparation } = detail;
+  const preparing = preparation?.outcome === "running";
+  const preparationFailure = preparation?.outcome === "failed" && chat.Status === "failed";
   const activeTurn = chat.Status === "working" || chat.Status === "waiting";
   const stopped = chat.Status === "stopped";
   const blocked = detail.continuationBlockedReason !== "";
@@ -891,9 +899,22 @@ function ChatDetail({
                       pullEvents={events.get(row.message.ID)}
                     />
                   )}
+                  {preparation && preparation.messageID === row.id && (
+                    <div className="mt-4">
+                      <PreparationSummary
+                        key={preparation.attempt}
+                        value={preparation}
+                        failureReason={preparationFailure ? chat.StatusReason : ""}
+                        busy={busy || blocked}
+                        onRetry={(useDefault) => {
+                          onControl({ attempt: preparation.attempt, useDefault });
+                        }}
+                      />
+                    </div>
+                  )}
                 </MessageScrollerItem>
               ))}
-              {activeTurn && !visibleActivity && (
+              {activeTurn && !visibleActivity && !preparing && (
                 <LoadingIndicator
                   aria-label={chatStatus(chat).label}
                   title={chat.StatusReason}
@@ -904,7 +925,9 @@ function ChatDetail({
               {(chat.Status === "failed" ||
                 chat.Status === "stopped" ||
                 chat.StatusReason.includes("interrupted")) &&
-                chat.StatusReason !== "" && (
+                chat.StatusReason !== "" &&
+                !preparationFailure &&
+                !(chat.Status === "stopped" && preparation?.outcome === "stopped") && (
                   <Text role="status" className="text-xs text-muted-foreground">
                     {chat.StatusReason}
                   </Text>
@@ -936,6 +959,7 @@ function ChatDetail({
             id={id}
             busy={busy}
             activeTurn={activeTurn}
+            preparing={preparing}
             blocked={blocked}
             stopped={stopped}
             onSend={onSend}
@@ -971,6 +995,7 @@ function FollowUpComposer({
   id,
   busy,
   activeTurn,
+  preparing,
   blocked,
   stopped,
   onSend,
@@ -983,6 +1008,7 @@ function FollowUpComposer({
   projectID: string;
   busy: boolean;
   activeTurn: boolean;
+  preparing: boolean;
   blocked: boolean;
   stopped: boolean;
   onSend: (event: React.SubmitEvent<HTMLFormElement>) => void;
@@ -1022,10 +1048,11 @@ function FollowUpComposer({
         disabled={busy || blocked}
         canSend={canSend}
         sendLabel={blocked ? "Continuation unavailable" : sendLabel}
+        preparing={preparing}
         onInterrupt={
           activeTurn && !blocked
             ? () => {
-                onControl("interrupt");
+                onControl(preparing ? "stop" : "interrupt");
               }
             : undefined
         }

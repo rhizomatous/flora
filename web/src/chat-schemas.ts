@@ -145,7 +145,20 @@ export const subagentSchema = z.object({
 });
 export type Subagent = z.infer<typeof subagentSchema>;
 export const subagentDetailSchema = z.object({ messages: z.array(messageSchema) });
+const preparationStepSchema = z.object({ label: z.string(), output: z.string().optional() });
+const preparationSchema = z.object({
+  attempt: z.string(),
+  messageID: z.string(),
+  started: z.number(),
+  ended: z.number(),
+  outcome: z.enum(["running", "failed", "ready", "stopped"]),
+  steps: z.array(preparationStepSchema),
+  canDefault: z.boolean(),
+});
+export type Preparation = z.infer<typeof preparationSchema>;
+export const retrySchema = z.object({ accepted: z.literal(true) });
 export const detailSchema = z.object({
+  preparation: preparationSchema.nullish(),
   automationRuns: z.array(automationRunSchema).default([]),
   usage: usageSchema.optional(),
   contextUsage: contextUsageSchema.optional(),

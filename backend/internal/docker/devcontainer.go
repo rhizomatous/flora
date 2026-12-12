@@ -14,6 +14,7 @@ import (
 	"github.com/moby/moby/api/types/mount"
 	"github.com/moby/moby/client"
 	"github.com/rhizomatous/flora/agent"
+	"github.com/rhizomatous/flora/backend/internal/preparation"
 )
 
 // BuildDevcontainer accepts only administrator-trusted revisions. The helper
@@ -22,6 +23,7 @@ import (
 func (c *Client) BuildDevcontainer(ctx context.Context, key string, config []byte, archive func() (io.ReadCloser, error)) (string, error) {
 	return c.cachedImage(ctx, "repo:"+key, func() (string, error) {
 		helper, err := c.cachedImage(ctx, "builder", func() (string, error) {
+			preparation.Report(ctx, "Preparing builder", "")
 			input, err := agent.BuilderContext()
 			if err != nil {
 				return "", err
@@ -41,6 +43,7 @@ func (c *Client) BuildDevcontainer(ctx context.Context, key string, config []byt
 		if err := c.runBuilder(ctx, helper, base, config, archive); err != nil {
 			return "", err
 		}
+		preparation.Report(ctx, "Installing Flora", "")
 		return c.buildAgent(ctx, base, key)
 	})
 }
@@ -83,24 +86,41 @@ printf '%s  %s\n' "$1" "$file" | sha256sum -c -
 exec env -i HOME=/root PATH=/usr/local/bin:/usr/bin:/bin DOCKER_BUILDKIT=1 \
   node /opt/devcontainer/devcontainer.js build --workspace-folder /workspace \
   --config "/workspace/$file" --oci-auth-hardening --image-name "$2"`
-	var diagnostic buildTail
+	diagnostic := buildTail{ctx: ctx, stage: "Building devcontainer"}
+	preparation.Report(ctx, diagnostic.stage, "")
 	exit, err := c.Exec(ctx, result.ID, "0", []string{"sh", "-c", script, "sh", fmt.Sprintf("%x", sha256.Sum256(config)), base}, nil, io.Discard, &diagnostic)
 	if err != nil {
 		return err
 	}
+	diagnostic.flush()
 	if exit != 0 {
-		return &BuildError{Detail: fmt.Sprintf("devcontainer build exited with status %d: %s", exit, diagnostic)}
+		return &BuildError{Detail: fmt.Sprintf("devcontainer build exited with status %d: %s", exit, diagnostic.data)}
 	}
 	return nil
 }
 
-// Keep only the end of CLI stderr for integration test failures.
-type buildTail []byte
+// Publish bounded snapshots at most once a second, plus the final output.
+// The caller redacts the tail before it reaches storage.
+type buildTail struct {
+	ctx   context.Context
+	stage string
+	data  []byte
+	last  time.Time
+}
 
 func (b *buildTail) Write(p []byte) (int, error) {
-	tail := append(*b, p...)
-	*b = tail[max(0, len(tail)-8192):]
+	tail := append(b.data, p...)
+	b.data = tail[max(0, len(tail)-16384):]
+	if time.Since(b.last) >= time.Second {
+		b.flush()
+	}
 	return len(p), nil
+}
+func (b *buildTail) flush() {
+	if len(b.data) > 0 {
+		preparation.Report(b.ctx, b.stage, string(b.data))
+		b.last = time.Now()
+	}
 }
 
 // Stream GitHub's tarball directly into the helper. No archive entries are
