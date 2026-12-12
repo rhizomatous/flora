@@ -3,7 +3,7 @@
   "targets": {
     "package-check": {
       "inputs": [
-        "go",
+        "goBuild",
         "image",
         "{workspaceRoot}/packaging/**/*",
         "webBuild",

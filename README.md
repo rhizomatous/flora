@@ -306,26 +306,30 @@ change, rebuild the Go binary to update its embedded production assets.
 | `make build-linux` | Build standalone Linux binaries for amd64 and arm64 |
 
 GitHub Actions uses Nx to select tasks from the whole PR diff. Main-branch pushes
-run every check. Florets and web changes run frontend, browser, and binary smoke
-checks without starting container or native packaging jobs. Backend changes run
-Go, browser, container, and packaging checks. Shared configuration and scripts
-trigger all checks. Documentation-only changes skip runtime checks, including
-edits to documents shipped in archives.
+run every check. On pull requests, Nx selects the preview, backend, and
+Florets browser suites separately. Web app changes run both app suites, binary
+smoke tests, and packaging. Changes to the preview server run the preview suite
+and frontend checks. Florets component changes also run the styleguide and its
+browser checks.
+
+Go source changes run Go, backend browser, smoke, container, and packaging
+checks. Edits confined to Go tests keep Go, race, and container checks.
+Shared configuration triggers all checks. Documentation-only edits to the
+root README skip runtime checks.
 
 Inside the Nix shell after `make deps`, inspect or run tasks with:
 
 ```sh
 npx nx affected -t frontend-check,styleguide,go-check,race,smoke --base=origin/main --graph
 npx nx affected -t frontend-check,styleguide,go-check,race,smoke --base=origin/main
-npx nx run backend:browser
+npx nx run-many -t browser --parallel=2
 npx nx graph
 ```
 
 Nx caches web and styleguide builds locally in `.nx/cache`. Tests run fresh when
 selected. Task inputs are declared in `nx.json`, package manifests, and
-`project.json` files. Preview script changes no longer select container or packaging checks;
-container and release scripts still select their respective checks. Container and packaging tasks require a disposable native
-Linux runner with Docker; packaging also requires systemd, shellcheck, and sudo.
+`project.json` files. Container and packaging tasks require a disposable native Linux runner
+with Docker. Packaging also requires systemd, shellcheck, and sudo.
 The `result` CI job fails if task selection or any check fails or is cancelled.
 It can be used as the required branch check.
 
@@ -358,7 +362,11 @@ Go build. Use `npm run test:browser -- --project=backend` to run backend scenari
 without starting a preview server, or
 `npm run test:browser -- --project=backend changes.spec.ts` to run one file.
 Playwright's `--ui`, `--debug`, and `--grep` options work with the same command.
-Failed browser tests save traces and screenshots in `test-results/`.
+Failed browser tests save traces and screenshots in `test-results/`. The Nx
+targets `flora:browser` and `backend:browser` use separate `preview/` and
+`backend/` subdirectories so they can run together. Preview tests share one
+worker because they control the same playback state. The `@flora/florets:browser`
+target checks the built styleguide.
 Use `npx playwright show-trace <trace.zip>` to inspect a saved trace.
 
 Go tests stay beside their source. The standalone CLI smoke tests use Node's
