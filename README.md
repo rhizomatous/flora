@@ -322,7 +322,7 @@ Inside the Nix shell after `make deps`, inspect or run tasks with:
 ```sh
 npx nx affected -t frontend-check,styleguide,go-check,race,smoke --base=origin/main --graph
 npx nx affected -t frontend-check,styleguide,go-check,race,smoke --base=origin/main
-npx nx run-many -t browser --parallel=3
+npx nx run-many -t browser,preview-browser --parallel=2
 npx nx graph
 ```
 
@@ -363,10 +363,11 @@ without starting a preview server, or
 `npm run test:browser -- --project=backend changes.spec.ts` to run one file.
 Playwright's `--ui`, `--debug`, and `--grep` options work with the same command.
 Failed browser tests save traces and screenshots in `test-results/`. The Nx
-targets `flora:browser` and `backend:browser` use separate `preview/` and
-`backend/` subdirectories so they can run together. Nx runs preview tests on
-two workers. Each starts its own Vite server so playback controls only affect
-that worker. Set `FLORA_PREVIEW_URL` to use an existing server with one worker.
+targets `flora:preview-browser` and `backend:browser` use separate `preview/` and
+`backend/` subdirectories so they can run together. CI runs preview tests on a
+separate runner with two workers. Each starts its own Vite server so playback
+controls only affect that worker. Set `FLORA_PREVIEW_URL` to use an existing
+server with one worker.
 The `@flora/florets:browser` target checks the built styleguide.
 Use `npx playwright show-trace <trace.zip>` to inspect a saved trace.
 

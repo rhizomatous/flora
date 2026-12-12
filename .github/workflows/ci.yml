@@ -25,6 +25,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       check: ${{ steps.plan.outputs.check }}
+      preview: ${{ steps.plan.outputs.preview }}
       agent: ${{ steps.plan.outputs.agent }}
       package: ${{ steps.plan.outputs.package }}
     steps:
@@ -52,14 +53,15 @@ jobs:
         shell: bash
         run: |
           if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
-            printf '%s=true\n' check agent package >> "$GITHUB_OUTPUT"
+            printf '%s=true\n' check preview agent package >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          npx nx affected -t "$CHECK_TARGETS,container-check,package-check" --graph=stdout |
+          npx nx affected -t "$CHECK_TARGETS,preview-browser,container-check,package-check" --graph=stdout |
             jq -er --arg checks "$CHECK_TARGETS" '
               [.tasks.tasks[].target.target] as $targets |
               ($checks | split(",")) as $checks |
               "check=\(any($targets[]; IN($checks[])))",
+              "preview=\(any($targets[]; . == "preview-browser"))",
               "agent=\(any($targets[]; . == "container-check"))",
               "package=\(any($targets[]; . == "package-check"))"
             ' >> "$GITHUB_OUTPUT"
@@ -100,9 +102,9 @@ jobs:
         timeout-minutes: 20
         run: |
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            nix develop --command npx nx affected -t "$CHECK_TARGETS" --parallel=3 --output-style=static
+            nix develop --command npx nx affected -t "$CHECK_TARGETS" --parallel=2 --output-style=static
           else
-            nix develop --command npx nx run-many -t "$CHECK_TARGETS" --parallel=3 --output-style=static
+            nix develop --command npx nx run-many -t "$CHECK_TARGETS" --parallel=2 --output-style=static
           fi
 
       - name: Save browser failure traces and screenshots
@@ -110,6 +112,36 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: browser-failures
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  preview:
+    needs: changes
+    if: needs.changes.outputs.preview == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Restore npm cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.npm
+          key: npm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: npm-${{ runner.os }}-${{ runner.arch }}-
+      - run: npm ci --no-audit
+      - name: Run preview browser tests
+        timeout-minutes: 12
+        run: npx nx run flora:preview-browser --output-style=static
+      - name: Save browser failure traces and screenshots
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: preview-failures
           path: test-results/
           if-no-files-found: ignore
           retention-days: 7
@@ -154,7 +186,7 @@ jobs:
 
   result:
     if: always()
-    needs: [changes, check, agent-image, packaging]
+    needs: [changes, check, preview, agent-image, packaging]
     runs-on: ubuntu-24.04
     steps:
       - name: Require successful checks

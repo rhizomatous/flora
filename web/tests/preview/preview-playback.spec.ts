@@ -43,6 +43,19 @@ test("preview navigation and pauseable chat replay", async ({ page }) => {
   }
   await page.goto(`/#chats/${await publicChatID(page, "recovery")}`);
   await page.getByRole("button", { name: "Preview", exact: true }).click();
+  // Hold the first frame while the browser reloads, even on a slow runner.
+  await page.route(
+    "**/__preview/control?*action=restart",
+    async (route) => {
+      const restart = await route.fetch();
+      await expect(restart).toBeOK();
+      const url = new URL(route.request().url());
+      url.searchParams.set("action", "pause");
+      await expect(await page.request.post(url.href)).toBeOK();
+      await route.fulfill({ response: restart });
+    },
+    { times: 1 },
+  );
   await Promise.all([
     page.waitForEvent("load"),
     page.getByRole("menuitem", { name: "Replay chat", exact: true }).click(),
@@ -54,6 +67,8 @@ test("preview navigation and pauseable chat replay", async ({ page }) => {
   await expect(page.getByLabel("Current activity")).toBeVisible();
   await expect(page.getByLabel("Current activity")).toContainText("pending");
   await expect(page.locator('[data-slot="work-summary"]')).not.toContainText("1 failed");
+  await page.getByRole("button", { name: "Preview", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Play", exact: true }).click();
   await page.getByRole("button", { name: "Preview", exact: true }).click();
   await page.getByRole("menuitem", { name: "Pause", exact: true }).click();
   await expect(page.getByRole("button", { name: "Preview", exact: true })).toBeEnabled();
