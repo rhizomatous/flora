@@ -31,7 +31,8 @@ const APIVersion = "1.44"
 
 type Client struct {
 	sdk         *client.Client
-	agentImages sync.Map // pinned base -> *agentImage
+	socketPath  string
+	agentImages sync.Map // build key -> *agentImage
 }
 
 // Exec runs a noninteractive command in an already running container. Callers
@@ -82,7 +83,7 @@ func New(socketPath string) (*Client, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Client{sdk: sdk}, nil
+	return &Client{sdk: sdk, socketPath: socketPath}, nil
 }
 
 // NewWithTransport connects through a caller-supplied HTTP transport.

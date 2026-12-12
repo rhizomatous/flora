@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 	"testing"
@@ -57,5 +58,69 @@ func TestDevcontainerFiles(t *testing.T) {
 				t.Fatal(string(got), err, calls)
 			}
 		})
+	}
+}
+
+func TestTrustedDevcontainers(t *testing.T) {
+	got, err := TrustedDevcontainers("owner/main@main owner/private@dev/one")
+	if err != nil || len(got) != 2 || !got["owner/private@dev/one"] {
+		t.Fatal(got, err)
+	}
+	for _, entry := range []string{"org/repo", "owner/repo@*", "owner/repo@../main", "org/*@main", "https://github.com/a/b@main", "a/b.git@main"} {
+		if _, err := TrustedDevcontainers(entry); err == nil {
+			t.Fatal(entry)
+		}
+	}
+}
+
+func TestDevcontainerArchive(t *testing.T) {
+	s := fixture(t)
+	sha := strings.Repeat("d", 40)
+	download := "https://codeload.github.com/owner/private/legacy.tar.gz/" + sha + "?token=download_SECRET"
+	location := download
+	calls := 0
+	s.Client.Transport = transport(func(r *http.Request) (*http.Response, error) {
+		if r.URL.Host == "api.github.com" && r.Header.Get("Authorization") == "Bearer github_pat_SECRET" {
+			switch r.URL.EscapedPath() {
+			case "/repos/owner/private/branches/topic%2Fbranch":
+				return response(200, fmt.Sprintf(`{"name":"topic/branch","commit":{"sha":"%s"}}`, sha)), nil
+			case "/repos/owner/private/tarball/" + sha:
+				res := response(302, "")
+				res.Header.Set("Location", location)
+				return res, nil
+			}
+		}
+		if r.URL.String() != download || r.Header.Get("Authorization") != "" || r.Header.Get("Cookie") != "" {
+			t.Fatal("unexpected request or credentials sent to download host")
+		}
+		calls++
+		return response(200, "archive"), nil
+	})
+	got, err := s.BranchCommit(t.Context(), "owner/private", "topic/branch")
+	if err != nil || got != sha {
+		t.Fatal(got, err)
+	}
+	body, err := s.Archive(t.Context(), "owner/private", got)
+	if err != nil {
+		t.Fatal(err)
+	}
+	buf, err := io.ReadAll(body)
+	body.Close()
+	if err != nil || string(buf) != "archive" {
+		t.Fatal(err)
+	}
+	for _, location = range []string{
+		strings.Replace(download, "https:", "http:", 1),
+		strings.Replace(download, "codeload.github.com", "elsewhere.test", 1),
+		strings.Replace(download, "owner/private", "other/repo", 1),
+		strings.Replace(download, "codeload.github.com", "x@codeload.github.com", 1),
+		strings.Replace(download, sha, strings.Repeat("e", 40), 1),
+	} {
+		if _, err := s.Archive(t.Context(), "owner/private", sha); err == nil {
+			t.Fatal("unsafe archive redirect")
+		}
+	}
+	if calls != 1 {
+		t.Fatal(calls)
 	}
 }

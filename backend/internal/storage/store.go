@@ -214,10 +214,12 @@ func found(err error) error {
 }
 
 type Repository struct {
-	Name       string `json:"name"`
-	URL        string `json:"url"`
-	BaseBranch string `json:"baseBranch"`
-	Role       string `json:"role"`
+	// BuildCommit ties the first checkout to the source used to build this chat.
+	BuildCommit string `json:"buildCommit,omitempty"`
+	Name        string `json:"name"`
+	URL         string `json:"url"`
+	BaseBranch  string `json:"baseBranch"`
+	Role        string `json:"role"`
 }
 type Configuration struct {
 	Repositories []Repository     `json:"repositories"`
@@ -263,7 +265,7 @@ func configJSON(c Configuration) ([]byte, error) {
 	names := map[string]bool{}
 	for _, r := range c.Repositories {
 		u, err := url.Parse(r.URL)
-		if r.Name == "" || names[r.Name] || r.BaseBranch == "" || (r.Role != "core" && r.Role != "extra") || err != nil || u.Scheme != "https" || u.Host != "github.com" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || strings.Trim(u.Path, "/") == "" {
+		if r.BuildCommit != "" || r.Name == "" || names[r.Name] || r.BaseBranch == "" || (r.Role != "core" && r.Role != "extra") || err != nil || u.Scheme != "https" || u.Host != "github.com" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || strings.Trim(u.Path, "/") == "" {
 			return nil, ErrInvalid
 		}
 		names[r.Name] = true
@@ -416,6 +418,7 @@ func (s *Store) CreateChatRequestWithEnvironment(ctx context.Context, projectID,
 
 // ChatImage identifies the runtime to freeze when reserving a new chat.
 type ChatImage struct {
+	BuildCommit            string
 	Digest, HarnessVersion string
 	// When set, the project repositories must still match this snapshot
 	// taken before applying branch overrides and building the image.
@@ -504,9 +507,15 @@ func (s *Store) createChat(ctx context.Context, projectID, title string, image C
 		if image.Repositories != nil && !slices.Equal(snapshot.Repositories, image.Repositories) {
 			return ErrStale
 		}
+		if image.BuildCommit != "" && (!hexHash(image.BuildCommit, 40) || image.Repositories == nil) {
+			return ErrInvalid
+		}
 		remaining := len(branches)
 		for i := range snapshot.Repositories {
 			r := &snapshot.Repositories[i]
+			if r.Role == "core" {
+				r.BuildCommit = image.BuildCommit
+			}
 			if branch, ok := branches[r.Name]; ok {
 				if branch == "" || len(branch) > 255 {
 					return ErrInvalid

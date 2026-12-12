@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rhizomatous/flora/backend/internal/devcontainer"
+	"github.com/rhizomatous/flora/backend/internal/devcontainer/testrepo"
 	"github.com/rhizomatous/flora/backend/internal/docker"
 	"github.com/rhizomatous/flora/backend/internal/storage"
 )
@@ -36,7 +36,7 @@ func TestChatImagesDocker(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	devID, err := engine.BuildAgent(ctx, devcontainer.Base([]byte(debian)))
+	devID, err := engine.BuildDevcontainer(ctx, "test/mixed", []byte(debian), testrepo.Archive(debian))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -214,12 +214,19 @@ func (a *Access) checkoutOne(ctx context.Context, chat storage.Chat, r storage.R
 	}
 	url := "https://" + a.cfg.Host + "/" + r.Name + ".git"
 	path := storage.RepositoryPath(chat.Configuration, r)
+	// A devcontainer build can outlast a branch update. Use the same commit
+	// for the initial checkout, without resetting a resumed workspace.
+	start := "HEAD"
+	fetch := "+refs/heads/" + r.BaseBranch + ":refs/remotes/origin/" + r.BaseBranch
+	if r.BuildCommit != "" {
+		start, fetch = r.BuildCommit, r.BuildCommit
+	}
 	script := "set -eu\n. /home/flora/.flora-github.env\n"
 	if path != "/workspace" && chat.StartingCommits[r.Name] == "" {
 		script += "if [ ! -e " + quote(path) + " ]; then\n" +
 			"tmp=$(mktemp -d /workspace/.flora-clone.XXXXXXXX)\ntrap 'rm -rf -- \"$tmp\"' EXIT\n" +
-			"git -c http.followRedirects=false clone --single-branch --branch " + quote(r.BaseBranch) + " " + quote(url) + " \"$tmp\" >&2\n" +
-			"git -C \"$tmp\" checkout -b " + quote("flora/"+chat.PublicID) + " >&2\n" +
+			"git -c http.followRedirects=false clone --no-checkout --single-branch --branch " + quote(r.BaseBranch) + " " + quote(url) + " \"$tmp\" >&2\n" +
+			"git -C \"$tmp\" checkout -b " + quote("flora/"+chat.PublicID) + " " + quote(start) + " >&2\n" +
 			"git -C \"$tmp\" rev-parse HEAD > \"$tmp/.git/flora-starting-commit\"\n" +
 			"mkdir -p " + quote(filepath.Dir(path)) + "\nmv -- \"$tmp\" " + quote(path) + "\ntrap - EXIT\nfi\n"
 	}
@@ -233,7 +240,7 @@ func (a *Access) checkoutOne(ctx context.Context, chat storage.Chat, r storage.R
 		script += "if [ ! -f .git/flora-starting-commit ]; then\n" +
 			"git check-ref-format " + quote("refs/heads/"+r.BaseBranch) + "\n" +
 			"if [ ! -d .git ]; then git -c http.followRedirects=false clone --no-checkout --single-branch --branch " + quote(r.BaseBranch) + " " + quote(url) + " . >&2; fi\n" +
-			"git -c http.followRedirects=false fetch --no-tags origin " + quote("+refs/heads/"+r.BaseBranch+":refs/remotes/origin/"+r.BaseBranch) + " >&2\n" +
+			"git -c http.followRedirects=false fetch --no-tags origin " + quote(fetch) + " >&2\n" +
 			"sha=$(git rev-parse --verify 'FETCH_HEAD^{commit}')\n" +
 			"git checkout -B " + quote("flora/"+chat.PublicID) + " \"$sha\" >&2\n" +
 			"printf '%s\\n' \"$sha\" > .git/flora-starting-commit.tmp\nmv .git/flora-starting-commit.tmp .git/flora-starting-commit\nfi\n" +
@@ -242,6 +249,9 @@ func (a *Access) checkoutOne(ctx context.Context, chat storage.Chat, r storage.R
 	sha, err := run(script)
 	if err != nil {
 		return err
+	}
+	if r.BuildCommit != "" && sha != r.BuildCommit {
+		return errors.New("checkout does not match the devcontainer build commit")
 	}
 	if err := a.broker.store.RecordStartingCommit(ctx, chat.ID, r.Name, sha); err != nil {
 		return fmt.Errorf("save resolved checkout commit: %w", err)

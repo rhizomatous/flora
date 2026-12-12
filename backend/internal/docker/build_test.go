@@ -63,7 +63,7 @@ func TestBuildAgentSessionUnavailable(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer c.Close()
-	if _, err := c.BuildAgent(t.Context(), "fixture"); err == nil || !strings.Contains(err.Error(), "open BuildKit session") {
+	if _, err := c.buildAgent(t.Context(), "fixture", "fixture"); err == nil || !strings.Contains(err.Error(), "open BuildKit session") {
 		t.Fatalf("expected session setup failure, got %v", err)
 	}
 }
@@ -114,7 +114,7 @@ func TestBuildAgentContextAndCache(t *testing.T) {
 		}
 	})
 	build := func() {
-		got, err := c.BuildAgent(context.Background(), base)
+		got, err := c.cachedImage(t.Context(), base, func() (string, error) { return c.buildAgent(t.Context(), base, base) })
 		if err != nil || got != id {
 			t.Errorf("build returned %s, %v", got, err)
 		}
@@ -148,7 +148,7 @@ func TestBuildAgentRejectsIncompleteOrFailedResults(t *testing.T) {
 			}
 			io.WriteString(w, stream)
 		})
-		_, err := c.BuildAgent(context.Background(), "fixture")
+		_, err := c.buildAgent(context.Background(), "fixture", "fixture")
 		if err == nil || strings.Contains(err.Error(), "SECRET") {
 			t.Fatal(err)
 		}

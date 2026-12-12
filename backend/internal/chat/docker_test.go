@@ -22,6 +22,7 @@ import (
 
 	"github.com/gorilla/websocket"
 	"github.com/rhizomatous/flora/backend/internal/devcontainer"
+	"github.com/rhizomatous/flora/backend/internal/devcontainer/testrepo"
 	"github.com/rhizomatous/flora/backend/internal/docker"
 	"github.com/rhizomatous/flora/backend/internal/provisioning"
 	"github.com/rhizomatous/flora/backend/internal/storage"
@@ -55,7 +56,7 @@ func (a localCheckout) Checkout(ctx context.Context, chat storage.Chat, paths st
 	if err != nil || exit != 0 {
 		return fmt.Errorf("local checkout failed")
 	}
-	if err := a.store.RecordStartingCommit(ctx, chat.ID, "core", strings.TrimSpace(out.String())); err != nil {
+	if err := a.store.RecordStartingCommit(ctx, chat.ID, chat.Configuration.Repositories[0].Name, strings.TrimSpace(out.String())); err != nil {
 		return err
 	}
 	_, err = a.engine.Exec(ctx, id, "0", []string{"sh", "-c", ": > /home/flora/.flora-github.env; touch /var/lib/flora-checkout.ready"}, nil, io.Discard, io.Discard)
@@ -195,7 +196,7 @@ func TestChatDocker(t *testing.T) {
 	}
 	setupCommand := "printf 'setup complete\\n'; echo setup >> /workspace/setup-count; test -f /workspace/sample"
 	if testTypeScript {
-		setupCommand += ` && test "$(id -un)" = flora && sudo -n true &&
+		setupCommand += ` && test "$(id -un)" = flora && sudo -n true && test ! -S /var/run/docker.sock && test "$(repo-tool)" = repo-tool-ok &&
             printf '%s\n' 'const result: number = 6 * 7; console.log("typescript-result " + result)' > proof.ts &&
             tsc proof.ts`
 	}
@@ -203,7 +204,7 @@ func TestChatDocker(t *testing.T) {
 	if testLSP {
 		setupCommand += "; sudo apk add --no-cache go gopls"
 	}
-	project, err := store.CreateProject(ctx, "Offline integration", storage.Configuration{Repositories: []storage.Repository{{Name: "core", URL: "https://github.com/example/core", BaseBranch: "main", Role: "core"}}, SetupCommand: setupCommand})
+	project, err := store.CreateProject(ctx, "Offline integration", storage.Configuration{Repositories: []storage.Repository{{Name: "example/core", URL: "https://github.com/example/core.git", BaseBranch: "main", Role: "core"}}, SetupCommand: setupCommand})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -219,21 +220,24 @@ func TestChatDocker(t *testing.T) {
 	config := os.Getenv("FLORA_CHAT_TEST_DEVCONTAINER")
 	if config != "" {
 		svc.Devcontainers = &devcontainer.Resolver{
-			Read: func(_ context.Context, repo, branch string) ([]byte, error) {
-				if repo != "https://github.com/example/core" || branch != "main" {
-					t.Fatalf("wrong devcontainer source %s %s", repo, branch)
+			Trusted: map[string]bool{"example/core@main": true},
+			Head: func(_ context.Context, repo, branch string) (string, error) {
+				if repo != "example/core" || branch != "main" {
+					t.Fatal(repo, branch)
 				}
-				return []byte(config), nil
+				return strings.Repeat("a", 40), nil
 			},
-			Build: func(ctx context.Context, base string) (string, error) {
-				id, err := engine.BuildAgent(ctx, base)
+			Read:    func(context.Context, string, string) ([]byte, error) { return []byte(config), nil },
+			Archive: func(context.Context, string, string) (io.ReadCloser, error) { return testrepo.Archive(config)() },
+			Build: func(ctx context.Context, key string, data []byte, open func() (io.ReadCloser, error)) (string, error) {
+				id, err := engine.BuildDevcontainer(ctx, key, data, open)
 				if err != nil {
 					message := err.Error()
 					var buildErr *docker.BuildError
 					if errors.As(err, &buildErr) {
 						message = buildErr.Detail
 					}
-					t.Logf("Docker build for %s failed: %.1500q", base, message)
+					t.Logf("Docker build for %s failed: %.1500q", key, message)
 				}
 				return id, err
 			},

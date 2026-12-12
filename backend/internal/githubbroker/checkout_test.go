@@ -285,3 +285,31 @@ func TestOverriddenBranchCheckoutKeepsResolvedBaseOnRetry(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestCheckoutPinnedDevcontainerCommit(t *testing.T) {
+	store, chat, b := fixture(t)
+	a, err := NewAccess(b, execFunc(nil), CheckoutConfig{Host: "github.internal", CACert: "fixture-ca"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo := chat.Configuration.Repositories[0]
+	repo.BuildCommit = strings.Repeat("d", 40)
+	for _, multi := range []bool{false, true} {
+		if multi {
+			chat.Configuration.Repositories = append(chat.Configuration.Repositories, storage.Repository{Name: "other/repo", Role: "extra"})
+		}
+		err := a.checkoutOne(t.Context(), chat, repo, func(script string) (string, error) {
+			if !strings.Contains(script, quote(repo.BuildCommit)) {
+				t.Fatal("missing pinned commit", script)
+			}
+			return strings.Repeat("e", 40), nil
+		})
+		if err == nil || !strings.Contains(err.Error(), "does not match") {
+			t.Fatal(err)
+		}
+	}
+	saved, err := store.Chat(t.Context(), chat.ID)
+	if err != nil || len(saved.StartingCommits) != 0 {
+		t.Fatal("saved checkout from a different revision")
+	}
+}

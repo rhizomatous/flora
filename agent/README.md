@@ -19,34 +19,41 @@ FLORA_PROVISIONING_TEST_IMAGE=flora-agent-test:local \
 
 ## Devcontainers
 
-When you start a chat in a project with one core repository, Flora reads
-`.devcontainer/devcontainer.json` from the selected GitHub branch. If that
-file is absent, it tries `.devcontainer.json` at the repository root.
+[Enable trusted branches](../INSTALL.md#trusted-devcontainers) to build a
+repository's development environment. For a new manual chat with one core
+repository, Flora checks the selected branch against the installation's list.
+It reads `.devcontainer/devcontainer.json` first, then `.devcontainer.json` at
+the repository root if the first file is absent. Extra repositories do not
+participate in the build. Unlisted branches, missing configs, automations and
+projects without exactly one core repository use Flora's default image.
 
-For example, this config gives the chat TypeScript on Debian.
+The repository can specify an image or Dockerfile, a build context and local
+or published Features. For example, this config adds Python to Debian.
 
 ```json
 {
-  "image": "mcr.microsoft.com/devcontainers/typescript-node:22-bookworm"
+  "image": "mcr.microsoft.com/devcontainers/base:bookworm",
+  "features": {
+    "ghcr.io/devcontainers/features/python:1": { "version": "3.12", "installTools": false }
+  }
 }
 ```
 
-Flora recognizes that image and `ubuntu:24.04` at the digests pinned in
-[`config.go`](../backend/internal/devcontainer/config.go). You can specify
-the tag alone or include the matching digest. Comments, trailing commas,
-`name`, `$schema` and `customizations` are accepted. Other properties,
-including Features, Dockerfiles, Compose and lifecycle commands, make the
-config unsupported.
+Flora resolves the branch once. The config, GitHub source archive and first
+checkout use the same commit. The archive excludes Git history and files
+marked `export-ignore`. The unpacked tar stream is limited to 512 MiB.
 
-Missing, invalid and unsupported configs use the installation default.
-So do automations and projects with zero or multiple core repositories.
-A GitHub lookup error or failed build stops chat creation before Flora saves
-the chat. Retrying an existing request reuses its saved image.
+A temporary helper built from `builder/` runs `devcontainer build` with the
+Docker socket. Flora sends it the archive without the GitHub token, project
+environment or chat credentials. Flora then layers the agent runtime onto
+the result using BuildKit. The socket stays out of the chat.
 
-Flora builds the agent with Docker Engine's BuildKit before creating the
-chat. The build uses the files embedded from `agent/image`. Repository
-files, project environment variables and chat credentials stay out of
-the build. New chats can reuse the built image while it remains available.
+Flora manages the user, mounts, startup and setup. It does not apply
+devcontainer runtime settings or run lifecycle commands. Compose and
+`build.options` are rejected. A lookup error, invalid config or failed build
+stops chat creation. Builds have ten minutes to finish. Within a single
+Flora process, chats at the same commit can reuse a local image. Retrying
+a saved request keeps its original image and checkout commit.
 
 ## Agent runtime
 
@@ -67,7 +74,8 @@ discovery. Locally built images use a Docker content ID under the reserved
 the default if a saved image is missing.
 
 Run `bash scripts/check-agent.sh` to exercise the default agent and the pinned
-Ubuntu and Debian TypeScript images. The TypeScript check compiles a program
+Ubuntu and Debian TypeScript images. The TypeScript check builds a repository
+Dockerfile, runs a tool installed by a local Feature, compiles a program
 during setup and runs it through both OpenCode and an interactive terminal.
 The mixed-image check stops Alpine and TypeScript chats, reopens the store
 and verifies that each chat retains its container, workspace and toolchain.
