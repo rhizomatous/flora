@@ -10,6 +10,7 @@ import {
   type ChangeRange,
   type DiffLine,
 } from "../lib/diff";
+import { cn } from "../lib/utils";
 
 // Split the highlighter's text spans at change boundaries while retaining their syntax colors.
 function markChanges(node: ReactNode, ranges: ChangeRange[], kind: string) {
@@ -35,7 +36,11 @@ function markChanges(node: ReactNode, ranges: ChangeRange[], kind: string) {
           <span
             key={cut}
             data-inline-change={kind}
-            className={kind === "add" ? "bg-emerald-500/25" : "bg-red-500/25"}
+            className={cn(
+              // Strengthen the inherited syntax color against the overlapping row and word tints.
+              "text-[color:color-mix(in_srgb,currentColor_75%,var(--foreground))]",
+              kind === "add" ? "bg-emerald-500/25" : "bg-red-500/25",
+            )}
           >
             {text}
           </span>

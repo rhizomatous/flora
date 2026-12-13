@@ -1,4 +1,5 @@
 // oxlint-disable oxc/no-barrel-file -- Public component library entry point.
+export { codePalette } from "./lib/code-palette";
 export { cn } from "./lib/utils";
 export * from "./components/accordion";
 export * from "./components/alert-dialog";
