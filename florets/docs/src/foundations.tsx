@@ -3,6 +3,12 @@ import type { ReactNode } from "react";
 import {
   ButtonLink,
   Card,
+  CodeBlock,
+  CodeBlockContent,
+  CodeBlockHeader,
+  CodeBlockLine,
+  CodeBlockTitle,
+  Diff,
   Input,
   Popover,
   PopoverTrigger,
@@ -15,6 +21,7 @@ import {
   Text,
   Wordmark,
 } from "@flora/florets";
+import { useHighlightedCode } from "@flora/florets/hooks/use-highlighted-code";
 
 import { CodeExample } from "./code-example";
 
@@ -34,6 +41,23 @@ function Demo({ children }: { children: ReactNode }) {
     <div className="flex min-h-56 flex-wrap items-center justify-center gap-8 rounded-xl border p-8">
       {children}
     </div>
+  );
+}
+
+function CodeSample({ title, language, code }: { title: string; language: string; code: string }) {
+  const lines = useHighlightedCode(code, language);
+  return (
+    <CodeBlock size="sm">
+      <CodeBlockHeader>
+        <CodeBlockTitle>{title}</CodeBlockTitle>
+      </CodeBlockHeader>
+      <CodeBlockContent aria-label={title} lineNumbers={language !== "ansi"} wrap>
+        {lines.map((line, index) => (
+          // oxlint-disable-next-line react/no-array-index-key -- Line numbers identify positions in the fixed examples.
+          <CodeBlockLine key={index}>{line}</CodeBlockLine>
+        ))}
+      </CodeBlockContent>
+    </CodeBlock>
   );
 }
 
@@ -159,6 +183,55 @@ export function FoundationPage({ id }: { id: string }) {
                 '<div className="rounded-lg border border-border bg-muted p-4 text-muted-foreground">\n  Supporting information\n</div>'
               }
             />
+          </Section>
+          <Section id="code-palette" title="Code palette">
+            <p>
+              Files, diffs, chat code blocks and shells share a palette. Import{" "}
+              <code>codePalette</code> from <code>@flora/florets</code> and use{" "}
+              <code>codePalette(mode).ansi</code> for terminal colors.
+            </p>
+            <div className="grid min-w-0 grid-cols-1 gap-3">
+              <CodeSample
+                title="title.ts"
+                language="ts"
+                code={`// Default title for blank chats.
+function chatTitle(title: string) {
+  const name = title.trim();
+  return name || "New chat";
+}`}
+              />
+              <CodeSample
+                title="title.py"
+                language="python"
+                code={`def chat_title(title: str) -> str:
+    name = title.strip()
+    return name or "New chat"`}
+              />
+              <CodeBlock size="sm">
+                <CodeBlockHeader>
+                  <CodeBlockTitle>Changes to title.ts</CodeBlockTitle>
+                </CodeBlockHeader>
+                <div className="py-3">
+                  <Diff
+                    path="title.ts"
+                    patch={`@@ -1,5 +1,5 @@
+ // Default title for blank chats.
+ function chatTitle(title: string) {
+   const name = title.trim();
+-  return name || "Untitled";
++  return name || "New chat";
+ }`}
+                  />
+                </div>
+              </CodeBlock>
+              <CodeSample
+                title="Terminal"
+                language="ansi"
+                code={`\u001B[34m/workspace\u001B[0m \u001B[32m$ git\u001B[0m status \u001B[36m--short\u001B[0m
+\u001B[32mA\u001B[0m  title.py
+ \u001B[31mM\u001B[0m title.ts`}
+              />
+            </div>
           </Section>
           <Section id="surfaces" title="Surface roles">
             <p>
