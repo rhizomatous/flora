@@ -22,7 +22,7 @@ import (
 )
 
 // newShellBrowserInstance uses the real provisioner and a local pinned agent
-// image. It seeds only a project and account; shell input and output are live.
+// image. It opens a configured chat with live shell input and output.
 func newShellBrowserInstance() (_ *BrowserInstance, err error) {
 	image := os.Getenv("FLORA_SHELL_PREVIEW_IMAGE")
 	if image == "" {
@@ -72,6 +72,12 @@ func newShellBrowserInstance() (_ *BrowserInstance, err error) {
 	}
 	project, err := store.CreateProject(ctx, "Shell preview", storage.Configuration{Repositories: []storage.Repository{{Name: "preview/workspace", URL: "https://github.com/example/workspace", BaseBranch: "main", Role: "core"}}})
 	if err != nil {
+		return nil, err
+	}
+	if err = store.SaveCredentials(ctx, storage.Credentials{Provider: "anthropic", Model: "model", ProviderKey: "provider-test-secret", GitHubToken: "github_pat_test-secret"}); err != nil {
+		return nil, err
+	}
+	if err = store.SaveOnboarding(ctx, storage.Onboarding{Step: "project", Completed: true, ProjectID: project.ID}); err != nil {
 		return nil, err
 	}
 	digest, harness := manager.Identity()
