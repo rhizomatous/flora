@@ -12,6 +12,11 @@
     "@simplewebauthn/browser": "^14.0.0",
     "@xterm/addon-fit": "0.11.0",
     "@xterm/xterm": "6.0.0",
+    "prosemirror-history": "1.5.3",
+    "prosemirror-keymap": "1.2.3",
+    "prosemirror-model": "1.25.13",
+    "prosemirror-state": "1.4.4",
+    "prosemirror-view": "1.44.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "zod": "4.6.7"

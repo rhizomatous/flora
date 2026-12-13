@@ -346,7 +346,6 @@ export function Chats({
           },
         });
         form.reset();
-        saveDraft(id, "");
         setDetail(await request(detailSchema, chatPath));
       }
       forgetIdentity(scope);
@@ -974,22 +973,6 @@ function ChatDetail({
   );
 }
 
-function saveDraft(id: string, value: string) {
-  try {
-    sessionStorage.setItem(`flora-draft:${id}`, value);
-  } catch {
-    /* Drafting still works when browser storage is unavailable. */
-  }
-}
-
-function readDraft(id: string) {
-  try {
-    return sessionStorage.getItem(`flora-draft:${id}`) ?? "";
-  } catch {
-    return "";
-  }
-}
-
 function FollowUpComposer({
   execution,
   executionRevision,
@@ -1017,7 +1000,6 @@ function FollowUpComposer({
   onSend: (event: React.SubmitEvent<HTMLFormElement>) => void;
   onControl: (action: "interrupt" | "stop") => void;
 }) {
-  const [draft, setDraft] = useState(() => readDraft(id));
   const sendLabel = stopped ? "Resume" : "Send message";
   const canSend = !busy && !activeTurn && !blocked;
 
@@ -1031,9 +1013,6 @@ function FollowUpComposer({
         }
         onSend(event);
       }}
-      onReset={() => {
-        setDraft("");
-      }}
     >
       <Composer
         execution={execution}
@@ -1043,11 +1022,6 @@ function FollowUpComposer({
         projectID={projectID}
         draftScope={`chat:${id}`}
         label="Follow-up"
-        message={draft}
-        onChange={(value) => {
-          setDraft(value);
-          saveDraft(id, value);
-        }}
         disabled={busy || blocked}
         canSend={canSend}
         sendLabel={blocked ? "Continuation unavailable" : sendLabel}

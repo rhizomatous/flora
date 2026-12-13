@@ -51,7 +51,7 @@ for (const width of [1440, 390]) {
     if (!bounds) throw new Error("Missing chat tab");
     expect(bounds.width).toBeGreaterThan(100);
     await chatTab.click();
-    await expect(draft).toHaveValue("Keep this breadcrumb navigation draft");
+    await expect(draft).toHaveText("Keep this breadcrumb navigation draft");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   });
 }

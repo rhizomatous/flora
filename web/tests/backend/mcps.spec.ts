@@ -83,5 +83,5 @@ test("chat settings retains environment editing and MCP navigation", async ({ pa
   await page.getByRole("menuitem", { name: "MCP servers", exact: true }).click();
   await expect(page.getByRole("heading", { name: "MCP servers", exact: true })).toBeFocused();
   await page.goto("/#chats/new");
-  await expect(page.getByLabel("Message", { exact: true })).toHaveValue("Keep this draft");
+  await expect(page.getByLabel("Message", { exact: true })).toHaveText("Keep this draft");
 });

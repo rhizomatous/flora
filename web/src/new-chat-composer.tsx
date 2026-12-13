@@ -93,13 +93,6 @@ export function NewChatComposer({
   busy: boolean;
   onSend: (event: SubmitEvent<HTMLFormElement>) => void;
 }) {
-  const [message, setMessage] = useState(() => {
-    try {
-      return sessionStorage.getItem(`flora-draft:new:${selectedProject?.id ?? ""}`) ?? "";
-    } catch {
-      return "";
-    }
-  });
   const [environmentOpen, setEnvironmentOpen] = useState(false);
   const settingsButton = useRef<HTMLButtonElement>(null);
   const scope = selectedProject?.id ?? "";
@@ -118,14 +111,8 @@ export function NewChatComposer({
     <form
       onSubmit={onSend}
       onReset={() => {
-        setMessage("");
         setEnvironment([]);
         environmentDrafts.delete(scope);
-        try {
-          sessionStorage.removeItem(`flora-draft:new:${selectedProject?.id ?? ""}`);
-        } catch {
-          // Storage may be disabled.
-        }
       }}
       className="chat-composer new-chat-composer"
     >
@@ -240,15 +227,6 @@ export function NewChatComposer({
       <Composer
         id="new-chat-message"
         label="Message"
-        message={message}
-        onChange={(value) => {
-          setMessage(value);
-          try {
-            sessionStorage.setItem(`flora-draft:new:${selectedProject?.id ?? ""}`, value);
-          } catch {
-            // Storage may be disabled.
-          }
-        }}
         draftScope={`new:${selectedProject?.id ?? ""}`}
         projectID={selectedProject?.id ?? ""}
         disabled={busy}

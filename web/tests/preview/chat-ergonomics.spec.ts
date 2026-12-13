@@ -14,11 +14,11 @@ test("chat drafts, activity, and responsive layout", async ({ page }) => {
   await expect(draft).toBeEnabled();
   await draft.fill("Keep this draft");
   await draft.press("Enter");
-  await expect(draft).toHaveValue("Keep this draft");
+  await expect(draft).toHaveText("Keep this draft");
   await draft.press("Shift+Enter");
-  await expect(draft).toHaveValue("Keep this draft\n");
+  await expect(draft).toHaveText(/^Keep this draft\n$/u);
   await page.reload();
-  await expect(draft).toHaveValue("Keep this draft\n");
+  await expect(draft).toHaveText(/^Keep this draft\n$/u);
   const menu = await page.getByRole("button", { name: "Menu", exact: true }).boundingBox();
   const heading = await page
     .getByRole("heading", { name: "Check the project setup", exact: true })
@@ -35,7 +35,7 @@ test("chat drafts, activity, and responsive layout", async ({ page }) => {
   await page.request.post("/__preview/control?action=pause");
   await page.reload();
   await expect(page.getByLabel("Current activity")).toBeVisible();
-  await expect(draft).toHaveValue("Keep this draft\n");
+  await expect(draft).toHaveText(/^Keep this draft\n$/u);
   await page.request.post("/__preview/control?action=play");
   await expect(page.getByLabel("Current activity")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Worked for/ }).first()).toHaveAttribute(
@@ -43,7 +43,7 @@ test("chat drafts, activity, and responsive layout", async ({ page }) => {
     "false",
   );
   await page.goto(`/#chats/${await publicChatID(page, "completed")}`);
-  await expect(draft).toHaveValue("");
+  await expect(draft).toHaveText("");
   await page.locator('[data-slot="markdown"]').waitFor();
   const summary = page.getByRole("button", { name: /Worked for/ }).first();
   await summary.scrollIntoViewIfNeeded();
@@ -57,7 +57,7 @@ test("chat drafts, activity, and responsive layout", async ({ page }) => {
   await draft.fill("Retain on failure");
   await draft.press("Enter");
   await expect(page.getByRole("alert")).toContainText("Try again");
-  await expect(draft).toHaveValue("Retain on failure");
+  await expect(draft).toHaveText("Retain on failure");
   await page.unroute("**/api/chats/completed/messages");
   await page.route("**/api/chats/completed/messages", (route) =>
     route.fulfill({
@@ -75,11 +75,11 @@ test("chat drafts, activity, and responsive layout", async ({ page }) => {
     }),
   );
   await draft.press("Enter");
-  await expect(draft).toHaveValue("");
+  await expect(draft).toHaveText("");
   await page.reload();
-  await expect(draft).toHaveValue("");
+  await expect(draft).toHaveText("");
   await page.goto(`/#chats/${await publicChatID(page, "working")}`);
-  await expect(draft).toHaveValue("Keep this draft\n");
+  await expect(draft).toHaveText(/^Keep this draft\n$/u);
   await page.goto(`/#chats/${await publicChatID(page, "recovery")}`);
   await expect(page.getByRole("button", { name: /1 failed/ })).toHaveAttribute(
     "aria-expanded",
@@ -164,7 +164,7 @@ test("shared composer stays compact and preserves drafts", async ({ page }) => {
       page.getByRole("menuitem", { name: "Upload attachment", exact: true }),
     ).toBeEnabled();
     await page.keyboard.press("Escape");
-    await expect(followUp).toHaveValue("Draft a follow-up");
+    await expect(followUp).toHaveText("Draft a follow-up");
     await page.getByRole("button", { name: "Machine", exact: true }).click();
     await expect(page.getByRole("menu").getByText("Machine", { exact: true })).toBeVisible();
     await page.keyboard.press("Escape");
@@ -174,7 +174,7 @@ test("shared composer stays compact and preserves drafts", async ({ page }) => {
     await expect(
       page.getByRole("button", { name: "Linked pull requests (0)", exact: true }),
     ).toHaveCount(0);
-    await expect(followUp).toHaveValue("Draft a follow-up");
+    await expect(followUp).toHaveText("Draft a follow-up");
   }
   assert.deepEqual(errors, []);
 });

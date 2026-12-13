@@ -1,16 +1,14 @@
-import type { KeyboardEvent } from "react";
-
 export type AutocompleteState = { open: boolean; listID: string; activeID: string | undefined };
 
 /** Safari can report the Enter ending composition after isComposing becomes false. */
-export function composingKey(event: KeyboardEvent<HTMLElement>) {
+export function composingKey(event: KeyboardEvent) {
   // oxlint-disable-next-line typescript/no-deprecated -- Safari's composition-ending Enter still uses 229.
-  return event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229;
+  return event.isComposing || event.keyCode === 229;
 }
 
-/** Both composer pickers keep typing focus in the textarea while navigating choices. */
+/** Both composer pickers keep typing focus in the editor while navigating choices. */
 export function autocompleteKey(
-  event: KeyboardEvent<HTMLElement>,
+  event: KeyboardEvent,
   actions: {
     move: (delta: number) => void;
     close: () => void;

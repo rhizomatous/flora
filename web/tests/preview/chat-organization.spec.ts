@@ -97,7 +97,7 @@ test("organize chats across header, sidebar, search, archive, reload, and restor
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.waitForResponse((response) => response.url().includes("/api/notifications"));
   await expect(page.getByRole("heading", { name: "Release checklist", exact: true })).toBeVisible();
-  await expect(draft).toHaveValue("Keep this draft while organizing");
+  await expect(draft).toHaveText("Keep this draft while organizing");
   await expect(nav.getByRole("link", { name: /Release checklist/ })).toHaveCount(1);
   state.staleFeed = false;
   await actions.click();
@@ -113,7 +113,7 @@ test("organize chats across header, sidebar, search, archive, reload, and restor
   await expect(page.getByText("Chat archived", { exact: true })).toBeVisible();
   await expect(nav.getByRole("link", { name: /Release checklist/ })).toHaveCount(0);
   await expect(page.getByRole("status").filter({ hasText: "Archived chat" })).toBeVisible();
-  await expect(draft).toHaveValue("Keep this draft while organizing");
+  await expect(draft).toHaveText("Keep this draft while organizing");
   await page.reload();
   await page.getByRole("button", { name: "Hide controls", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Release checklist", exact: true })).toBeVisible();

@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -58,7 +57,7 @@ func (s *Store) AcceptMessageWithCommand(ctx context.Context, chatID, requestID,
 				Selection *Execution `json:"selection"`
 			}
 			_ = json.Unmarshal(m.Payload, &saved)
-			if !slices.Equal(References(m.Payload), references) || selectionJSON(saved.Selection) != selectionJSON(selection) || m.Text != text || !sameAttachmentIDs(attachmentIDs(m.Payload), attachments) {
+			if ReferencesJSON(References(m.Payload)) != ReferencesJSON(references) || selectionJSON(saved.Selection) != selectionJSON(selection) || m.Text != text || !sameAttachmentIDs(attachmentIDs(m.Payload), attachments) {
 				return ErrConflict
 			}
 			a = Acceptance{Message: m, Duplicate: true}
@@ -99,7 +98,7 @@ func (s *Store) AcceptMessageWithCommand(ctx context.Context, chatID, requestID,
 		if err := json.Unmarshal([]byte(config), &configuration); err != nil {
 			return err
 		}
-		if err := validateReferences(ctx, tx, configuration, chatID, references); err != nil {
+		if err := validateReferences(ctx, tx, configuration, chatID, text, references); err != nil {
 			return err
 		}
 		// Insert the message before binding its foreign-key attachment references.

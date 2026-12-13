@@ -25,10 +25,10 @@ test("branch overrides keep drafts, defaults, and creation retries", async ({ pa
   await expect(trigger).toBeFocused();
   await page.getByRole("button", { name: "Start chat", exact: true }).click();
   await page.getByRole("alert").filter({ hasText: "Base branch was not found" }).waitFor();
-  await expect(draft).toHaveValue("Fix the release branch regression");
+  await expect(draft).toHaveText("Fix the release branch regression");
   await expect(trigger).toHaveAccessibleName("Base branches: deleted");
   await page.reload();
-  await expect(draft).toHaveValue("Fix the release branch regression");
+  await expect(draft).toHaveText("Fix the release branch regression");
   await expect(trigger).toHaveAccessibleName("Base branches: deleted");
 
   await page.request.post(`${backend.url}/__fixture/github?unavailable=true`);
@@ -63,12 +63,12 @@ test("branch overrides keep drafts, defaults, and creation retries", async ({ pa
   await page.request.post(`${backend.url}/__fixture/github?unavailable=true`);
   await page.getByRole("button", { name: "Start chat", exact: true }).click();
   await page.getByRole("alert").filter({ hasText: "GitHub validation is unavailable" }).waitFor();
-  await expect(draft).toHaveValue("Work across repositories");
+  await expect(draft).toHaveText("Work across repositories");
   await page.request.post(`${backend.url}/__fixture/github?unavailable=false`);
 
   await page.getByRole("button", { name: "Project: Flora workspace", exact: true }).click();
   await page.getByRole("menuitem", { name: "Flora", exact: true }).click();
-  await expect(draft).toHaveValue("Fix the release branch regression");
+  await expect(draft).toHaveText("Fix the release branch regression");
   await expect(trigger).toHaveAccessibleName("Base branches: release/stable");
   await assertFitsPhone(page);
   await trigger.click();
@@ -89,7 +89,7 @@ test("branch overrides keep drafts, defaults, and creation retries", async ({ pa
   });
   await page.getByRole("button", { name: "Start chat", exact: true }).click();
   await page.getByRole("alert").waitFor();
-  await expect(draft).toHaveValue("Fix the release branch regression");
+  await expect(draft).toHaveText("Fix the release branch regression");
   await page.unroute("**/api/projects/*/chats");
   await page.request.post(`${backend.url}/__fixture/github?unavailable=true`);
   await page.getByRole("button", { name: "Start chat", exact: true }).click();

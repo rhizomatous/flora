@@ -50,10 +50,10 @@ test("attachments survive reload and an uncertain acceptance, and reopen after s
   await page.getByLabel("Choose attachments", { exact: true }).setInputFiles({ name: "followup.txt", mimeType: "text/plain", buffer: Buffer.from("Keep keyboard support") });
   await expect(page.getByRole("link", { name: "Open followup.txt", exact: true })).toBeVisible();
   await page.reload();
-  await expect(page.getByLabel("Follow-up", { exact: true })).toHaveValue("Use these additional requirements");
+  await expect(page.getByLabel("Follow-up", { exact: true })).toHaveText("Use these additional requirements");
   await page.getByRole("button", { name: "Send message", exact: true }).click();
   await expect(page.getByText("Saved response 2", { exact: true })).toBeVisible();
-  await expect(page.getByLabel("Follow-up", { exact: true })).toHaveValue("");
+  await expect(page.getByLabel("Follow-up", { exact: true })).toHaveText("");
   await expect(page.getByLabel("Draft attachments", { exact: true })).toHaveCount(0);
   const savedURL = await conversation.getByRole("link", { name: "Open screenshot.png", exact: true }).getAttribute("href");
   expect(savedURL).toBeTruthy();
@@ -107,7 +107,7 @@ test("failed uploads retry, cancellation removes files, and invalid content bloc
   await page.evaluate(() => {
     const data = new DataTransfer();
     data.items.add(new File(["dropped requirements"], "dropped.txt", { type: "text/plain" }));
-    document.querySelector("#new-chat-message")?.closest('[data-slot="input-group"]')?.dispatchEvent(new DragEvent("drop", { dataTransfer: data, bubbles: true, cancelable: true }));
+    document.querySelector("#new-chat-message")?.dispatchEvent(new DragEvent("drop", { dataTransfer: data, bubbles: true, cancelable: true }));
   });
   await expect(page.getByRole("link", { name: "Open dropped.txt", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Start chat", exact: true })).toBeEnabled();
@@ -126,5 +126,5 @@ test("unsupported model content is reported before submission", async ({ page })
   await expect(page.getByRole("button", { name: "Start chat", exact: true })).toBeDisabled();
   await page.getByRole("button", { name: "Remove spec.pdf", exact: true }).click();
   await expect(page.getByRole("button", { name: "Start chat", exact: true })).toBeEnabled();
-  await expect(page.getByLabel("Message", { exact: true })).toHaveValue("Use this document");
+  await expect(page.getByLabel("Message", { exact: true })).toHaveText("Use this document");
 });

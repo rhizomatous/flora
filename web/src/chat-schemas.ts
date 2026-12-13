@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { automationRunSchema } from "./automation-schemas";
-import { referenceSchema } from "./context-schema";
+import { messageReferenceSchema } from "./context-schema";
 import { executionSchema } from "./execution-schema";
 import { pullSummarySchema } from "./pull-schemas";
 
@@ -99,7 +99,7 @@ export type Part = z.infer<typeof partSchema>;
 const messageInfoSchema = z.object({ error: z.unknown().optional() });
 const payloadSchema = z.object({
   command: z.object({ name: z.string(), arguments: z.string(), messageID: z.string() }).optional(),
-  references: z.array(referenceSchema).optional(),
+  references: z.array(messageReferenceSchema).optional(),
   parts: z.array(partSchema).default([]),
   info: messageInfoSchema.optional(),
 });

@@ -41,7 +41,7 @@ test("linked PRs appear in the sidebar, hover cards, and composer", async ({ pag
   await expect(dialog.getByRole("link").first()).toHaveAttribute("target", "_blank");
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();
-  await expect(draft).toHaveValue("Keep this draft");
+  await expect(draft).toHaveText("Keep this draft");
   await page.setViewportSize({ width: 390, height: 844 });
   await trigger.click();
   await expect(dialog.getByRole("link", { name: /example\/fieldnotes #19 Open/ })).toBeVisible();
@@ -134,5 +134,5 @@ test("PR navigation uses the loaded chat when the notification feed is unavailab
     .click();
   await expect(page.getByRole("tab", { name: /#19/ })).toBeVisible();
   await expect(page).toHaveURL(`/#chats/${id}`);
-  await expect(page.getByLabel("Follow-up", { exact: true })).toHaveValue("Keep this draft");
+  await expect(page.getByLabel("Follow-up", { exact: true })).toHaveText("Keep this draft");
 });

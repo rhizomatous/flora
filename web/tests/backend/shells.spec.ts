@@ -35,7 +35,7 @@ test("real shell reconnect, resize, exit and tab navigation", async ({ page, bac
   await input.press("Shift+Tab");
   await expect(page.getByRole("tab", { name: "workspace", exact: true })).toBeFocused();
   await page.getByRole("tab", { name: "Explore the workspace", exact: true }).click();
-  await expect(draft).toHaveValue("Keep my draft while I inspect the workspace");
+  await expect(draft).toHaveText("Keep my draft while I inspect the workspace");
   await page.getByRole("tab", { name: "workspace", exact: true }).click();
   await page.setViewportSize({ width: 375, height: 812 });
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -58,7 +58,7 @@ test("real shell reconnect, resize, exit and tab navigation", async ({ page, bac
   await expect(terminal.getByRole("button", { name: "New shell", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Close workspace", exact: true }).click();
   await expect(page.getByRole("tab", { name: "workspace", exact: true })).toHaveCount(0);
-  await expect(draft).toHaveValue("Keep my draft while I inspect the workspace");
+  await expect(draft).toHaveText("Keep my draft while I inspect the workspace");
   expect(errors).toEqual([]);
 });
 

@@ -22,7 +22,7 @@ test("a failed model save preserves the choice and unsent message", async ({ pag
   await expect(page.getByText("Cannot save this model right now.", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Model: Claude Haiku 4.5", exact: true })).toBeEnabled();
   await expect(page.getByRole("button", { name: "Resume", exact: true })).toBeEnabled();
-  await expect(page.getByLabel("Follow-up", { exact: true })).toHaveValue("Keep this message");
+  await expect(page.getByLabel("Follow-up", { exact: true })).toHaveText("Keep this message");
 });
 
 test("one saved chat model applies before sending and survives a fresh browser session", async ({ page, backend, browser }, testInfo) => {
@@ -44,7 +44,7 @@ test("one saved chat model applies before sending and survives a fresh browser s
   await expect(page.locator(".sidebar-chat-preview").getByRole("img", { name: label, exact: true })).toHaveText("Claude Sonnet 4.6");
   await page.reload();
   await expect(page.getByRole("button", { name: "Model: Claude Sonnet 4.6", exact: true })).toBeVisible();
-  await expect(page.getByLabel("Follow-up", { exact: true })).toHaveValue("Keep this follow-up draft");
+  await expect(page.getByLabel("Follow-up", { exact: true })).toHaveText("Keep this follow-up draft");
   await title.focus();
   await expect(summary.getByRole("img", { name: label, exact: true })).toHaveText("Claude Sonnet 4.6");
   const detail = await (await page.request.get(`/api/chats/${backend.chatID}`)).json();

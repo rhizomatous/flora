@@ -1,12 +1,6 @@
 .chat-composer {
-  --composer-surface: var(--surface-panel);
-  --composer-border: var(--border);
   width: 100%;
   container-type: inline-size;
-}
-.dark .chat-composer {
-  --composer-surface: var(--surface-panel);
-  --composer-border: var(--border);
 }
 .composer-topbar {
   display: flex;
@@ -19,39 +13,46 @@
   padding-inline: 4px;
 }
 .composer-box {
-  border: 1px solid var(--composer-border);
   border-radius: 9px;
-  background: var(--composer-surface);
-  box-shadow: 0 12px 24px #00000012;
-}
-.composer-box:has(:disabled) {
-  opacity: 1;
-  background: var(--composer-surface);
-}
-.dark .composer-box {
-  background: var(--composer-surface);
-}
-.composer-box:has(textarea:focus-visible) {
-  border-color: var(--composer-border);
   box-shadow: 0 12px 24px #00000012;
 }
 .composer-textarea {
+  position: relative;
+  overflow-y: auto;
+  white-space: break-spaces;
+  overflow-wrap: anywhere;
+  cursor: text;
+  outline: none;
   min-height: 80px;
   max-height: 320px;
   padding: 15px 15px 9px;
   font-size: 14px;
   line-height: 1.5;
 }
-.composer-textarea:focus-visible {
-  outline: none;
-  box-shadow: none;
+.composer-textarea[data-placeholder]::before {
+  content: attr(data-placeholder);
+  position: absolute;
+  inset-inline: 14px;
+  color: var(--muted-foreground);
+  pointer-events: none;
 }
-.composer-textarea::placeholder {
-  color: #777;
+.inline-reference {
+  vertical-align: bottom;
+  line-height: inherit;
 }
-.dark .composer-textarea::placeholder {
-  color: #646464;
+.inline-reference > span {
+  gap: 4px;
 }
+.composer-reference.ProseMirror-selectednode > .inline-reference {
+  background: var(--color-blue-500);
+  color: white;
+}
+.composer-textarea img.ProseMirror-separator {
+  display: inline !important;
+  border: 0;
+  margin: 0;
+}
+
 .composer-bottom-bar {
   gap: 4px;
   padding: 0 8px 6px;
@@ -143,9 +144,9 @@
   flex-wrap: nowrap;
   gap: 8px;
   padding: 5px 6px;
-  border-color: var(--composer-border);
+  border-color: var(--border);
   border-radius: 8px;
-  background: var(--composer-surface);
+  background: var(--surface-panel);
   box-shadow: 0 1px 2px #00000030;
 }
 .composer-attachment [data-slot="attachment-media"] {
@@ -170,9 +171,6 @@
   padding-top: 4px;
 }
 
-.follow-up-composer .composer-textarea::placeholder {
-  color: var(--muted-foreground);
-}
 .chat-composer .composer-send {
   width: 28px !important;
   height: 28px !important;

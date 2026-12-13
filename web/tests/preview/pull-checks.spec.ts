@@ -79,7 +79,7 @@ test("selected PR overview matches the compact chat and flat checks layout", asy
     await page.screenshot({ path: `${screenshotDir}/checks-mobile-list.png` });
   }
   await side.getByRole("button", { name: "Close side panel", exact: true }).click();
-  await expect(draft).toHaveValue("Keep my draft while checking CI");
+  await expect(draft).toHaveText("Keep my draft while checking CI");
   await page.setViewportSize({ width: 1440, height: 1050 });
   await page.getByRole("button", { name: "Linked pull requests (2)", exact: true }).click();
   await page
@@ -114,7 +114,7 @@ test("selected PR overview matches the compact chat and flat checks layout", asy
   await side.getByRole("button", { name: "Close PR #19", exact: true }).click();
   await expect(side.getByRole("tab", { name: "Overview", exact: true })).toBeFocused();
   await side.getByRole("button", { name: "Close side panel", exact: true }).click();
-  await expect(draft).toHaveValue("Keep my draft while checking CI");
+  await expect(draft).toHaveText("Keep my draft while checking CI");
   // Restore the default fixture for the other preview scenarios.
   await page.request.post("/__preview/checks?chat=pagination&state=saved");
 });

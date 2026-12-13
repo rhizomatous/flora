@@ -38,7 +38,8 @@ import {
 
 import { AttachmentPreview } from "./attachment-preview";
 import { type Message, type Part, toolDisplayInputSchema } from "./chat-schemas";
-import { SentContextReferences } from "./context-reference";
+import { InlineReference, SentContextReferences } from "./context-reference";
+import { splitMessage } from "./context-schema";
 import { ChangeCounts } from "./diff-files";
 import { PullEventCard } from "./pull-links";
 import type { Pull } from "./pull-schemas";
@@ -103,6 +104,10 @@ export function ConversationMessage({
       .filter((part) => part.type === "text")
       .map((part) => part.text ?? "")
       .join("\n\n") || m.Text;
+  const references = m.Payload.references ?? [];
+  const context = splitMessage(m.Text, references);
+  const inline = context.separate.length < references.length;
+  const messageParts = parts.length > 0 ? parts : [{ type: "text", text: m.Text }];
   async function copy() {
     try {
       await navigator.clipboard.writeText(copyText);
@@ -122,12 +127,22 @@ export function ConversationMessage({
           {(parts.length > 0 || m.Text !== "") && (
             <Bubble variant={m.Role === "user" ? "muted" : "ghost"}>
               <BubbleContent className="chat-message-body space-y-2.5 text-sm leading-5">
-                {parts.length > 0 ? (
-                  parts.map((part, index) => (
+                {messageParts.map((part, index) =>
+                  inline && part.type === "text" && part.text === m.Text ? (
+                    <div key={part.id ?? index} className="whitespace-pre-wrap">
+                      {context.parts.map((item) =>
+                        typeof item === "string" ? (
+                          item
+                        ) : (
+                          <span key={item.offset} aria-label="Sent context">
+                            <InlineReference reference={item.reference} />
+                          </span>
+                        ),
+                      )}
+                    </div>
+                  ) : (
                     <MessagePart key={part.id ?? index} part={part} user={m.Role === "user"} />
-                  ))
-                ) : (
-                  <MessagePart part={{ type: "text", text: m.Text }} user={m.Role === "user"} />
+                  ),
                 )}
               </BubbleContent>
             </Bubble>
@@ -137,9 +152,7 @@ export function ConversationMessage({
               Command /{m.Payload.command.name}
             </span>
           )}
-          {m.Payload.references && m.Payload.references.length > 0 && (
-            <SentContextReferences references={m.Payload.references} />
-          )}
+          {context.separate.length > 0 && <SentContextReferences references={context.separate} />}
           {pullEvents?.map(({ pull, opened }) => (
             <PullEventCard key={pull.url} pull={pull} opened={opened} />
           ))}

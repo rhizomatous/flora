@@ -46,7 +46,7 @@ test("chat overrides, project scope, imports and frozen secrets",async({page,req
   await dialog.getByLabel("Value",{exact:true}).fill("chat");
   await dialog.getByRole("button",{name:"Save changes",exact:true}).click();
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByLabel("Message",{exact:true})).toHaveValue("Check environment delivery");
+  await expect(page.getByLabel("Message",{exact:true})).toHaveText("Check environment delivery");
   dialog=await openEnvironment(page);
   await dialog.getByRole("button",{name:"Variables",exact:true}).click();
   await dialog.getByRole("button",{name:"Edit SERVICE_TOKEN",exact:true}).click();

@@ -47,6 +47,14 @@ export function ContextReferenceLabel({ reference }: { reference: ContextReferen
   );
 }
 
+export function InlineReference({ reference }: { reference: ContextReference }) {
+  return (
+    <span className="inline-reference inline-flex max-w-full items-center rounded-sm font-medium text-blue-700 dark:text-blue-400">
+      <ContextReferenceLabel reference={reference} />
+    </span>
+  );
+}
+
 export function SentContextReferences({ references }: { references: ContextReference[] }) {
   return (
     <div

@@ -16,6 +16,6 @@ for (const width of [1440, 390]) {
     if (width < 768) await page.keyboard.press("Escape");
     await expect(composer).toBeVisible();
     await composer.fill("Review the workspace");
-    await expect(composer).toHaveValue("Review the workspace");
+    await expect(composer).toHaveText("Review the workspace");
   });
 }
