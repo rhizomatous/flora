@@ -57,6 +57,7 @@ function App() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const loggingOut = useRef(false);
+  const latestLoad = useRef(0);
   const [path, setPath] = useState(currentPath);
   const ready =
     status?.authenticated === true && !status.recoveryAuthorized && settings !== undefined;
@@ -79,34 +80,40 @@ function App() {
 
   const notifications = useNotifications(ready, settings?.preferences.sound === true, onExpired);
 
-  async function refresh() {
-    const next = await request(statusSchema, "auth/status");
-    setStatus(next);
-    if (next.authenticated && !next.recoveryAuthorized) {
-      const [savedSettings, progress] = await Promise.all([
-        request(settingsSchema, "settings"),
-        request(onboardingSchema, "onboarding"),
-      ]);
-      setSettings(savedSettings);
-      setOnboarding(progress);
-      if (progress.started && !progress.completed && !currentPath().startsWith("onboarding/")) {
-        window.location.hash = `onboarding/${progress.step}`;
-      }
-    } else {
-      setSettings(undefined);
-      setOnboarding(undefined);
-    }
-  }
-  async function load() {
+  async function load(exchange?: Promise<string>) {
+    // Opening a setup or recovery link can replace a sign-in that is still loading.
+    const id = ++latestLoad.current;
     try {
-      const setupError = await setupExchange;
-      if (setupError !== "") setError(setupError);
-      await refresh();
+      const setupError = await exchange;
+      if (id !== latestLoad.current) return;
+      if (setupError !== undefined && setupError !== "") setError(setupError);
+      const next = await request(statusSchema, "auth/status");
+      if (id !== latestLoad.current) return;
+      if (next.authenticated && !next.recoveryAuthorized) {
+        const [savedSettings, progress] = await Promise.all([
+          request(settingsSchema, "settings"),
+          request(onboardingSchema, "onboarding"),
+        ]);
+        if (id !== latestLoad.current) return;
+        setSettings(savedSettings);
+        setOnboarding(progress);
+        if (progress.started && !progress.completed && !currentPath().startsWith("onboarding/")) {
+          window.location.hash = `onboarding/${progress.step}`;
+        }
+      } else {
+        setSettings(undefined);
+        setOnboarding(undefined);
+      }
+      // Keep the busy account form mounted until the destination can render.
+      setStatus(next);
     } catch (e) {
+      if (id !== latestLoad.current) return;
+      // Retry loading the workspace without asking for credentials again.
+      setStatus(undefined);
       setError(errorMessage(e, "Could not load Flora."));
     }
   }
-  const loadOnMount = useEffectEvent(load);
+  const loadOnMount = useEffectEvent(() => load(setupExchange));
   useEffect(() => {
     const changed = () => {
       if (
@@ -221,7 +228,7 @@ function App() {
           status={status}
           busy={busy}
           run={run}
-          onLogin={refresh}
+          onLogin={load}
         />
       </FirstRunLayout>
     );
