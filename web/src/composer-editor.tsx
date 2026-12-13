@@ -1,7 +1,7 @@
 import type { Node } from "prosemirror-model";
 import { EditorView } from "prosemirror-view";
 import { useState, useLayoutEffect, useRef, type RefObject } from "react";
-import { createRoot } from "react-dom/client";
+import { createPortal } from "react-dom";
 
 import { CommandPicker, type CommandPickerHandle } from "./command-picker";
 import { composingKey, type AutocompleteState } from "./composer-autocomplete";
@@ -18,20 +18,7 @@ import { ContextPicker, type ContextPickerHandle } from "./context-picker";
 import { InlineReference } from "./context-reference";
 import type { ContextReference } from "./context-schema";
 
-function referenceView(node: Node) {
-  const dom = document.createElement("span");
-  dom.className = "composer-reference";
-  const root = createRoot(dom);
-  root.render(<InlineReference reference={nodeReference(node)} />);
-  return {
-    dom,
-    destroy: () => {
-      queueMicrotask(() => {
-        root.unmount();
-      });
-    },
-  };
-}
+type Mention = { id: number; dom: HTMLElement; reference: ContextReference };
 
 function detect(
   view: EditorView,
@@ -74,6 +61,8 @@ export function ComposerEditor({
   ready: boolean;
   onChange: (draft: ReturnType<typeof serializeDraft>) => void;
 }) {
+  const [mentions, setMentions] = useState<Mention[]>([]);
+  const nextID = useRef(0);
   const editor = useRef<EditorView>(null);
   const command = useRef<CommandPickerHandle>(null);
   const idle = { open: false, listID: "", activeID: undefined };
@@ -93,7 +82,21 @@ export function ComposerEditor({
     onChange(serializeDraft(initial));
     const view = new EditorView(host.current, {
       state: editorState(initial),
-      nodeViews: { reference: referenceView },
+      nodeViews: {
+        // ProseMirror owns each atom. React keeps its label in sync with other mentions.
+        reference(node) {
+          const dom = document.createElement("span");
+          dom.className = "composer-reference";
+          const mention = { id: nextID.current++, dom, reference: nodeReference(node) };
+          setMentions((current) => [...current, mention]);
+          return {
+            dom,
+            destroy() {
+              setMentions((current) => current.filter((entry) => entry !== mention));
+            },
+          };
+        },
+      },
       dispatchTransaction(transaction) {
         view.updateState(view.state.apply(transaction));
         if (transaction.docChanged) update(view.state.doc);
@@ -174,6 +177,9 @@ export function ComposerEditor({
   return (
     <>
       <div className="min-w-0" ref={host} />
+      {mentions.map(({ id: key, dom, reference }) =>
+        createPortal(<InlineReference reference={reference} references={references} />, dom, key),
+      )}
       <CommandPicker
         key={`commands:${scope}`}
         ref={command}

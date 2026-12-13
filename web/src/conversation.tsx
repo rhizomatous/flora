@@ -38,7 +38,7 @@ import {
 
 import { AttachmentPreview } from "./attachment-preview";
 import { type Message, type Part, toolDisplayInputSchema } from "./chat-schemas";
-import { InlineReference, SentContextReferences } from "./context-reference";
+import { SentReference, SentContextReferences } from "./context-reference";
 import { splitMessage } from "./context-schema";
 import { ChangeCounts } from "./diff-files";
 import { PullEventCard } from "./pull-links";
@@ -135,7 +135,7 @@ export function ConversationMessage({
                           item
                         ) : (
                           <span key={item.offset} aria-label="Sent context">
-                            <InlineReference reference={item.reference} />
+                            <SentReference reference={item.reference} references={references} />
                           </span>
                         ),
                       )}
@@ -152,7 +152,9 @@ export function ConversationMessage({
               Command /{m.Payload.command.name}
             </span>
           )}
-          {context.separate.length > 0 && <SentContextReferences references={context.separate} />}
+          {context.separate.length > 0 && (
+            <SentContextReferences separate={context.separate} references={references} />
+          )}
           {pullEvents?.map(({ pull, opened }) => (
             <PullEventCard key={pull.url} pull={pull} opened={opened} />
           ))}

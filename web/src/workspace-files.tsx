@@ -12,7 +12,7 @@ import {
   XIcon,
 } from "@flora/florets";
 
-import { useChatPanelState, workspaceFileView } from "./chat-panel-state";
+import { openWorkspaceFile, useChatPanelState, workspaceFileView } from "./chat-panel-state";
 import { RuntimeMenu } from "./runtime-controls";
 import {
   listingSchema,
@@ -82,12 +82,7 @@ function DirectoryEntries({
                       : [...state.workspaceExpanded, key],
                   });
                 } else {
-                  update({
-                    workspaceTabs: state.workspaceTabs.some((tab) => workspaceFileView(tab) === key)
-                      ? state.workspaceTabs
-                      : [...state.workspaceTabs, file],
-                    mainView: key,
-                  });
+                  update(openWorkspaceFile(state, file));
                 }
               }}
             >

@@ -65,6 +65,34 @@ test("context picker adds live references, restores drafts, and supports keyboar
   await expect(page.getByLabel("Sent context")).not.toContainText("Snapshot");
   await expect(composer.locator(".inline-reference")).toHaveCount(0);
   await expect(page.getByText("Saved response 1",{exact:true})).toBeVisible();
+  const pullLink = page.getByLabel("Sent context").getByRole("link");
+  await expect(pullLink).toHaveAttribute("href", "https://github.com/flora/web/pull/42");
+  const outside = await page.request.get(
+    `${backend.url}/api/chats/${backend.chatID}/context/pulls/42?repository=other/repo`,
+  );
+  expect(outside.status()).toBe(400);
+  await pullLink.press("Enter");
+  const tab = page.getByRole("tab", {name:"PR #42", exact:true});
+  await expect(tab).toBeFocused();
+  await expect(page.locator("[data-pull-description]")).toContainText("Read referenced files and chats while working.");
+  await page.reload();
+  await expect(page.locator("[data-pull-description]")).toBeVisible();
+  await expect(page.getByText("Saved checks may be out of date.")).toHaveCount(0);
+  await tab.hover();
+  await page.getByRole("button",{ name:"Close PR #42" }).click();
+  await expect(tab).toHaveCount(0);
+  await page.getByRole("button", {name:"Close side panel",exact:true}).click();
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.route("**/context/pulls/42?*", (route) =>
+    route.fulfill({ status: 404, json: { error: "Pull request not found." } }),
+  );
+  await pullLink.click();
+  const panel = page.getByRole("complementary", { name: "Side panel" });
+  await expect(panel.getByRole("alert")).toHaveText("Pull request not found.");
+  await expect(panel.getByRole("link", { name: "Open PR #42 on GitHub" })).toHaveAttribute(
+    "href", "https://github.com/flora/web/pull/42",
+  );
+  await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto(`${backend.url}/#chats/new`);
   const newComposer = page.getByLabel("Message", { exact: true });
   await newComposer.fill("New draft");
@@ -90,7 +118,13 @@ test("context picker adds live references, restores drafts, and supports keyboar
   await expect(newComposer).toHaveText(/^New draft .*Explore/u);
 
   await page.getByRole("button",{name:"Start chat",exact:true}).click();
-  await expect(page.getByLabel("Sent context")).toContainText("Explore");
+  const chatLink = page.getByLabel("Sent context").getByRole("link", { name: /Explore/u });
+  await expect(chatLink).toBeVisible();
+  const destination = await chatLink.getAttribute("href");
+  assert.ok(destination?.startsWith("#chats/"));
+  await chatLink.click();
+  await expect(page).toHaveURL(`${backend.url}/${destination}`);
+  await expect(page.getByLabel("Follow-up", {exact:true})).toBeVisible();
   assert.deepEqual(errors, []);
 });
 
@@ -141,8 +175,13 @@ test("file mentions stay in the sentence through keyboard editing, copy, reload 
   await editor.press("ArrowDown");
   await editor.press("Enter");
   await expect(mentions).toHaveCount(2);
+  await expect(mentions).toHaveText(["web/README.md", "api/README.md"]);
+  await editor.press("ControlOrMeta+z");
+  await expect(mentions).toHaveText("README.md");
+  await editor.press("ControlOrMeta+Shift+z");
+  await expect(mentions).toHaveText(["web/README.md", "api/README.md"]);
   await editor.pressSequentially(" first.");
-  await expect(editor).toHaveText("Compare README.md with README.md first.");
+  await expect(editor).toHaveText("Compare web/README.md with api/README.md first.");
   const first = await mentions.nth(0).locator("[title]").getAttribute("title");
   const second = await mentions.nth(1).locator("[title]").getAttribute("title");
   expect(first).not.toEqual(second);
@@ -152,7 +191,7 @@ test("file mentions stay in the sentence through keyboard editing, copy, reload 
   await editor.press("ControlOrMeta+c");
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(text);
   await page.reload();
-  await expect(editor).toHaveText("Compare README.md with README.md first.");
+  await expect(editor).toHaveText("Compare web/README.md with api/README.md first.");
   await expect(mentions).toHaveCount(2);
   await page.locator(".composer-box").screenshot({path:testInfo.outputPath("inline.png")});
   await page.setViewportSize({width:375,height:812});
@@ -164,7 +203,25 @@ test("file mentions stay in the sentence through keyboard editing, copy, reload 
   await expect(mentions).toHaveCount(0);
   await page.reload();
   await expect(page.getByLabel("Sent context")).toHaveCount(2);
-  await expect(page.locator(".chat-message-body").filter({has:page.getByLabel("Sent context")})).toHaveText("Compare README.md with README.md first.");
+  const message = page.locator(".chat-message-body").filter({has:page.getByLabel("Sent context")});
+  await expect(message).toHaveText("Compare web/README.md with api/README.md first.");
+  await message.screenshot({path:testInfo.outputPath("sent-phone.png")});
+  await editor.fill("Keep this draft");
+  const api = message.getByRole("button", {name:"api/README.md"});
+  await api.press("Enter");
+  await expect(page.getByRole("button", {name:"Show files", exact:true})).toBeFocused();
+  await expect(page.getByRole("region", {name:"flora/api/README.md preview"}).getByLabel("File contents")).toContainText("Flora workspace");
+  const chat = page.getByRole("tab", { name:"Explore workspace files", exact:true });
+  await chat.click();
+  await expect(editor).toHaveText("Keep this draft");
+  await page.setViewportSize({width:1280, height:860});
+  await message.screenshot({path:testInfo.outputPath("sent.png")});
+  await message.getByRole("button", {name:"web/README.md"}).click();
+  await expect(page.getByRole("region", {name:"flora/web/README.md preview"})).toBeVisible();
+  await chat.click();
+  await api.click();
+  await expect(page.getByRole("tab", {name:"flora/api/README.md"})).toHaveText("api/README.md");
+  await expect(page.getByRole("tab", {name:"flora/web/README.md"})).toHaveText("web/README.md");
 });
 
 test("a PR mention replaces only the query in the middle of a sentence", async ({page, backend}) => {
