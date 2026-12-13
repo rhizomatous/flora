@@ -19,7 +19,6 @@ import { Automations } from "./automations";
 import { FolderProvider } from "./chat-folders";
 import { Chats } from "./chats";
 import { ConnectionsPage } from "./connections";
-import { FirstRunLayout } from "./first-run-layout";
 import { Installation } from "./installation";
 import { MCPs } from "./mcps";
 import { ModelsPage } from "./models-page";
@@ -33,6 +32,7 @@ import { errorMessage, request } from "./request";
 import { settingsSchema, type Settings } from "./settings-schemas";
 import { redeemSetupLink } from "./setup-link";
 import { UsagePage } from "./usage-page";
+import { WelcomeLayout } from "./welcome-layout";
 
 import "./styles.css";
 
@@ -221,7 +221,7 @@ function App() {
   );
   if (status && (!status.authenticated || status.recoveryAuthorized)) {
     return (
-      <FirstRunLayout>
+      <WelcomeLayout>
         {errorAlert}
         <Account
           key={`${String(status.setupRequired)}-${String(status.setupAuthorized)}-${String(status.recoveryAuthorized)}`}
@@ -230,7 +230,7 @@ function App() {
           run={run}
           onLogin={load}
         />
-      </FirstRunLayout>
+      </WelcomeLayout>
     );
   }
   if (!ready) {

@@ -48,7 +48,7 @@
   }
 }
 
-.first-run {
+.welcome-layout {
   background-image: radial-gradient(
     circle at 15% 10%,
     color-mix(in srgb, var(--foreground) 4%, transparent),
@@ -56,13 +56,13 @@
   );
 }
 
-.first-run {
+.welcome-layout {
   position: relative;
   isolation: isolate;
 }
 
-.first-run-setup::before,
-.first-run-art::before {
+.welcome-layout-setup::before,
+.welcome-layout-art::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -78,17 +78,17 @@
     radial-gradient(ellipse at 100% 90%, #000 0%, transparent 55%);
 }
 
-.first-run-setup::before {
+.welcome-layout-setup::before {
   position: fixed;
   z-index: -1;
 }
 
-.first-run-account input,
-.first-run-account button[data-size="default"] {
+.welcome-layout-account input,
+.welcome-layout-account button[data-size="default"] {
   min-height: 40px;
 }
 
-.first-run-art {
+.welcome-layout-art {
   background-image: radial-gradient(
     ellipse at 60% 45%,
     color-mix(in srgb, var(--foreground) 5%, transparent),
@@ -96,7 +96,7 @@
   );
 }
 
-.first-run-art-orbit {
+.welcome-layout-art-orbit {
   position: absolute;
   width: 76%;
   aspect-ratio: 1;
