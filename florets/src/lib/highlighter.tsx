@@ -1,5 +1,12 @@
-import { createHighlighterCore, type GrammarState, type HighlighterCore } from "shiki/core";
+import {
+  createHighlighterCore,
+  type GrammarState,
+  type HighlighterCore,
+  type ThemeRegistration,
+} from "shiki/core";
 import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
+
+import { codePalette } from "./code-palette";
 
 // Add the languages you need. Each one loads the first time it is used.
 const languages = {
@@ -41,11 +48,82 @@ const aliases: Record<string, keyof typeof languages> = {
   zsh: "bash",
 };
 
+function rule(foreground: string, ...scope: string[]) {
+  return { scope, settings: { foreground } };
+}
+
+function floraTheme(mode: "light" | "dark"): ThemeRegistration {
+  const { foreground, background, ansi } = codePalette(mode);
+  const colors = Object.fromEntries(
+    Object.entries(ansi).map(([name, value]) => [
+      `terminal.ansi${name.charAt(0).toUpperCase()}${name.slice(1)}`,
+      value,
+    ]),
+  );
+  return {
+    name: `flora-${mode}`,
+    type: mode,
+    fg: foreground,
+    bg: background,
+    colors,
+    tokenColors: [
+      rule(ansi.brightBlack, "comment", "punctuation.definition.comment", "string.comment"),
+      rule(ansi.magenta, "keyword", "storage", "punctuation.definition.template-expression"),
+      rule(ansi.yellow, "string", "punctuation.definition.string", "markup.inline.raw"),
+      rule(
+        ansi.blue,
+        "constant",
+        "support",
+        "entity.name.type",
+        "entity.name.class",
+        "variable.other.constant",
+        "variable.language",
+        "markup.heading",
+        "meta.diff.header",
+      ),
+      rule(
+        ansi.cyan,
+        "variable.parameter",
+        "variable.other.enummember",
+        "variable.other.normal.shell",
+        "constant.other.option",
+        "entity.other.attribute-name",
+        "meta.property-name",
+        "string variable",
+        "meta.diff.range",
+      ),
+      rule(
+        ansi.green,
+        "entity.name.function",
+        "support.function",
+        "meta.function-call.generic.python",
+        "entity.name.tag",
+        "markup.inserted",
+        "punctuation.definition.inserted",
+      ),
+      rule(
+        ansi.red,
+        "invalid",
+        "message.error",
+        "markup.deleted",
+        "punctuation.definition.deleted",
+      ),
+      rule(
+        foreground,
+        "keyword.operator.accessor",
+        "string.unquoted.argument.shell",
+        "meta.template.expression",
+        "markup.fenced_code meta.embedded.block",
+      ),
+    ],
+  };
+}
+
 let highlighterPromise: Promise<HighlighterCore> | undefined;
 
 function getHighlighter() {
   highlighterPromise ??= createHighlighterCore({
-    themes: [import("shiki/themes/github-light.mjs"), import("shiki/themes/github-dark.mjs")],
+    themes: [floraTheme("light"), floraTheme("dark")],
     langs: [],
     engine: createJavaScriptRegexEngine({ forgiving: true }),
   });
@@ -93,7 +171,7 @@ export async function loadHighlighter(language: string) {
       const tokenize = (text: string) =>
         shiki.codeToTokens(text, {
           lang,
-          themes: { light: "github-light", dark: "github-dark" },
+          themes: { light: "flora-light", dark: "flora-dark" },
           defaultColor: false,
           ...(state === undefined ? {} : { grammarState: state }),
         }).tokens;
