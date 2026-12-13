@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 import { Card, FlowerMark, Wordmark } from "@flora/florets";
 
-export function FirstRunLayout({
+export function WelcomeLayout({
   children,
   actions,
   progress,
@@ -14,7 +14,7 @@ export function FirstRunLayout({
   const setup = actions !== undefined;
   return (
     <div
-      className={`first-run min-h-svh bg-surface-shell ${setup ? "first-run-setup" : "first-run-auth"}`}
+      className={`welcome-layout min-h-svh bg-surface-shell ${setup ? "welcome-layout-setup" : "welcome-layout-auth"}`}
     >
       <header className="relative z-10 flex min-h-20 items-start justify-between gap-4 px-3.5 md:pt-2">
         <a
@@ -32,7 +32,7 @@ export function FirstRunLayout({
         id="main-content"
         className={
           setup
-            ? "first-run-stage relative mx-auto flex min-h-[calc(100svh-5rem)] w-full max-w-2xl flex-col justify-center px-4 pt-14 pb-10 sm:px-8 sm:pt-16 sm:pb-16"
+            ? "welcome-layout-stage relative mx-auto flex min-h-[calc(100svh-5rem)] w-full max-w-2xl flex-col justify-center px-4 pt-14 pb-10 sm:px-8 sm:pt-16 sm:pb-16"
             : "relative flex min-h-[calc(100svh-5rem)] w-full flex-col justify-center px-6 pt-4 pb-20 sm:px-12 lg:w-1/2"
         }
       >
@@ -50,10 +50,10 @@ export function FirstRunLayout({
       </main>
       {!setup && (
         <div
-          className="first-run-art absolute inset-y-3 right-3 hidden w-[calc(50%-0.75rem)] items-center justify-center overflow-hidden rounded-xl border border-border bg-surface-canvas lg:flex"
+          className="welcome-layout-art absolute inset-y-3 right-3 hidden w-[calc(50%-0.75rem)] items-center justify-center overflow-hidden rounded-xl border border-border bg-surface-canvas lg:flex"
           aria-hidden="true"
         >
-          <div className="first-run-art-orbit" />
+          <div className="welcome-layout-art-orbit" />
           <FlowerMark className="relative -rotate-12 text-[clamp(10rem,23vw,25rem)]" />
         </div>
       )}

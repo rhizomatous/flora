@@ -15,13 +15,13 @@ import {
 
 import { AccountSettings } from "./account-settings";
 import { ConnectionsPage } from "./connections";
-import { FirstRunLayout } from "./first-run-layout";
 import { ModelsPage } from "./models-page";
 import { setupStep, setupSteps, type OnboardingState, type SetupStep } from "./onboarding-state";
 import { projectSchema, type Project } from "./project-schemas";
 import { Projects } from "./projects";
 import { errorMessage, request } from "./request";
 import type { Settings } from "./settings-schemas";
+import { WelcomeLayout } from "./welcome-layout";
 
 const labels = {
   account: "Secure Flora",
@@ -132,7 +132,7 @@ export function Onboarding({
     window.location.hash = "chats/new";
   }
   return (
-    <FirstRunLayout
+    <WelcomeLayout
       actions={
         <Button variant="ghost" disabled={navigating} onClick={onLogout}>
           Log out
@@ -313,6 +313,6 @@ export function Onboarding({
           )}
         </div>
       </footer>
-    </FirstRunLayout>
+    </WelcomeLayout>
   );
 }

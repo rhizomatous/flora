@@ -25,7 +25,7 @@ export function Account({
   const recovery = status.recoveryAuthorized;
   if (status.setupRequired && !status.setupAuthorized) {
     return (
-      <section aria-labelledby="account-heading" className="first-run-account text-center">
+      <section aria-labelledby="account-heading" className="welcome-layout-account text-center">
         <div className="mb-6 flex justify-center">
           <FlowerMark className="text-5xl" />
         </div>
@@ -50,7 +50,7 @@ export function Account({
     <section
       aria-labelledby="account-heading"
       aria-busy={busy}
-      className="first-run-account mx-auto max-w-sm"
+      className="welcome-layout-account mx-auto max-w-sm"
     >
       <div className="mb-6 flex justify-center">
         <FlowerMark className="text-5xl" />
