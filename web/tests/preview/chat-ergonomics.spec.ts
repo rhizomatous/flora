@@ -44,7 +44,7 @@ test("chat drafts, activity, and responsive layout", async ({ page }) => {
   );
   await page.goto(`/#chats/${await publicChatID(page, "completed")}`);
   await expect(draft).toHaveText("");
-  await page.locator('[data-slot="markdown"]').waitFor();
+  await page.locator('[data-slot="message"][data-align="start"] [data-slot="markdown"]').waitFor();
   const summary = page.getByRole("button", { name: /Worked for/ }).first();
   await summary.scrollIntoViewIfNeeded();
   await expect(summary).toHaveAttribute("aria-expanded", "false");

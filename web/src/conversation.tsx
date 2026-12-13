@@ -38,7 +38,7 @@ import {
 
 import { AttachmentPreview } from "./attachment-preview";
 import { type Message, type Part, toolDisplayInputSchema } from "./chat-schemas";
-import { SentReference, SentContextReferences } from "./context-reference";
+import { SentContextReferences } from "./context-reference";
 import { splitMessage } from "./context-schema";
 import { ChangeCounts } from "./diff-files";
 import { PullEventCard } from "./pull-links";
@@ -79,6 +79,11 @@ const Markdown = lazy(async () => {
   return { default: ReplyMarkdown };
 });
 
+const SentMarkdown = lazy(async () => {
+  const module = await import("./sent-markdown");
+  return { default: module.SentMarkdown };
+});
+
 function ReplyText({ children }: { children: string }) {
   return (
     <Suspense fallback={<div className="whitespace-pre-wrap">{children}</div>}>
@@ -106,7 +111,6 @@ export function ConversationMessage({
       .join("\n\n") || m.Text;
   const references = m.Payload.references ?? [];
   const context = splitMessage(m.Text, references);
-  const inline = context.separate.length < references.length;
   const messageParts = parts.length > 0 ? parts : [{ type: "text", text: m.Text }];
   async function copy() {
     try {
@@ -128,18 +132,18 @@ export function ConversationMessage({
             <Bubble variant={m.Role === "user" ? "muted" : "ghost"}>
               <BubbleContent className="chat-message-body space-y-2.5 text-sm leading-5">
                 {messageParts.map((part, index) =>
-                  inline && part.type === "text" && part.text === m.Text ? (
-                    <div key={part.id ?? index} className="whitespace-pre-wrap">
-                      {context.parts.map((item) =>
-                        typeof item === "string" ? (
-                          item
-                        ) : (
-                          <span key={item.offset} aria-label="Sent context">
-                            <SentReference reference={item.reference} references={references} />
-                          </span>
-                        ),
-                      )}
-                    </div>
+                  m.Role === "user" && part.type === "text" ? (
+                    <Suspense
+                      key={part.id ?? index}
+                      fallback={<div className="whitespace-pre-wrap">{part.text}</div>}
+                    >
+                      <SentMarkdown
+                        parts={part.text === m.Text ? context.parts : []}
+                        references={references}
+                      >
+                        {part.text ?? ""}
+                      </SentMarkdown>
+                    </Suspense>
                   ) : (
                     <MessagePart key={part.id ?? index} part={part} user={m.Role === "user"} />
                   ),
@@ -381,11 +385,7 @@ function MessagePart({
     }
   }
   if (p.type === "text") {
-    return user ? (
-      <div className="whitespace-pre-wrap">{p.text}</div>
-    ) : (
-      <ReplyText>{p.text ?? ""}</ReplyText>
-    );
+    return <ReplyText>{p.text ?? ""}</ReplyText>;
   }
   if (p.type === "reasoning") {
     const defaultLabel = live && p.time?.end === undefined ? "Thinking" : "Reasoning";
