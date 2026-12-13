@@ -2,8 +2,11 @@ package devcontainer
 
 import (
 	"context"
+	"io"
 	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/rhizomatous/flora/backend/internal/storage"
 )
@@ -60,4 +63,24 @@ func TestResolveRequiresOneTrustedCore(t *testing.T) {
 	if reads != 1 {
 		t.Fatal("unexpected discovery requests", reads)
 	}
+}
+
+func TestBuildTimeout(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		core := storage.Repository{Name: "org/app", URL: "https://github.com/org/app.git", Role: "core", BaseBranch: "main"}
+		r := Resolver{
+			Trusted: map[string]bool{"org/app@main": true},
+			Head:    func(context.Context, string, string) (string, error) { return strings.Repeat("a", 40), nil },
+			Read:    func(context.Context, string, string) ([]byte, error) { return []byte(`{"image":"ubuntu"}`), nil },
+			Build: func(ctx context.Context, _ string, _ []byte, _ func() (io.ReadCloser, error)) (string, error) {
+				<-ctx.Done()
+				return "", ctx.Err()
+			},
+		}
+		start := time.Now()
+		_, err := r.Resolve(t.Context(), []storage.Repository{core}, nil)
+		if elapsed := time.Since(start); elapsed != 10*time.Minute || err == nil || err.Error() != "The devcontainer build timed out after 10 minutes." {
+			t.Fatalf("build stopped after %s with %v", elapsed, err)
+		}
+	})
 }

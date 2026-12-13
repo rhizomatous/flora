@@ -121,7 +121,8 @@ export function PreparationSummary({
   if (failed) title = "Environment preparation failed";
   if (outcome === "stopped") title = "Preparation stopped";
   const duration = formatDuration(elapsed);
-  const failureOutput = value.steps.at(-1)?.output ?? "";
+  const genericBuildAdvice = failureReason.startsWith("Could not build the devcontainer agent.");
+  const hasOutput = (value.steps.at(-1)?.output ?? "").trim() !== "";
   return (
     <Trace data-testid="preparation">
       <TraceCollapsible key={outcome} defaultOpen={!ready}>
@@ -137,7 +138,7 @@ export function PreparationSummary({
           ))}
         </TraceCollapsibleContent>
       </TraceCollapsible>
-      {failed && failureReason !== "" && (failureOutput === "" || !value.canDefault) && (
+      {failed && failureReason !== "" && !(genericBuildAdvice && hasOutput) && (
         <div role="status" className="text-xs text-muted-foreground">
           {failureReason}
         </div>
