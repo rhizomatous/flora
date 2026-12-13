@@ -23,7 +23,7 @@ test("real shell reconnect, resize, exit and tab navigation", async ({ page, bac
   const input = page.getByLabel("workspace terminal input", { exact: true });
   await input.pressSequentially("export CHECK=preserved; printf 'ready:%s\\n' $$");
   await input.press("Enter");
-  await expect(terminal.locator(".xterm-accessibility")).toContainText("ready:");
+  await expect(terminal.locator(".xterm-accessibility")).toContainText(/ready:\d+/);
   await expect(terminal.getByRole("button", { name: "Reconnect", exact: true })).toHaveCount(0);
   await disconnect();
   await expect(terminal.getByRole("status")).toHaveText("Shell disconnected");
@@ -60,6 +60,34 @@ test("real shell reconnect, resize, exit and tab navigation", async ({ page, bac
   await expect(page.getByRole("tab", { name: "workspace", exact: true })).toHaveCount(0);
   await expect(draft).toHaveText("Keep my draft while I inspect the workspace");
   expect(errors).toEqual([]);
+});
+
+test("highlights Bash input before Enter and keeps piped output plain", async ({ page, backend }) => {
+  await logIn(page);
+  await page.goto(`${backend.url}/#chats/${await publicChatID(page, backend.chatID)}`);
+  await page.getByRole("button", { name: "Chat views", exact: true }).click();
+  await page.getByRole("menuitem", { name: "New shell", exact: true }).click();
+  const terminal = page.getByRole("region", { name: "workspace terminal", exact: true });
+  await expect(terminal.getByRole("status")).toHaveText("Connected");
+  const input = page.getByLabel("workspace terminal input", { exact: true });
+  const rows = terminal.locator(".xterm-rows");
+  await input.pressSequentially("grepp");
+  // Depending on terminfo, Bash emits the normal or bright ANSI color.
+  await expect(rows.locator(".xterm-fg-1, .xterm-fg-9")).toHaveText("grepp");
+  await input.press("Backspace");
+  await input.pressSequentially(' "Flora" hello.txt');
+  const command = rows.getByText("grep", { exact: true });
+  await expect(command).toHaveClass(/xterm-fg-2/);
+  await expect(rows.locator(".xterm-fg-3, .xterm-fg-11")).toHaveText('"Flora"');
+  const darkGreen = await command.evaluate((node) => getComputedStyle(node).color);
+  await page.evaluate(() => document.documentElement.classList.remove("dark"));
+  await expect(command).not.toHaveCSS("color", darkGreen);
+  await input.press("Enter");
+  await expect(rows.locator(".xterm-fg-9")).toHaveText("Flora");
+  await input.pressSequentially("grep Flora hello.txt | cat");
+  await input.press("Enter");
+  const plain = rows.locator("span").filter({ hasText: /^Welcome to an isolated Flora shell\.$/ });
+  await expect(plain).toBeVisible();
 });
 
 test("machine stop and wake keep old shells ended and never replace the container", async ({ page, backend }) => {

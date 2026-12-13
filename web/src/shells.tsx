@@ -1,5 +1,5 @@
 import { FitAddon } from "@xterm/addon-fit";
-import { Terminal } from "@xterm/xterm";
+import { Terminal, type ITheme } from "@xterm/xterm";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -280,6 +280,34 @@ export function ShellTabs({ chatID }: { chatID: string }) {
   );
 }
 
+function shellTheme(): ITheme {
+  const dark = document.documentElement.classList.contains("dark");
+  const foreground = dark ? "#e5e5e5" : "#252525";
+  return {
+    background: "#00000000",
+    foreground,
+    cursor: foreground,
+    cursorAccent: dark ? "#111111" : "#ffffff",
+    selectionBackground: dark ? "#454545" : "#dce6f0",
+    black: "#242424",
+    red: dark ? "#f29386" : "#ac382c",
+    green: dark ? "#8bcea3" : "#26734d",
+    yellow: dark ? "#efbc83" : "#925615",
+    blue: dark ? "#92b9f3" : "#315fab",
+    magenta: dark ? "#c7a4e8" : "#854995",
+    cyan: dark ? "#7acbc6" : "#096e72",
+    white: "#dedede",
+    brightBlack: dark ? "#969696" : "#707070",
+    brightRed: dark ? "#ffafa1" : "#c03532",
+    brightGreen: dark ? "#a8e8bc" : "#117646",
+    brightYellow: dark ? "#ffda9e" : "#855c00",
+    brightBlue: dark ? "#b6d4ff" : "#245cc6",
+    brightMagenta: dark ? "#e0baff" : "#974199",
+    brightCyan: dark ? "#9de7e0" : "#007578",
+    brightWhite: "#ffffff",
+  };
+}
+
 function ShellTerminal({
   chatID,
   shell,
@@ -318,21 +346,21 @@ function ShellTerminal({
   useEffect(() => {
     if (!host.current) return;
     const term = new Terminal({
-      fontFamily: '"Geist Mono", monospace',
+      fontFamily: '"Geist Mono Variable", monospace',
       fontSize: 13,
+      lineHeight: 1.2,
       scrollback: 3000,
       cursorBlink: true,
       disableStdin: true,
       screenReaderMode: true,
       allowProposedApi: false,
       allowTransparency: true,
-      theme: {
-        background: "#00000000",
-        foreground: "#e5e5e5",
-        cursor: "#e5e5e5",
-        selectionBackground: "#555555",
-      },
+      theme: shellTheme(),
     });
+    const themeObserver = new MutationObserver(() => {
+      term.options.theme = shellTheme();
+    });
+    themeObserver.observe(document.documentElement, { attributeFilter: ["class"] });
     const addon = new FitAddon();
     term.loadAddon(addon);
     term.open(host.current);
@@ -372,6 +400,7 @@ function ShellTerminal({
       }
     });
     return () => {
+      themeObserver.disconnect();
       input.dispose();
       term.dispose();
       terminal.current = null;
@@ -384,11 +413,14 @@ function ShellTerminal({
   }, [shell.title]);
 
   useEffect(() => {
-    if (!active) return;
+    if (!active || ended || status !== "Connected") return;
     const node = host.current;
     if (!node) return;
     let resizeTimer: ReturnType<typeof setTimeout>;
-    const resize = () => {
+    // Send the initial size promptly so Bash can draw the first prompt at the
+    // correct width. Debounce only subsequent layout changes.
+    let delay = 0;
+    const observer = new ResizeObserver(() => {
       clearTimeout(resizeTimer);
       resizeTimer = setTimeout(() => {
         fit.current?.fit();
@@ -397,7 +429,6 @@ function ShellTerminal({
           term === null ||
           term.cols === 0 ||
           term.rows === 0 ||
-          ended ||
           socket.current?.readyState !== WebSocket.OPEN
         ) {
           return;
@@ -417,16 +448,15 @@ function ShellTerminal({
           }
         }
         void sendSize();
-      }, 150);
-    };
-    const observer = new ResizeObserver(resize);
+      }, delay);
+      delay = 150;
+    });
     observer.observe(node);
-    resize();
     return () => {
       clearTimeout(resizeTimer);
       observer.disconnect();
     };
-  }, [active, ended, url]);
+  }, [active, ended, status, url]);
 
   useEffect(() => {
     if (ended) return;
