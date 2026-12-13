@@ -29,6 +29,42 @@
   font-size: 14px;
   line-height: 1.5;
 }
+.composer-md-heading {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 21px;
+}
+.composer-md-strong {
+  font-weight: 650;
+}
+.composer-md-emphasis {
+  font-style: italic;
+}
+.composer-md-strike {
+  color: var(--muted-foreground);
+  text-decoration: line-through;
+}
+.composer-md-code,
+.composer-md-code-block {
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+.composer-md-code {
+  padding: 1px 3px;
+  background: var(--muted);
+  border-radius: var(--radius-sm);
+}
+.composer-md-link {
+  color: var(--color-blue-700);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.dark .composer-md-link {
+  color: var(--color-blue-400);
+}
+.composer-md-marker {
+  color: var(--muted-foreground);
+}
 .composer-textarea[data-placeholder]::before {
   content: attr(data-placeholder);
   position: absolute;
