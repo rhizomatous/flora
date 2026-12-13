@@ -6,7 +6,7 @@ import { test, expect } from "../fixtures.ts";
 
 test.use({ scenario: "context" });
 
-test("context picker adds live references, restores drafts, and supports keyboard selection in both composers", async ({
+test("follow-ups restore references, support keyboard selection, and open PR details", async ({
   page,
   backend,
 }) => {
@@ -92,8 +92,18 @@ test("context picker adds live references, restores drafts, and supports keyboar
   await expect(panel.getByRole("link", { name: "Open PR #42 on GitHub" })).toHaveAttribute(
     "href", "https://github.com/flora/web/pull/42",
   );
-  await page.setViewportSize({ width: 1280, height: 720 });
+  assert.deepEqual(errors, []);
+});
+
+test("new chats restore draft references and open the selected chat on mobile", async ({
+  page,
+  backend,
+}) => {
+  const errors = pageErrors(page);
+  await logIn(page);
+  const targetChatID = await publicChatID(page, backend.chatID);
   await page.goto(`${backend.url}/#chats/new`);
+  const search = page.getByRole("combobox", { name: "Search context" });
   const newComposer = page.getByLabel("Message", { exact: true });
   await newComposer.fill("New draft");
   await page.getByRole("button", { name: "Add attachments and context" }).click();
@@ -106,10 +116,12 @@ test("context picker adds live references, restores drafts, and supports keyboar
     .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     .toBe(true);
   await page.getByRole("button", { name: "Chats", exact: true }).click();
+  const options = page.getByRole("listbox", { name: "Context results" }).getByRole("option");
   await search.fill("Explore");
-  await expect(
-    page.getByRole("listbox", { name: "Context results" }).getByRole("option"),
-  ).toHaveCount(2);
+  await expect(options).toHaveCount(2);
+  await search.fill(targetChatID);
+  await expect(options).toHaveCount(1);
+  await expect(options).toContainText(targetChatID);
   await search.press("Enter");
   await expect(newComposer.locator(".inline-reference")).toContainText("Explore");
   await expect(newComposer).toHaveText(/^New draft .*Explore/u);
@@ -117,14 +129,15 @@ test("context picker adds live references, restores drafts, and supports keyboar
   await expect(newComposer.locator(".inline-reference")).toContainText("Explore");
   await expect(newComposer).toHaveText(/^New draft .*Explore/u);
 
-  await page.getByRole("button",{name:"Start chat",exact:true}).click();
+  await page.getByRole("button", { name: "Start chat", exact: true }).click();
   const chatLink = page.getByLabel("Sent context").getByRole("link", { name: /Explore/u });
   await expect(chatLink).toBeVisible();
-  const destination = await chatLink.getAttribute("href");
-  assert.ok(destination?.startsWith("#chats/"));
+  const destination = `#chats/${targetChatID}`;
+  await expect(chatLink).toHaveAttribute("href", destination);
   await chatLink.click();
   await expect(page).toHaveURL(`${backend.url}/${destination}`);
-  await expect(page.getByLabel("Follow-up", {exact:true})).toBeVisible();
+  await expect(page.getByText("Help me understand this workspace.", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Follow-up", { exact: true })).toBeVisible();
   assert.deepEqual(errors, []);
 });
 
