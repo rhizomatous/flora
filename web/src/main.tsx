@@ -206,39 +206,44 @@ function App() {
       />
     );
   }
-  if (!ready) {
+  const errorAlert = error && (
+    <Alert variant="destructive" role="alert" className="mb-6">
+      {error}
+    </Alert>
+  );
+  if (status && (!status.authenticated || status.recoveryAuthorized)) {
     return (
       <FirstRunLayout>
-        {error && (
-          <Alert variant="destructive" role="alert" className="mb-6">
-            {error}
-          </Alert>
-        )}
-        {status && (!status.authenticated || status.recoveryAuthorized) && (
-          <Account
-            key={`${String(status.setupRequired)}-${String(status.setupAuthorized)}-${String(status.recoveryAuthorized)}`}
-            status={status}
-            busy={busy}
-            run={run}
-            onLogin={refresh}
-          />
-        )}
-        {(!status || (status.authenticated && !status.recoveryAuthorized)) && (
-          <>
-            {error !== "" && (
-              <Button
-                onClick={() => {
-                  setError("");
-                  void load();
-                }}
-              >
-                Retry loading Flora
-              </Button>
-            )}
-            {error === "" && <LoadingStatus />}
-          </>
-        )}
+        {errorAlert}
+        <Account
+          key={`${String(status.setupRequired)}-${String(status.setupAuthorized)}-${String(status.recoveryAuthorized)}`}
+          status={status}
+          busy={busy}
+          run={run}
+          onLogin={refresh}
+        />
       </FirstRunLayout>
+    );
+  }
+  if (!ready) {
+    return (
+      <main id="main-content" className="grid min-h-svh place-items-center bg-surface-canvas p-6">
+        {error ? (
+          <div className="w-full max-w-sm">
+            {errorAlert}
+            <Button
+              onClick={() => {
+                setError("");
+                void load();
+              }}
+            >
+              Retry loading Flora
+            </Button>
+          </div>
+        ) : (
+          <LoadingStatus />
+        )}
+      </main>
     );
   }
 
@@ -293,11 +298,7 @@ function App() {
         <PageFrame topbar={!newChat && !conversation}>
           <ContentSurface className="flex min-h-0 min-w-0 flex-1 flex-col">
             <div className={contentLayout}>
-              {error !== "" && (
-                <Alert variant="destructive" role="alert" className="mb-6">
-                  {error}
-                </Alert>
-              )}
+              {errorAlert}
               {mcpPage && <MCPs path={path} onExpired={onExpired} />}
               {connectionsPage && (
                 <ConnectionsPage path={path} onSaved={setSettings} onExpired={onExpired} />

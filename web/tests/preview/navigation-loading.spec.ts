@@ -1,6 +1,46 @@
 import { feedSchema } from "../../src/chat-schemas";
 import { expect, test } from "./fixtures.ts";
 
+test("startup keeps the login layout hidden until the workspace loads", async ({ page }) => {
+  const session = Promise.withResolvers<boolean>();
+  const settings = Promise.withResolvers<boolean>();
+  await page.route("**/api/auth/status", async (route) => {
+    await session.promise;
+    await route.continue();
+  });
+  await page.route("**/api/settings", async (route) => {
+    await settings.promise;
+    await route.continue();
+  });
+
+  await page.goto("/#pulls");
+  const loading = page.getByRole("main").getByRole("status");
+  await expect(loading).toHaveText("Loading…");
+  await expect(page.locator(".first-run")).toHaveCount(0);
+
+  const loadingSettings = page.waitForRequest("**/api/settings");
+  session.resolve(true);
+  await loadingSettings;
+  await expect(loading).toBeVisible();
+  await expect(page.locator(".first-run")).toHaveCount(0);
+
+  settings.resolve(true);
+  await expect(page.getByRole("heading", { name: "Pull requests", exact: true })).toBeVisible();
+});
+
+test("a failed startup offers retry without showing login", async ({ page }) => {
+  await page.route("**/api/onboarding", async (route) => {
+    await route.fulfill({ status: 503, json: { error: "Service unavailable" } });
+  });
+  await page.goto("/#pulls");
+  await expect(page.getByRole("alert")).toHaveText("Service unavailable");
+  await expect(page.locator(".first-run")).toHaveCount(0);
+
+  await page.unroute("**/api/onboarding");
+  await page.getByRole("button", { name: "Retry loading Flora" }).click();
+  await expect(page.getByRole("heading", { name: "Pull requests", exact: true })).toBeVisible();
+});
+
 for (const width of [1280, 390]) {
   test(`chat navigation loads, fails, and recovers at ${width}px`, async ({ page }) => {
     const { promise: pending, resolve: release } = Promise.withResolvers<boolean>();
