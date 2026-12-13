@@ -54,8 +54,12 @@ the result using BuildKit. The socket stays out of the chat.
 
 Flora manages the user, mounts, startup and setup. It does not apply
 devcontainer runtime settings or run lifecycle commands. Compose and
-`build.options` are rejected. Builds have ten minutes to finish. Within a single
-Flora process, chats at the same commit can reuse a local image.
+`build.options` are rejected. Builds have ten minutes to finish.
+
+Flora saves finished image IDs in its local database. New chats at the same
+commit can reuse an image across restarts. Flora checks the immutable ID
+with Docker before reuse and rebuilds if the image is missing or the embedded
+agent or builder changed. Existing chats keep their original image IDs.
 
 For simple image-based configs, a new commit in the same repository can
 skip both the archive download and the build. The config must be byte-for-byte

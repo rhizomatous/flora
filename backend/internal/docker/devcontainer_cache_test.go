@@ -105,3 +105,80 @@ func TestFailedBuildDoesNotPopulateCache(t *testing.T) {
 		t.Fatal(got, err)
 	}
 }
+
+func TestDevcontainerCacheRestart(t *testing.T) {
+	ctx := t.Context()
+	root := t.TempDir()
+	first := "sha256:" + strings.Repeat("a", 64)
+	second := "sha256:" + strings.Repeat("b", 64)
+	var missing atomic.Bool
+	var base atomic.Value
+	base.Store("sha256:" + strings.Repeat("c", 64))
+	var builds int
+	run := func(commit, version, tag string, fail bool) string {
+		t.Helper()
+		store, err := storage.Open(ctx, root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer store.Close()
+		c := newBuildClient(t, func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			switch r.URL.Path {
+			case "/v" + APIVersion + "/images/" + first + "/json":
+				if missing.Load() {
+					http.Error(w, `{"message":"gone"}`, 404)
+					return
+				}
+				fmt.Fprintf(w, `{"Id":%q}`, first)
+			case "/v" + APIVersion + "/images/" + second + "/json":
+				fmt.Fprintf(w, `{"Id":%q}`, second)
+			case "/v" + APIVersion + "/images/debian:bookworm/json":
+				fmt.Fprintf(w, `{"Id":%q}`, base.Load())
+			default:
+				t.Errorf("unexpected image lookup %s", r.URL)
+				http.Error(w, "unexpected", 400)
+			}
+		})
+		if err := c.UseDevcontainerCache(store); err != nil {
+			t.Fatal(err)
+		}
+		c.buildVersion += version
+		key := imageKey{inputs: "image:example/app@config" + tag, revision: commit, tag: tag, outputTag: "flora-devcontainer:" + commit + version + tag}
+		got, err := c.cachedImage(ctx, key, func() (string, error) {
+			builds++
+			if fail {
+				return "", errors.New("build failed")
+			}
+			if missing.Load() {
+				return second, nil
+			}
+			return first, nil
+		})
+		if (err != nil) != fail {
+			t.Fatal(got, err)
+		}
+		return got
+	}
+	run("one", "", "", true)
+	if run("two", "", "", false) != first || run("three", "", "", false) != first || builds != 2 {
+		t.Fatalf("restart did not reuse first successful build: %d builds", builds)
+	}
+	if run("four", "new-agent", "", false) != first || builds != 3 {
+		t.Fatal("agent change did not invalidate cache")
+	}
+	missing.Store(true)
+	if run("five", "", "", false) != second || run("six", "", "", false) != second || builds != 4 {
+		t.Fatal("pruned image was not replaced")
+	}
+	run("seven", "", "debian:bookworm", false)
+	run("eight", "", "debian:bookworm", false)
+	if builds != 5 {
+		t.Fatal("unchanged tag rebuilt")
+	}
+	base.Store("sha256:" + strings.Repeat("d", 64))
+	run("nine", "", "debian:bookworm", false)
+	if builds != 6 {
+		t.Fatal("moved tag was reused")
+	}
+}

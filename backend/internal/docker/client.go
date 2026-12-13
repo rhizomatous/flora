@@ -22,6 +22,7 @@ import (
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/api/types/network"
 	"github.com/moby/moby/client"
+	"github.com/rhizomatous/flora/backend/internal/storage"
 )
 
 const DefaultSocket = "/var/run/docker.sock"
@@ -30,9 +31,11 @@ const DefaultSocket = "/var/run/docker.sock"
 const APIVersion = "1.44"
 
 type Client struct {
-	sdk         *client.Client
-	socketPath  string
-	agentImages sync.Map // build key -> *agentImage
+	sdk          *client.Client
+	socketPath   string
+	agentImages  sync.Map // build key -> *agentImage
+	imageStore   *storage.Store
+	buildVersion string
 }
 
 // Exec runs a noninteractive command in an already running container. Callers

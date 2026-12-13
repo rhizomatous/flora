@@ -19,10 +19,10 @@ import (
 	"github.com/rhizomatous/flora/backend/internal/preparation"
 )
 
-// Keep the cache local to a repository. The builder and agent runtime are
-// embedded in the process and cannot change during this cache's lifetime.
+// Tag each build separately so a changed base or agent never displaces
+// the tag keeping an older chat's image alive.
 func devcontainerKey(src devcontainer.Source) imageKey {
-	key := imageKey{inputs: "repo:" + src.Repo + "@" + src.Commit, revision: src.Commit}
+	key := imageKey{inputs: "repo:" + src.Repo + "@" + src.Commit, revision: src.Commit, outputTag: "flora-devcontainer:" + rand.Text()}
 	if src.Base != nil {
 		key.inputs = fmt.Sprintf("image:%s@%x", src.Repo, sha256.Sum256(src.Config))
 		if _, pinned := src.Base.(reference.Digested); !pinned {
@@ -36,7 +36,8 @@ func devcontainerKey(src devcontainer.Source) imageKey {
 // controls the Docker daemon. It receives an archive, never GitHub access,
 // chat credentials, a host checkout, or the service process's environment.
 func (c *Client) BuildDevcontainer(ctx context.Context, src devcontainer.Source, archive func() (io.ReadCloser, error)) (string, error) {
-	return c.cachedImage(ctx, devcontainerKey(src), func() (string, error) {
+	key := devcontainerKey(src)
+	return c.cachedImage(ctx, key, func() (string, error) {
 		helper, err := c.cachedImage(ctx, imageKey{inputs: "builder"}, func() (string, error) {
 			preparation.Report(ctx, "Preparing builder", "")
 			input, err := agent.BuilderContext()
@@ -59,9 +60,17 @@ func (c *Client) BuildDevcontainer(ctx context.Context, src devcontainer.Source,
 			return "", err
 		}
 		preparation.Report(ctx, "Installing Flora", "")
-		return c.buildAgent(ctx, base, src.Repo+"@"+src.Commit)
+		return c.buildAgent(ctx, base, key.outputTag)
 	})
 }
+
+const builderScript = `set -eu
+file=.devcontainer/devcontainer.json
+if [ ! -f "$file" ]; then file=.devcontainer.json; fi
+printf '%s  %s\n' "$1" "$file" | sha256sum -c -
+exec env -i HOME=/root PATH=/usr/local/bin:/usr/bin:/bin DOCKER_BUILDKIT=1 \
+  node /opt/devcontainer/devcontainer.js build --workspace-folder /workspace \
+  --config "/workspace/$file" --oci-auth-hardening --image-name "$2"`
 
 // The CLI runs in a disposable container, separate from both the Dockerfile
 // build and the chat. Bound its lifetime even if the Flora process exits.
@@ -94,16 +103,9 @@ func (c *Client) runBuilder(ctx context.Context, helper, base string, config []b
 	}
 	// An archive can omit files via export-ignore or expand placeholders.
 	// Require the CLI to read the exact configuration checked by Flora.
-	const script = `set -eu
-file=.devcontainer/devcontainer.json
-if [ ! -f "$file" ]; then file=.devcontainer.json; fi
-printf '%s  %s\n' "$1" "$file" | sha256sum -c -
-exec env -i HOME=/root PATH=/usr/local/bin:/usr/bin:/bin DOCKER_BUILDKIT=1 \
-  node /opt/devcontainer/devcontainer.js build --workspace-folder /workspace \
-  --config "/workspace/$file" --oci-auth-hardening --image-name "$2"`
 	diagnostic := buildTail{ctx: ctx, stage: "Building devcontainer"}
 	preparation.Report(ctx, diagnostic.stage, "")
-	exit, err := c.Exec(ctx, result.ID, "0", []string{"sh", "-c", script, "sh", fmt.Sprintf("%x", sha256.Sum256(config)), base}, nil, io.Discard, &diagnostic)
+	exit, err := c.Exec(ctx, result.ID, "0", []string{"sh", "-c", builderScript, "sh", fmt.Sprintf("%x", sha256.Sum256(config)), base}, nil, io.Discard, &diagnostic)
 	if err != nil {
 		return err
 	}

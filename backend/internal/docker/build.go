@@ -7,14 +7,18 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"regexp"
+	"runtime"
+	"time"
 
 	"github.com/moby/buildkit/session"
 	"github.com/moby/moby/api/types/build"
 	"github.com/moby/moby/client"
 	"github.com/rhizomatous/flora/agent"
 	"github.com/rhizomatous/flora/backend/internal/preparation"
+	"github.com/rhizomatous/flora/backend/internal/storage"
 )
 
 var imageIDPattern = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
@@ -27,17 +31,36 @@ type BuildError struct {
 
 func (*BuildError) Error() string { return "agent image build failed" }
 
+// UseDevcontainerCache must be called before serving chats. Hash the exact
+// contexts sent to BuildKit, so unrelated Flora upgrades can reuse images.
+// Bump the format version if the build protocol changes outside these inputs.
+func (c *Client) UseDevcontainerCache(store *storage.Store) error {
+	h := sha256.New()
+	fmt.Fprintf(h, "v1/%s/%s/%s", runtime.GOOS, runtime.GOARCH, builderScript)
+	for _, contextArchive := range []func() (io.Reader, error){agent.BuilderContext, agent.BuildContext} {
+		r, err := contextArchive()
+		if err != nil {
+			return err
+		}
+		if _, err = io.Copy(h, r); err != nil {
+			return err
+		}
+	}
+	c.buildVersion = fmt.Sprintf("%x", h.Sum(nil))
+	c.imageStore = store
+	return nil
+}
+
 type imageKey struct {
-	inputs   string
-	tag      string
-	revision string
+	outputTag string
+	inputs    string
+	tag       string
+	revision  string
 }
 
 type agentImage struct {
-	slot     chan struct{}
-	id       string
-	baseID   string
-	revision string
+	slot  chan struct{}
+	local storage.DevcontainerImage
 }
 
 // Cache only immutable Docker IDs. For a mutable input, a failed inspection
@@ -54,53 +77,88 @@ func (c *Client) localImageID(ctx context.Context, ref string) string {
 // the finished image under the lock, since either can change while waiting.
 func (c *Client) cachedImage(ctx context.Context, key imageKey, build func() (string, error)) (string, error) {
 	entry, _ := c.agentImages.LoadOrStore(key.inputs, &agentImage{slot: make(chan struct{}, 1)})
-	image := entry.(*agentImage)
+	cached := entry.(*agentImage)
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
 	select {
-	case image.slot <- struct{}{}:
+	case cached.slot <- struct{}{}:
 	default:
 		preparation.Report(ctx, "Waiting for build", "")
 		select {
-		case image.slot <- struct{}{}:
+		case cached.slot <- struct{}{}:
 		case <-ctx.Done():
 			return "", ctx.Err()
 		}
 	}
-	defer func() { <-image.slot }()
+	defer func() { <-cached.slot }()
+	image := cached.local
+	persistent := c.imageStore != nil && key.outputTag != ""
+	cacheKey := c.buildVersion + ":" + key.inputs
+	if persistent {
+		var err error
+		image, err = c.imageStore.CachedDevcontainer(ctx, cacheKey)
+		if err != nil {
+			return "", err
+		}
+	}
 	var baseID string
 	reusable := true
 	if key.tag != "" {
 		baseID = c.localImageID(ctx, key.tag)
 		if baseID == "" {
-			reusable = image.revision == key.revision
+			// An unavailable tag can only reuse the current process's result.
+			reusable = image.Revision == key.revision && image.ID == cached.local.ID
 		} else {
-			reusable = image.baseID == baseID
+			reusable = image.BaseID == baseID
 		}
 	}
-	if image.id != "" && reusable {
-		img, err := c.ImageInspect(ctx, image.id)
-		if err == nil && img.ID == image.id {
+	if imageIDPattern.MatchString(image.ID) && reusable {
+		img, err := c.ImageInspect(ctx, image.ID)
+		if err == nil && img.ID == image.ID {
+			if persistent {
+				c.rememberImage(ctx, cacheKey, image)
+			}
 			if key.revision != "" {
 				preparation.Report(ctx, "Reusing devcontainer", "")
 			}
-			return image.id, nil
+			return image.ID, nil
 		}
 		if err != nil && !IsNotFound(err) {
 			return "", err
+		}
+		if persistent {
+			if err := c.imageStore.ForgetDevcontainer(ctx, image.Tag, image.ID); err != nil {
+				return "", err
+			}
 		}
 	}
 	id, err := build()
 	if err != nil {
 		return "", err
 	}
+	if !imageIDPattern.MatchString(id) {
+		return "", errors.New("invalid built image ID")
+	}
 	// A tag that moved during the build cannot identify the base used.
 	if baseID != "" && c.localImageID(ctx, key.tag) != baseID {
 		baseID = ""
 	}
-	image.id, image.baseID, image.revision = id, baseID, key.revision
+	image = storage.DevcontainerImage{Tag: key.outputTag, ID: id, BaseID: baseID, Revision: key.revision}
+	if persistent {
+		c.rememberImage(ctx, cacheKey, image)
+	}
+	cached.local = image
 	return id, nil
+}
+
+// A cancellation just after Docker finished must not orphan the new tag.
+func (c *Client) rememberImage(ctx context.Context, key string, image storage.DevcontainerImage) {
+	save, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	if err := c.imageStore.RememberDevcontainer(save, key, image); err != nil {
+		slog.Warn("Could not record devcontainer image", "error", err)
+	}
 }
 
 // BuildKit can ask for registry credentials even when pulling a public base.
@@ -131,12 +189,11 @@ func (c *Client) buildSession(ctx context.Context) (*session.Session, error) {
 	return s, nil
 }
 
-func (c *Client) buildAgent(ctx context.Context, base, key string) (string, error) {
+func (c *Client) buildAgent(ctx context.Context, base, tag string) (string, error) {
 	input, err := agent.BuildContext()
 	if err != nil {
 		return "", err
 	}
-	tag := fmt.Sprintf("flora-devcontainer:%x", sha256.Sum256([]byte(key)))
 	return c.buildImage(ctx, input, tag, map[string]*string{"BASE_IMAGE": &base})
 }
 

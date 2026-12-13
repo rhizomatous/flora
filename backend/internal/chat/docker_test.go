@@ -221,6 +221,9 @@ func TestChatDocker(t *testing.T) {
 	svc := New(ctx, store, manager)
 	config := os.Getenv("FLORA_CHAT_TEST_DEVCONTAINER")
 	if config != "" {
+		if err := engine.UseDevcontainerCache(store); err != nil {
+			t.Fatal(err)
+		}
 		svc.Devcontainers = &devcontainer.Resolver{
 			Trusted: map[string]bool{"example/core@main": true},
 			Head: func(_ context.Context, repo, branch string) (string, error) {
@@ -242,11 +245,19 @@ func TestChatDocker(t *testing.T) {
 					t.Logf("Docker build for %s failed: %.1500q", src.Repo, message)
 				}
 				if _, pinned := src.Base.(reference.Digested); err == nil && pinned {
-					// A new commit with the same pinned image needs no archive.
+					// A fresh client has no in-memory results to reuse.
+					fresh, err := docker.New(os.Getenv("FLORA_CHAT_DOCKER_SOCKET"))
+					if err != nil {
+						return "", err
+					}
+					defer fresh.Close()
+					if err := fresh.UseDevcontainerCache(store); err != nil {
+						return "", err
+					}
 					src.Commit = strings.Repeat("b", 40)
 					var steps []string
 					check := preparation.WithReporter(ctx, func(stage, _ string) { steps = append(steps, stage) })
-					reused, reuseErr := engine.BuildDevcontainer(check, src, func() (io.ReadCloser, error) {
+					reused, reuseErr := fresh.BuildDevcontainer(check, src, func() (io.ReadCloser, error) {
 						t.Error("unchanged image downloaded another archive")
 						return nil, errors.New("unexpected archive")
 					})
