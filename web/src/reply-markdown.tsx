@@ -1,6 +1,7 @@
 import type { ComponentProps } from "react";
 import { defaultComponents } from "streamdown";
 
+import { cn } from "@flora/florets";
 import { Markdown } from "@flora/florets/ai";
 
 import { useLinkedPull } from "./pull-context";
@@ -16,7 +17,15 @@ function ReplyLink(props: ComponentProps<typeof defaultComponents.a>) {
     );
   }
   const DefaultLink = defaultComponents.a;
-  return <DefaultLink {...props} />;
+  return (
+    <DefaultLink
+      {...props}
+      className={cn(
+        "text-blue-700 underline-offset-2 data-[incomplete=false]:cursor-pointer dark:text-blue-400",
+        props.className,
+      )}
+    />
+  );
 }
 
 const components = { a: ReplyLink };
