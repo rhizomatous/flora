@@ -44,3 +44,28 @@ func TestPullReferenceStatus(t *testing.T) {
 		}
 	}
 }
+
+func TestContextPullVerifiesRequestedIdentity(t *testing.T) {
+	s := fixture(t)
+	s.Client.Transport = transport(func(r *http.Request) (*http.Response, error) {
+		if r.URL.Path != "/repos/owner/private/pulls/42" {
+			t.Fatalf("unexpected pull lookup: %s", r.URL)
+		}
+		return response(200, `{"html_url":"https://github.com/Owner/Private/pull/42","number":42,"state":"closed","merged":true,"title":"Merged change","body":"Details"}`), nil
+	})
+	pull, err := s.ContextPull(context.Background(), "owner/private", 42)
+	if err != nil || pull.State != "merged" || pull.Body != "Details" || pull.URL != "https://github.com/owner/private/pull/42" {
+		t.Fatal(pull, err)
+	}
+	s.Client.Transport = transport(func(r *http.Request) (*http.Response, error) {
+		return response(200, `{"html_url":"https://github.com/owner/private/pull/42","number":42,"state":"open"}`), nil
+	})
+	for _, tc := range []struct {
+		repo   string
+		number int
+	}{{"other/repo", 42}, {"owner/private", 43}} {
+		if _, err := s.ContextPull(context.Background(), tc.repo, tc.number); err == nil {
+			t.Fatalf("accepted mismatched response for %s#%d", tc.repo, tc.number)
+		}
+	}
+}

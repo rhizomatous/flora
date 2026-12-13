@@ -10,7 +10,7 @@ export function usePullNavigation(override?: ChatIdentity) {
   const [state, update] = useChatPanelState(chat?.ID ?? "");
   return {
     available: chat !== undefined,
-    open(pull: Pull) {
+    open(pull: Pick<Pull, "url">) {
       if (!chat) return;
       update({
         open: true,
@@ -31,7 +31,7 @@ export function usePullNavigation(override?: ChatIdentity) {
 
 export function openPull(
   event: MouseEvent<HTMLAnchorElement>,
-  pull: Pull,
+  pull: Pick<Pull, "url">,
   navigation: ReturnType<typeof usePullNavigation>,
 ) {
   if (

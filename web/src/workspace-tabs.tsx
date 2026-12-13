@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { Button, TabsContent, TabsTrigger, FilesIcon, FileTypeIcon, XIcon } from "@flora/florets";
 
 import { useChatPanelState, workspaceFileView } from "./chat-panel-state";
+import { fileLabel } from "./file-label";
 import { ShellTabs, ShellPanels } from "./shells";
 import { WorkspaceFiles } from "./workspace-files";
 import { WorkspacePreview } from "./workspace-preview";
@@ -69,9 +70,6 @@ export function WorkspaceTabs({ chatID }: { chatID: string }) {
       )}
       {state.workspaceTabs.map((file) => {
         const view = workspaceFileView(file);
-        const basename = file.path.split("/").at(-1);
-        const ambiguous =
-          state.workspaceTabs.filter((tab) => tab.path.split("/").at(-1) === basename).length > 1;
         return (
           <div
             key={view}
@@ -90,10 +88,7 @@ export function WorkspaceTabs({ chatID }: { chatID: string }) {
             >
               <FileTypeIcon path={file.path} />
               <span className="florets-control-label truncate">
-                {basename}
-                {ambiguous && (
-                  <span className="ml-1 text-muted-foreground">({file.repository})</span>
-                )}
+                {fileLabel(file, state.workspaceTabs)}
               </span>
             </TabsTrigger>
             <Button

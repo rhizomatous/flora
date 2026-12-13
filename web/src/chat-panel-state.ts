@@ -43,6 +43,21 @@ export function workspaceFileView(file: { repository: string; path: string }) {
   return `file:${JSON.stringify([file.repository, file.path])}`;
 }
 
+export function openWorkspaceFile(
+  state: ChatPanelState,
+  { repository, path }: ChatPanelState["workspaceTabs"][number],
+) {
+  const file = { repository, path };
+  const mainView = workspaceFileView(file);
+  const { workspaceTabs } = state;
+  return {
+    mainView,
+    workspaceTabs: workspaceTabs.some((tab) => workspaceFileView(tab) === mainView)
+      ? workspaceTabs
+      : [...workspaceTabs, file],
+  };
+}
+
 function subscribe(listener: () => void) {
   listeners.add(listener);
   return () => {

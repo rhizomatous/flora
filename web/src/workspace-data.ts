@@ -38,7 +38,12 @@ export function workspaceURL(
 export function useWorkspaceResource<T>(
   schema: z.ZodType<T>,
   url: string,
-  { active, onExpired, delay = 0 }: { active: boolean; onExpired: () => void; delay?: number },
+  {
+    active,
+    onExpired,
+    delay = 0,
+    fallback = "Could not read workspace files.",
+  }: { active: boolean; onExpired: () => void; delay?: number; fallback?: string },
 ) {
   const [result, setResult] = useState<{ url: string; data?: T; error: string }>();
   const expire = useEffectEvent(onExpired);
@@ -51,7 +56,7 @@ export function useWorkspaceResource<T>(
         if (!controller.signal.aborted) setResult({ url, data, error: "" });
       } catch (e) {
         if (!controller.signal.aborted) {
-          setResult({ url, error: errorMessage(e, "Could not read workspace files.") });
+          setResult({ url, error: errorMessage(e, fallback) });
           if (isExpired(e)) expire();
         }
       }
@@ -63,6 +68,6 @@ export function useWorkspaceResource<T>(
       clearTimeout(timer);
       controller.abort();
     };
-  }, [schema, url, active, delay]);
+  }, [schema, url, active, delay, fallback]);
   return result?.url === url ? result : { url, error: "" };
 }

@@ -163,7 +163,7 @@ func collectPullChecks(p Pull, get func(string, any) int, stamp string) *PullChe
 		return &saved
 	}
 	// A push during collection must not label an earlier head's results current.
-	var latest remotePull
+	var latest GitHubPull
 	if get(fmt.Sprintf("/repos/%s/pulls/%d", p.Repository, p.Number), &latest) != 200 || latest.Head.SHA != p.HeadSHA {
 		saved.Error = "PR head changed or could not be verified during refresh. Saved checks may be out of date."
 		return &saved

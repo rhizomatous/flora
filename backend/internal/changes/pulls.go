@@ -251,7 +251,8 @@ type PullReviewer struct {
 	Avatar string `json:"avatar,omitempty"`
 }
 
-type remotePull struct {
+// GitHubPull contains the fields read from GitHub’s pull request API.
+type GitHubPull struct {
 	NodeID             string `json:"node_id"`
 	CreatedAt          string `json:"created_at"`
 	RequestedReviewers []struct {
@@ -287,6 +288,36 @@ type remotePull struct {
 			FullName string `json:"full_name"`
 		} `json:"repo"`
 	} `json:"head"`
+}
+
+// Detail verifies the response belongs to the requested repository and number.
+// Checks and linked issues are collected separately by the chat's PR scan.
+func (remote GitHubPull) Detail(repo string, number int) (Pull, bool) {
+	link := pullURL(repo, number)
+	if remote.Number != number || !strings.EqualFold(remote.HTMLURL, link) || (remote.State != "open" && remote.State != "closed") {
+		return Pull{}, false
+	}
+	if remote.Merged {
+		remote.State = "merged"
+	}
+	pull := Pull{
+		Repository: strings.ToLower(repo), URL: link, Number: number,
+		State: remote.State, Draft: remote.Draft, Title: remote.Title, Body: remote.Body,
+		Author: remote.User.Login, AuthorAvatar: githubAvatar(remote.User.Avatar), CreatedAt: remote.CreatedAt,
+		HeadRef: remote.Head.Ref, BaseRef: remote.Base.Ref, HeadSHA: remote.Head.SHA,
+		Additions: remote.Additions, Deletions: remote.Deletions,
+		MetadataKnown: remote.RequestedReviewers != nil && remote.Labels != nil,
+	}
+	for _, reviewer := range remote.RequestedReviewers {
+		pull.Reviewers = append(pull.Reviewers, PullReviewer{Name: reviewer.Login, Avatar: githubAvatar(reviewer.Avatar)})
+	}
+	for _, team := range remote.RequestedTeams {
+		pull.Reviewers = append(pull.Reviewers, PullReviewer{Name: team.Name + " (team)"})
+	}
+	for _, label := range remote.Labels {
+		pull.Labels = append(pull.Labels, label.Name)
+	}
+	return pull, true
 }
 
 // GitHub alone verifies candidate identity. Text can select a repository and PR
@@ -462,7 +493,7 @@ func (s *Service) verifyPulls(ctx context.Context, c storage.Chat, client *http.
 			failure()
 			return
 		}
-		var remote remotePull
+		var remote GitHubPull
 		status := get("/repos/"+match[1]+"/pulls/"+match[2], &remote)
 		if status == 404 {
 			if _, verified := known[link]; verified {
@@ -476,27 +507,14 @@ func (s *Service) verifyPulls(ctx context.Context, c storage.Chat, client *http.
 			return
 		}
 		number, _ := strconv.Atoi(match[2])
-		if remote.Number != number || !strings.EqualFold(remote.HTMLURL, link) || (remote.State != "open" && remote.State != "closed") {
+		pull, ok := remote.Detail(match[1], number)
+		if !ok {
 			failure()
 			return
 		}
-		if remote.Merged {
-			remote.State = "merged"
-		}
 		previous := known[link]
-		pull := Pull{Body: remote.Body, Author: remote.User.Login, HeadRef: remote.Head.Ref, BaseRef: remote.Base.Ref, Repository: strings.ToLower(match[1]), URL: link, Number: number, State: remote.State, Draft: remote.Draft, Title: remote.Title, Additions: remote.Additions, Deletions: remote.Deletions, HeadSHA: remote.Head.SHA, HeadCheckedAt: state.CheckedAt, Checks: previous.Checks}
-		pull.AuthorAvatar = githubAvatar(remote.User.Avatar)
-		pull.CreatedAt = remote.CreatedAt
-		pull.MetadataKnown = remote.RequestedReviewers != nil && remote.Labels != nil
-		for _, reviewer := range remote.RequestedReviewers {
-			pull.Reviewers = append(pull.Reviewers, PullReviewer{Name: reviewer.Login, Avatar: githubAvatar(reviewer.Avatar)})
-		}
-		for _, team := range remote.RequestedTeams {
-			pull.Reviewers = append(pull.Reviewers, PullReviewer{Name: team.Name + " (team)"})
-		}
-		for _, label := range remote.Labels {
-			pull.Labels = append(pull.Labels, label.Name)
-		}
+		pull.HeadCheckedAt = state.CheckedAt
+		pull.Checks = previous.Checks
 		if hash.MatchString(remote.Head.SHA) {
 			pull.Checks = collectPullChecks(pull, get, state.CheckedAt)
 		} else if pull.Checks != nil {
@@ -528,7 +546,7 @@ func (s *Service) verifyPulls(ctx context.Context, c storage.Chat, client *http.
 				b.Page = 1
 			}
 			query := url.Values{"state": {"all"}, "head": {strings.Split(b.HeadRepository, "/")[0] + ":" + b.Ref}, "per_page": {"100"}, "page": {strconv.Itoa(b.Page)}}
-			var candidates []remotePull
+			var candidates []GitHubPull
 			if get("/repos/"+b.Repository+"/pulls?"+query.Encode(), &candidates) != 200 {
 				failure()
 				continue

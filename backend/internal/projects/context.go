@@ -1,6 +1,11 @@
 package projects
 
-import "context"
+import (
+	"context"
+	"strconv"
+
+	"github.com/rhizomatous/flora/backend/internal/changes"
+)
 
 type PullContext struct {
 	Number   int     `json:"number"`
@@ -34,4 +39,24 @@ func (p PullContext) Status() string {
 		return "open"
 	}
 	return "unknown"
+}
+
+// ContextPull loads a single mentioned PR without linking it to the chat.
+func (s *Service) ContextPull(ctx context.Context, repo string, number int) (changes.Pull, error) {
+	name, err := repository(repo)
+	if err != nil || number < 1 {
+		return changes.Pull{}, invalid("Choose a valid pull request.")
+	}
+	var remote changes.GitHubPull
+	if err := s.githubGet(ctx, name, "/pulls/"+strconv.Itoa(number), false, &remote); err != nil {
+		if err == errRepositoryNotFound {
+			return changes.Pull{}, invalid("Pull request not found. Check the number and repository access.")
+		}
+		return changes.Pull{}, err
+	}
+	pull, ok := remote.Detail(name, number)
+	if !ok {
+		return changes.Pull{}, invalid("GitHub returned an unexpected pull request.")
+	}
+	return pull, nil
 }

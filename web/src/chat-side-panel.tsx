@@ -13,29 +13,29 @@ import {
 import { Changes } from "./changes";
 import { ChatViewMenu, SidePanelToggle } from "./chat-controls";
 import { useChatPanelState } from "./chat-panel-state";
+import { openPullTabs, type PullTabSources } from "./pull-context";
 import { PullList, PullStatusIcon } from "./pull-links";
-import { PullOverview } from "./pull-overview";
-import type { PullSummary } from "./pull-schemas";
+import { PullTabOverview } from "./pull-tabs";
 import { SubagentConversation } from "./subagent-conversation";
 import { SubagentPaneContext, subagentLabel, useSubagents } from "./subagent-state";
 import { SubagentList } from "./subagents";
 
 export function ChatSidePanel({
   chatID,
+  messages,
   pulls,
   onExpired,
   onClose,
   chatTitle,
-}: {
+}: PullTabSources & {
   chatID: string;
   chatTitle: string;
-  pulls: PullSummary | undefined;
   onExpired: () => void;
   onClose: () => void;
 }) {
   const [state, update] = useChatPanelState(chatID);
   const { diffOpen } = state;
-  const pullTabs = (pulls?.items ?? []).filter((pull) => state.pullTabs.includes(pull.url));
+  const pullTabs = openPullTabs(state.pullTabs, { pulls, messages });
   const view =
     state.view.startsWith("pull:") && !pullTabs.some((pull) => `pull:${pull.url}` === state.view)
       ? "overview"
@@ -234,7 +234,14 @@ export function ChatSidePanel({
                 keepMounted
                 className="chat-view-panel flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
               >
-                <PullOverview pull={pull} chatTitle={chatTitle} error={pulls?.error ?? ""} />
+                <PullTabOverview
+                  pull={pull}
+                  chatTitle={chatTitle}
+                  chatID={chatID}
+                  active={view === `pull:${pull.url}`}
+                  onExpired={onExpired}
+                  error={pulls?.error ?? ""}
+                />
               </TabsContent>
             ))}
             {diffOpen && (

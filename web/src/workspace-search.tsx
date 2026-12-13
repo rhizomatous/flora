@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { FileTypeIcon } from "@flora/florets";
 
-import { useChatPanelState, workspaceFileView } from "./chat-panel-state";
+import { openWorkspaceFile, useChatPanelState } from "./chat-panel-state";
 import { useWorkspaceResource, workspaceURL } from "./workspace-data";
 
 const searchSchema = z.object({ paths: z.array(z.string()), truncated: z.boolean() });
@@ -49,14 +49,7 @@ export function WorkspaceSearch({
           key={path}
           className="workspace-tree-row px-2!"
           onClick={() => {
-            const file = { repository, path };
-            const view = workspaceFileView(file);
-            update({
-              workspaceTabs: state.workspaceTabs.some((tab) => workspaceFileView(tab) === view)
-                ? state.workspaceTabs
-                : [...state.workspaceTabs, file],
-              mainView: view,
-            });
+            update(openWorkspaceFile(state, { repository, path }));
           }}
         >
           <FileTypeIcon path={path} />

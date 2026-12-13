@@ -37,7 +37,7 @@ import {
   ChatComposerFooter,
   ChatReviewStrip,
 } from "./chat-controls";
-import { ChatIdentityContext } from "./chat-identity";
+import { ChatDirectoryContext, ChatIdentityContext } from "./chat-identity";
 import { ChatList } from "./chat-list";
 import { latestOrganization } from "./chat-organization";
 import { useChatPanelState } from "./chat-panel-state";
@@ -787,6 +787,7 @@ export function Chats({
                 className="chat-side-pane min-w-0"
               >
                 <ChatSidePanel
+                  messages={detail?.chat.ID === id ? detail.messages : []}
                   key={id}
                   chatID={id}
                   chatTitle={title()}
@@ -812,7 +813,7 @@ export function Chats({
     <ChatIdentityContext
       value={known ?? (detail?.chat.PublicID === reference ? detail.chat : undefined)}
     >
-      {content}
+      <ChatDirectoryContext value={list ?? []}>{content}</ChatDirectoryContext>
     </ChatIdentityContext>
   );
 }

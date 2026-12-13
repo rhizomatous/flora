@@ -30,12 +30,10 @@ const statuses = {
 
 export function PullOverview({
   pull,
-  chatTitle,
-  error,
+  linked,
 }: {
   pull: Pull;
-  chatTitle: string;
-  error: string;
+  linked?: { chatTitle: string; error: string };
 }) {
   const heading = useId();
   const checks = useId();
@@ -114,75 +112,79 @@ export function PullOverview({
               </span>
             )}
           </dd>
-          <dt className="flex items-center gap-2 text-muted-foreground">
-            <CheckIcon className="size-3.5" />
-            Checks
-          </dt>
-          <dd>
-            <a
-              href={`#${checks}`}
-              aria-describedby={`${checks}-revision`}
-              title={`Head ${pull.headSHA ?? "unavailable"}${(pull.checks?.checkedAt ?? "") === "" ? "" : `, saved ${new Date(pull.checks?.checkedAt ?? "").toLocaleString()}`}`}
-              onClick={(event) => {
-                event.preventDefault();
-                document
-                  .querySelector(`#${CSS.escape(checks)}`)
-                  ?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-              }}
-              className="rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
-            >
-              <PullChecksLabel pull={pull} size="default" />
-            </a>
-            <span className="sr-only" id={`${checks}-revision`}>
-              PR head {pull.headSHA ?? "unavailable"}. Saved checks for{" "}
-              {pull.checks?.sha ?? "unavailable"}.
-            </span>
-          </dd>
-          <dt className="flex items-center gap-2 text-muted-foreground">
-            <MessageSquareIcon className="size-3.5" />
-            Chat
-          </dt>
-          <dd className="min-w-0 wrap-anywhere">{chatTitle || "Untitled chat"}</dd>
-          <dt className="flex items-center gap-2 text-muted-foreground">
-            <CircleDotIcon className="size-3.5" />
-            Issues
-          </dt>
-          <dd className="min-w-0 space-y-1">
-            {(pull.issues?.items.length ?? 0) > 0 ? (
-              pull.issues?.items.map((issue) => (
+          {linked && (
+            <>
+              <dt className="flex items-center gap-2 text-muted-foreground">
+                <CheckIcon className="size-3.5" />
+                Checks
+              </dt>
+              <dd>
                 <a
-                  key={issue.url}
-                  href={issue.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="block rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                  href={`#${checks}`}
+                  aria-describedby={`${checks}-revision`}
+                  title={`Head ${pull.headSHA ?? "unavailable"}${(pull.checks?.checkedAt ?? "") === "" ? "" : `, saved ${new Date(pull.checks?.checkedAt ?? "").toLocaleString()}`}`}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    document
+                      .querySelector(`#${CSS.escape(checks)}`)
+                      ?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+                  }}
+                  className="rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
                 >
-                  <span className="text-muted-foreground">#{issue.number}</span> {issue.title}
+                  <PullChecksLabel pull={pull} size="default" />
                 </a>
-              ))
-            ) : (
-              <span className="text-muted-foreground">
-                {(pull.issues?.checkedAt ?? "") !== "" && (pull.issues?.error ?? "") === ""
-                  ? "No issues"
-                  : "Unavailable"}
-              </span>
-            )}
-            {(pull.issues?.error ?? "") !== "" && (
-              <p className="text-xs text-muted-foreground" role="status">
-                {pull.issues?.error}
-                {(pull.issues?.checkedAt ?? "") !== "" && (
-                  <>
-                    {" "}
-                    Saved{" "}
-                    <time dateTime={pull.issues?.checkedAt}>
-                      {new Date(pull.issues?.checkedAt ?? "").toLocaleString()}
-                    </time>
-                    .
-                  </>
+                <span className="sr-only" id={`${checks}-revision`}>
+                  PR head {pull.headSHA ?? "unavailable"}. Saved checks for{" "}
+                  {pull.checks?.sha ?? "unavailable"}.
+                </span>
+              </dd>
+              <dt className="flex items-center gap-2 text-muted-foreground">
+                <MessageSquareIcon className="size-3.5" />
+                Chat
+              </dt>
+              <dd className="min-w-0 wrap-anywhere">{linked.chatTitle || "Untitled chat"}</dd>
+              <dt className="flex items-center gap-2 text-muted-foreground">
+                <CircleDotIcon className="size-3.5" />
+                Issues
+              </dt>
+              <dd className="min-w-0 space-y-1">
+                {(pull.issues?.items.length ?? 0) > 0 ? (
+                  pull.issues?.items.map((issue) => (
+                    <a
+                      key={issue.url}
+                      href={issue.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="block rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                    >
+                      <span className="text-muted-foreground">#{issue.number}</span> {issue.title}
+                    </a>
+                  ))
+                ) : (
+                  <span className="text-muted-foreground">
+                    {(pull.issues?.checkedAt ?? "") !== "" && (pull.issues?.error ?? "") === ""
+                      ? "No issues"
+                      : "Unavailable"}
+                  </span>
                 )}
-              </p>
-            )}
-          </dd>
+                {(pull.issues?.error ?? "") !== "" && (
+                  <p className="text-xs text-muted-foreground" role="status">
+                    {pull.issues?.error}
+                    {(pull.issues?.checkedAt ?? "") !== "" && (
+                      <>
+                        {" "}
+                        Saved{" "}
+                        <time dateTime={pull.issues?.checkedAt}>
+                          {new Date(pull.issues?.checkedAt ?? "").toLocaleString()}
+                        </time>
+                        .
+                      </>
+                    )}
+                  </p>
+                )}
+              </dd>
+            </>
+          )}
         </dl>
         <div className="mt-6">
           <details open className="group">
@@ -207,9 +209,11 @@ export function PullOverview({
             )}
           </details>
         </div>
-        <div className="mt-6 scroll-mt-4" id={checks}>
-          <PullChecksDetails pull={pull} error={error} />
-        </div>
+        {linked && (
+          <div className="mt-6 scroll-mt-4" id={checks}>
+            <PullChecksDetails pull={pull} error={linked.error} />
+          </div>
+        )}
       </div>
     </section>
   );
