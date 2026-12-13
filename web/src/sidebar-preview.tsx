@@ -13,6 +13,7 @@ const variants = [
 export function SidebarPreview() {
   const container = useRef<HTMLElement>(null);
   const [selected, setSelected] = useState("peek");
+  const [pinned, setPinned] = useState(false);
   const [slow, setSlow] = useState(false);
 
   function frames() {
@@ -37,7 +38,7 @@ export function SidebarPreview() {
 
   return (
     <main ref={container} className="mx-auto flex h-dvh max-w-[852px] flex-col md:px-6 md:py-5">
-      <header className="flex items-center justify-between gap-2 px-2 py-2 md:px-0 md:pb-4">
+      <header className="flex flex-wrap items-center justify-between gap-2 px-2 py-2 max-[410px]:justify-center md:px-0 md:pb-4">
         <h1 className="hidden items-center gap-2 text-sm font-medium md:flex">
           <FlowerMark className="text-xl" /> Mobile sidebar
         </h1>
@@ -57,6 +58,19 @@ export function SidebarPreview() {
           ))}
         </div>
         <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            variant={pinned ? "default" : "outline"}
+            aria-pressed={pinned}
+            onClick={() => {
+              for (const frame of frames()) {
+                frame.contentDocument?.body.toggleAttribute("data-pin-toggle", !pinned);
+              }
+              setPinned(!pinned);
+            }}
+          >
+            Pin icon
+          </Button>
           <Button
             size="sm"
             variant="outline"

@@ -197,3 +197,42 @@ test("sidebar previews move both canvases without squeezing the chat", async ({ 
   await page.getByRole("button", { name: "Full width" }).click();
   await expect(full.getByRole("navigation", { name: "Main", exact: true })).toBeVisible();
 });
+
+test("the mobile icon stays visible on the way back and can stay pinned", async ({ page }) => {
+  await page.goto("/__preview/sidebar");
+  const frames = [
+    page.frameLocator('iframe[title="44px edge"]'),
+    page.frameLocator('iframe[title="Full width"]'),
+  ];
+  const toggle = page.getByRole("button", { name: "Toggle", exact: true });
+  for (const frame of frames) {
+    await expect(frame.getByRole("button", { name: "Menu", exact: true })).toBeVisible();
+  }
+
+  await page.getByRole("button", { name: "1× speed" }).click();
+  for (const pinned of [false, true]) {
+    if (pinned) await page.getByRole("button", { name: "Pin icon" }).click();
+    await toggle.click();
+    for (const frame of frames) {
+      await expect(frame.locator("[data-mobile]")).toBeInViewport({ ratio: 0.99 });
+      const icon = frame.locator('.sidebar-brand-row [data-slot="sidebar-trigger"] svg');
+      await expect
+        .poll(() =>
+          icon.evaluate((node) => {
+            const { left, width } = node.getBoundingClientRect();
+            return Math.round(left + width / 2);
+          }),
+        )
+        .toBe(pinned ? 22 : await frame.locator("body").evaluate(() => window.innerWidth - 22));
+    }
+    await toggle.click();
+    for (const frame of frames) {
+      const closing = frame.locator(
+        '[data-ending-style] .sidebar-brand-row [data-slot="sidebar-trigger"]',
+      );
+      await expect(closing).toBeInViewport();
+      await expect(closing).toHaveCSS("visibility", "visible");
+    }
+    for (const frame of frames) await expect(frame.locator("[data-mobile]")).toHaveCount(0);
+  }
+});
