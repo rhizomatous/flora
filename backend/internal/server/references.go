@@ -2,10 +2,13 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"os"
 	"path"
+	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -59,7 +62,36 @@ func (a *api) contextRoot(ctx context.Context, chat string, config storage.Confi
 	}
 	return root, nil
 }
+
+func hasContextRepository(config storage.Configuration, name string) bool {
+	return slices.ContainsFunc(config.Repositories, func(repo storage.Repository) bool { return repo.Name == name })
+}
+
 func (a *api) referenceRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/chats/{id}/context/pulls/{number}", func(w http.ResponseWriter, r *http.Request) {
+		chat, err := a.settings.Store.Chat(r.Context(), r.PathValue("id"))
+		if err != nil {
+			chatError(w, err)
+			return
+		}
+		repo := r.URL.Query().Get("repository")
+		number, err := strconv.Atoi(r.PathValue("number"))
+		if err != nil || number < 1 || !hasContextRepository(chat.Configuration, repo) {
+			failure(w, 400, "Choose a pull request in this chat's repositories.")
+			return
+		}
+		pull, err := a.projects.ContextPull(r.Context(), repo, number)
+		if err != nil {
+			projectError(w, err)
+			return
+		}
+		body, err := json.Marshal(pull)
+		if err != nil {
+			failure(w, 500, "Could not load this pull request.")
+			return
+		}
+		jsonResponse(w, 200, redaction.JSON(body, redaction.Values(r.Context(), a.settings.Store, chat.ID)...))
+	})
 	mux.HandleFunc("GET /api/projects/{id}/context", func(w http.ResponseWriter, r *http.Request) {
 		project, chat := r.PathValue("id"), r.URL.Query().Get("chat")
 		config, err := a.contextConfiguration(r.Context(), project, chat)
@@ -242,13 +274,7 @@ func (a *api) referenceRoutes(mux *http.ServeMux) {
 			}
 			ref = storage.ContextReference{Kind: "chat", Label: c.PublicID + ", " + c.Title, ChatID: c.PublicID}
 		case "pr":
-			known := false
-			for _, repo := range config.Repositories {
-				if repo.Name == source.Repository {
-					known = true
-				}
-			}
-			if !known || source.Number < 1 || len(source.Label) > 500 {
+			if !hasContextRepository(config, source.Repository) || source.Number < 1 || len(source.Label) > 500 {
 				failure(w, 400, "Choose a pull request in this project's repositories.")
 				return
 			}

@@ -461,7 +461,8 @@ func NewBrowserInstance(scenario string) (_ *BrowserInstance, err error) {
 		validation.Client.Transport = browserTransport(func(r *http.Request) (*http.Response, error) {
 			code := 200
 			if strings.Contains(r.URL.Path, "/pulls") {
-				body := `{"number":42,"title":"Keep workspace context with each message","body":"Read referenced files and chats while working.","state":"open","updated_at":"2026-11-20T10:00:00Z","head":{"sha":"abc123"},"base":{"sha":"def456"}}`
+				repo := strings.Split(strings.TrimPrefix(r.URL.Path, "/repos/"), "/pulls")[0]
+				body := `{"html_url":"https://github.com/` + repo + `/pull/42","number":42,"title":"Keep workspace context with each message","body":"Read referenced files and chats while working.","state":"open","updated_at":"2026-11-20T10:00:00Z","head":{"sha":"abc123"},"base":{"sha":"def456"}}`
 				if strings.HasSuffix(r.URL.Path, "/pulls") {
 					body = "[" + body + "]"
 				}
@@ -499,7 +500,8 @@ func NewBrowserInstance(scenario string) (_ *BrowserInstance, err error) {
 		projectHandler := a.protect(a.chatReferences(mux))
 		original := app
 		app = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if strings.HasPrefix(r.URL.Path, "/api/projects") || r.URL.Path == "/api/onboarding/project" {
+			contextPull := strings.HasPrefix(r.URL.Path, "/api/chats/") && strings.Contains(r.URL.Path, "/context/pulls/")
+			if contextPull || strings.HasPrefix(r.URL.Path, "/api/projects") || r.URL.Path == "/api/onboarding/project" {
 				projectHandler.ServeHTTP(w, r)
 				return
 			}
