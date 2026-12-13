@@ -557,7 +557,7 @@ func (s *Store) createChat(ctx context.Context, projectID, title string, image C
 			return err
 		}
 		if requestID != "" {
-			if err := validateReferences(ctx, tx, snapshot, "", references); err != nil {
+			if err := validateReferences(ctx, tx, snapshot, "", text, references); err != nil {
 				return err
 			}
 			if _, err := reserveAttachments(ctx, tx, projectID, chatID, "", attachments); err != nil {

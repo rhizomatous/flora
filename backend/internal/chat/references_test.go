@@ -24,12 +24,13 @@ func TestRuntimeReferencesContainPointersOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	text := "Review @owner/repo/main.go against @owner/repo#42 using @source-chat"
 	raw, _ := json.Marshal(map[string]any{"references": refs})
-	parts, err := (&Service{Store: store}).runtimeParts(context.Background(), nil, storage.Message{ChatID: c.ID, Text: "Review", Payload: raw}, storage.Credentials{})
+	parts, err := (&Service{Store: store}).runtimeParts(context.Background(), nil, storage.Message{ChatID: c.ID, Text: text, Payload: raw}, storage.Credentials{})
 	if err != nil || len(parts) != 4 {
 		t.Fatal(parts, err)
 	}
-	if !strings.Contains(parts[1]["text"], "/workspace/main.go") || !strings.Contains(parts[2]["text"], "gh api /flora/chats/source-chat") || !strings.Contains(parts[3]["text"], "https://github.com/owner/repo/pull/42") {
+	if parts[0]["text"] != text || !strings.Contains(parts[1]["text"], "/workspace/main.go") || !strings.Contains(parts[2]["text"], "gh api /flora/chats/source-chat") || !strings.Contains(parts[3]["text"], "https://github.com/owner/repo/pull/42") {
 		t.Fatal(parts)
 	}
 }

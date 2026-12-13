@@ -21,6 +21,9 @@ type ContextReference struct {
 	ChatID     string `json:"chatID,omitempty"`
 	Number     int    `json:"number,omitempty"`
 	Status     string `json:"status,omitempty"`
+	// UTF-16 offsets of the inline mentions in the original text. Only the
+	// renderer uses these hints, never reference lookup or access checks.
+	Offsets []int `json:"offsets,omitempty"`
 }
 
 var contextChatID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
@@ -51,12 +54,26 @@ func ReferencesJSON(refs []ContextReference) string {
 
 // validateReferences checks identifiers against the destination's saved repository configuration.
 // It saves no source content and grants access only to chats explicitly named in the message.
-func validateReferences(ctx context.Context, tx *sql.Tx, config Configuration, chat string, refs []ContextReference) error {
+func validateReferences(ctx context.Context, tx *sql.Tx, config Configuration, chat, text string, refs []ContextReference) error {
 	if len(refs) > MaxReferences {
 		return &AttachmentError{Reason: "Use at most 5 context references."}
 	}
 	for i, ref := range refs {
-		if len(ref.Label) == 0 || len(ref.Label) > 500 || len(ref.Path) > 2048 || slices.Contains(refs[:i], ref) {
+		if len(ref.Label) == 0 || len(ref.Label) > 500 || len(ref.Path) > 2048 {
+			return ErrInvalid
+		}
+		// UTF-8 byte length bounds the number of UTF-16 code units. The
+		// client checks for an exact token match before replacing any text.
+		previous := -1
+		for _, offset := range ref.Offsets {
+			if offset <= previous || offset >= len(text) {
+				return ErrInvalid
+			}
+			previous = offset
+		}
+		if slices.ContainsFunc(refs[:i], func(other ContextReference) bool {
+			return other.Kind == ref.Kind && other.Repository == ref.Repository && other.Path == ref.Path && other.Number == ref.Number && other.ChatID == ref.ChatID
+		}) {
 			return ErrInvalid
 		}
 		switch ref.Kind {
