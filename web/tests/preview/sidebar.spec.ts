@@ -153,94 +153,43 @@ test("one desktop toggle moves between sidebar and page without losing focus", a
   await expect(toggle).toHaveCSS("transition-duration", "0s");
 });
 
-test("sidebar previews move both canvases without squeezing the chat", async ({ page }) => {
-  await page.goto("/__preview/sidebar");
-  const edge = page.frameLocator('iframe[title="44px edge"]');
-  const full = page.frameLocator('iframe[title="Full width"]');
-  const toggle = page.getByRole("button", { name: "Toggle", exact: true });
-  const speed = page.getByRole("button", { name: "1× speed" });
-  for (const frame of [edge, full]) {
-    await expect(frame.getByRole("button", { name: "Menu", exact: true })).toBeVisible();
-  }
-
-  await speed.click();
-  await toggle.click();
-  for (const frame of [edge, full]) {
-    const canvas = frame.locator("#main-content");
-    await expect(canvas).toHaveCSS("transition-duration", "0.9s");
-    const gap = frame === edge ? 44 : 0;
-    await expect
-      .poll(() =>
-        canvas.evaluate((node) => {
-          const bounds = node.getBoundingClientRect();
-          return [
-            window.innerWidth - bounds.x,
-            bounds.width - window.innerWidth,
-            document.documentElement.scrollWidth - window.innerWidth,
-          ];
-        }),
-      )
-      .toEqual([gap, 0, 0]);
-  }
-  await toggle.click();
-  await expect(edge.getByRole("dialog")).toHaveCount(0);
-  await expect(full.getByRole("dialog")).toHaveCount(0);
-
+test("mobile navigation pushes an intact canvas aside and leaves a tappable edge", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/#chats/new");
+  await page.getByRole("button", { name: "Hide controls", exact: true }).click();
+  const main = page.locator("#main-content");
+  const composer = main.getByRole("combobox", { name: "Message", exact: true });
+  await composer.fill("Review the workspace");
+  const menu = page.getByRole("button", { name: "Menu", exact: true });
+  const sidebar = page.getByRole("dialog", { name: "Sidebar" });
+  await menu.click();
+  await expect(sidebar).toBeInViewport({ ratio: 1 });
+  const search = sidebar.getByRole("button", { name: "Search sidebar chats" });
+  const toggle = sidebar.getByRole("button", { name: "Toggle Sidebar" });
+
+  for (const width of [390, 700, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect.poll(() => main.boundingBox()).toMatchObject({ x: width - 44, width });
+    expect(await sidebar.boundingBox()).toMatchObject({ x: 0, width: width - 44 });
+    expect(await search.boundingBox()).toMatchObject({ x: width - 88, width: 44 });
+    expect(await toggle.boundingBox()).toMatchObject({ x: width - 44, width: 44 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+
+  await page.mouse.click(300, 300);
+  await expect(sidebar).toHaveCount(0);
+  await expect(menu).toBeFocused();
+  await expect(composer).toHaveText("Review the workspace");
+  expect(await main.boundingBox()).toMatchObject({ x: 0, width: 320 });
+
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await menu.click();
+  await expect(sidebar).toHaveCSS("transition-duration", "0s");
+  await expect(main).toHaveCSS("transition-duration", "0s");
+  await search.click();
+  await expect(sidebar.getByRole("textbox", { name: "Search chats", exact: true })).toBeFocused();
   await toggle.click();
-  await expect(edge.locator("#main-content")).toHaveCSS("transition-duration", "0s");
-  const screen = await page.locator('iframe[title="44px edge"]').boundingBox();
-  if (!screen) throw new Error("Missing edge preview");
-  await page.mouse.click(screen.x + screen.width - 20, screen.y + 200);
-  await expect(edge.getByRole("button", { name: "Menu", exact: true })).toBeFocused();
-  await page.getByRole("button", { name: "Full width" }).click();
-  await expect(full.getByRole("navigation", { name: "Main", exact: true })).toBeVisible();
-});
-
-test("the mobile toggle travels with search unless pinned", async ({ page }) => {
-  await page.goto("/__preview/sidebar");
-  const frames = [
-    page.frameLocator('iframe[title="44px edge"]'),
-    page.frameLocator('iframe[title="Full width"]'),
-  ];
-  const toggle = page.getByRole("button", { name: "Toggle", exact: true });
-  for (const frame of frames) {
-    await expect(frame.getByRole("button", { name: "Menu", exact: true })).toBeVisible();
-  }
-
-  await page.getByRole("button", { name: "1× speed" }).click();
-  for (const pinned of [false, true]) {
-    if (pinned) await page.getByRole("button", { name: "Pin icon" }).click();
-    await toggle.click();
-    for (const frame of frames) {
-      await expect(frame.locator("[data-mobile]")).toBeInViewport({ ratio: 0.99 });
-      const icon = frame.locator('.sidebar-brand-row [data-slot="sidebar-trigger"] svg');
-      await expect
-        .poll(() =>
-          icon.evaluate((node) => {
-            const { left, width } = node.getBoundingClientRect();
-            return Math.round(left + width / 2);
-          }),
-        )
-        .toBe(pinned ? 22 : await frame.locator("body").evaluate(() => window.innerWidth - 22));
-    }
-    await toggle.click();
-    for (const frame of frames) {
-      const closing = frame.locator(
-        '[data-ending-style] .sidebar-brand-row [data-slot="sidebar-trigger"]',
-      );
-      await expect(closing).toBeInViewport();
-      await expect(closing).toHaveCSS("visibility", "visible");
-      if (!pinned) {
-        const spacing = await closing.evaluate((button) => {
-          const search = button.parentElement?.querySelector('[aria-label="Search sidebar chats"]');
-          if (!search) throw new Error("Missing sidebar search");
-          return button.getBoundingClientRect().left - search.getBoundingClientRect().left;
-        });
-        expect(spacing).toBeCloseTo(44);
-      }
-    }
-    for (const frame of frames) await expect(frame.locator("[data-mobile]")).toHaveCount(0);
-  }
+  await expect(menu).toBeFocused();
 });

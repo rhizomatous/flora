@@ -17,7 +17,16 @@ body:has(#flora-preview-controls) {
     height: calc(100svh - 36px);
   }
 
-  .sidebar-floating-toggle {
+  .sidebar-floating-toggle,
+  [data-sidebar="sidebar"][data-mobile] {
+    top: 36px;
+  }
+
+  [data-sidebar="sidebar"][data-mobile] {
+    height: calc(100dvh - 36px);
+  }
+
+  .sidebar-floating-connection {
     top: calc(9px + 36px);
   }
 
@@ -26,7 +35,8 @@ body:has(#flora-preview-controls) {
   }
 
   @media (width >= 768px) {
-    .sidebar-floating-toggle {
+    .sidebar-floating-toggle,
+    .sidebar-floating-connection {
       top: calc(17px + 36px);
     }
 

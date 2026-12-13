@@ -634,10 +634,7 @@ export function chatPreview(): Plugin {
         for (const stream of streams.keys()) stream.end();
       });
     },
-    transformIndexHtml(html, context) {
-      if (context.originalUrl === "/__preview/sidebar") {
-        return html.replace("/src/main.tsx", "/src/sidebar-preview.tsx");
-      }
+    transformIndexHtml() {
       const scenario = present(scenarios.find((item) => item.id === "completed"));
       const project = present(projects.find((item) => item.id === scenario.projectID));
       const defaultChat = publicID(scenario.id, project.id, project.name);

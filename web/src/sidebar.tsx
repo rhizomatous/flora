@@ -158,11 +158,7 @@ export function Sidebar({
                   <SearchIcon />
                 </Button>
                 {isMobile ? (
-                  <SidebarTrigger
-                    ref={mobileToggle}
-                    aria-label="Toggle Sidebar"
-                    className={openMobile ? undefined : "invisible"}
-                  />
+                  <SidebarTrigger ref={mobileToggle} aria-label="Toggle Sidebar" />
                 ) : (
                   <span className="w-[26px]" aria-hidden="true" />
                 )}
