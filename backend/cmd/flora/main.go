@@ -224,6 +224,10 @@ func main() {
 			os.Exit(1)
 		}
 		if len(trusted) > 0 {
+			if err := engine.UseDevcontainerCache(store); err != nil {
+				slog.Error("Cannot fingerprint devcontainer build inputs", "error", err)
+				os.Exit(1)
+			}
 			repos := projects.New(store)
 			chats.Devcontainers = &devcontainer.Resolver{
 				Trusted: trusted,
