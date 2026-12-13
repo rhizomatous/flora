@@ -132,7 +132,13 @@ func (s *Service) CreateShell(ctx context.Context, id string) (storage.Shell, er
 	defer rt.client.CloseIdleConnections()
 	title := "workspace"
 	var p runtimeShell
-	if err := shellCall(rt, ctx, "POST", "/pty?directory=%2Fworkspace", map[string]any{"command": "/bin/bash", "cwd": "/workspace", "title": title}, &p); err != nil {
+	input := map[string]any{
+		"command": "/bin/bash",
+		"cwd":     "/workspace",
+		"title":   title,
+		"env":     map[string]string{"FLORA_SHELL": "1"},
+	}
+	if err := shellCall(rt, ctx, "POST", "/pty?directory=%2Fworkspace", input, &p); err != nil {
 		return storage.Shell{}, err
 	}
 	shell := storage.Shell{ID: rand.Text(), ChatID: id, ContainerID: endpoint.ContainerID, RuntimeID: p.ID, Title: title, State: "running"}

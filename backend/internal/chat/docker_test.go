@@ -712,6 +712,8 @@ func checkAgentShell(t *testing.T, ctx context.Context, svc *Service, chatID str
 	if testTypeScript {
 		command, want = "tsc --version && node proof.js", "typescript-result 42"
 	}
+	// A plain Bash prompt can still run the command if the editor failed to load.
+	command = `[[ $BLE_ATTACHED == 1 ]] && ` + command
 	if err := conn.WriteMessage(websocket.TextMessage, []byte(command+"\r")); err != nil {
 		t.Fatal(err)
 	}
