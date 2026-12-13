@@ -32,7 +32,7 @@ test("folders share moves, preserve drafts and pins, and search collapsed groups
   await page.getByLabel("Folder name", { exact: true }).press("Enter");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Chat list options", exact: true })).toBeFocused();
-  await expect(page.getByLabel("Message", { exact: true })).toHaveValue(
+  await expect(page.getByLabel("Message", { exact: true })).toHaveText(
     "Keep my unsent draft",
   );
   await expect(page.getByRole("region", { name: "Release planning", exact: true })).toContainText(

@@ -63,7 +63,7 @@ test("view search supports keyboard selection, empty results, escape, and saved 
   await expect(sideTrigger).toBeFocused();
   await side.getByRole("button", { name: "Close side panel", exact: true }).click();
   await main.getByRole("tab").first().click();
-  await expect(draft).toHaveValue("Keep this unsent search draft");
+  await expect(draft).toHaveText("Keep this unsent search draft");
   await page.reload();
   await page.getByRole("button", { name: "Hide controls", exact: true }).click();
   await page.getByRole("button", { name: "Open side panel", exact: true }).click();

@@ -115,11 +115,11 @@ test("narrow main canvas tabs preserve drafts and independent file tabs", async 
   await expect(page.getByLabel("File contents")).toBeVisible();
   await page.getByRole("button", { name: "Close core/src/navigation.ts", exact: true }).click();
   await expect(page.getByRole("button", { name: "Explore workspace files", exact: true })).toBeFocused();
-  await expect(draft).toHaveValue("Keep this unsent draft while I inspect files.");
+  await expect(draft).toHaveText("Keep this unsent draft while I inspect files.");
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Chat views", exact: true }).click();
   await page.getByRole("menuitem", { name: "Files", exact: true }).click();
   await expect(page.getByRole("button", { name: "navigation.ts", exact: true })).toBeVisible();
   await page.getByRole("tab", { name: "Explore workspace files", exact: true }).click();
-  await expect(draft).toHaveValue("Keep this unsent draft while I inspect files.");
+  await expect(draft).toHaveText("Keep this unsent draft while I inspect files.");
 });

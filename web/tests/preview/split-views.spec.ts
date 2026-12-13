@@ -49,7 +49,7 @@ test("side panel keeps chat drafts, resizes, and hosts independent diff tabs", a
   await side.getByRole("button", { name: "Side panel views" }).click();
   await page.getByRole("menuitem", { name: "Diffs", exact: true }).click();
   await expect(side.getByRole("region", { name: "Chat changes" })).toBeVisible();
-  await expect(draft).toHaveValue("Keep this split-view draft");
+  await expect(draft).toHaveText("Keep this split-view draft");
   await page.getByRole("button", { name: "Chat views", exact: true }).click();
   await page.getByRole("menuitem", { name: "Diffs", exact: true }).click();
   await expect(page.getByRole("region", { name: "Chat changes", exact: true })).toHaveCount(2);
@@ -71,7 +71,7 @@ test("side panel keeps chat drafts, resizes, and hosts independent diff tabs", a
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   await side.getByRole("button", { name: "Close side panel", exact: true }).click();
   await expect(draft).toBeVisible();
-  await expect(draft).toHaveValue("Keep this split-view draft");
+  await expect(draft).toHaveText("Keep this split-view draft");
 });
 
 test("panel preferences survive closing, chat navigation, and reload", async ({ page }) => {

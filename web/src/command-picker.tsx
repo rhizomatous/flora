@@ -1,3 +1,4 @@
+import type { EditorView } from "prosemirror-view";
 import {
   useEffect,
   useImperativeHandle,
@@ -25,16 +26,14 @@ export type CommandPickerHandle = Pick<ContextPickerHandle, "detect" | "keydown"
 export function CommandPicker({
   ref,
   scope,
-  textarea,
-  onText,
+  editor,
   disabled,
   activeTurn,
   onActive,
 }: {
   ref: Ref<CommandPickerHandle>;
   scope: string;
-  textarea: RefObject<HTMLTextAreaElement | null>;
-  onText: (text: string) => void;
+  editor: RefObject<EditorView | null>;
   disabled: boolean;
   activeTurn: boolean;
   onActive: (state: AutocompleteState) => void;
@@ -85,27 +84,18 @@ export function CommandPicker({
       ?.querySelector(`#${CSS.escape(listID)}-${active}`)
       ?.scrollIntoView({ block: "nearest" });
   }, [active, listID]);
-  useEffect(() => {
-    const form = textarea.current?.form;
-    const reset = () => {
-      setQuery(null);
-    };
-    form?.addEventListener("reset", reset);
-    return () => {
-      form?.removeEventListener("reset", reset);
-    };
-  }, [textarea]);
   function close() {
     setQuery(null);
   }
   function select(item: Command | undefined) {
     if (item === undefined || disabled || activeTurn) return;
     close();
-    onText(`/${item.name} `);
-    textarea.current?.focus();
-    requestAnimationFrame(() => {
-      textarea.current?.setSelectionRange(item.name.length + 2, item.name.length + 2);
-    });
+    const view = editor.current;
+    if (!view) return;
+    view.dispatch(
+      view.state.tr.insertText(`/${item.name} `, 0, view.state.doc.content.size).scrollIntoView(),
+    );
+    view.focus();
   }
   useImperativeHandle(ref, () => ({
     close,

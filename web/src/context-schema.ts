@@ -24,6 +24,40 @@ export function referenceKey(ref: ContextReference) {
 }
 export function referenceLocation(ref: ContextReference) {
   if (ref.kind === "file") return `${ref.repository}/${ref.path}`;
-  if (ref.kind === "chat") return "Chat";
+  if (ref.kind === "chat") return ref.chatID;
   return `${ref.repository}#${ref.number}`;
+}
+
+const offsets = z.array(z.number().int().nonnegative()).optional();
+export const messageReferenceSchema = referenceSchema.and(
+  z.object({
+    offsets,
+  }),
+);
+export type MessageReference = z.infer<typeof messageReferenceSchema>;
+
+export function mentionText(reference: ContextReference) {
+  return `@${referenceLocation(reference)}`;
+}
+
+/** Only substitute exact matches at recorded positions. Identical paths typed
+ * as ordinary text must stay editable and must not become references. */
+export function splitMessage(text: string, references: MessageReference[]) {
+  const parts: (string | { offset: number; reference: ContextReference })[] = [];
+  const placed = new Set<ContextReference>();
+  const mentions = references
+    .flatMap((reference) => (reference.offsets ?? []).map((offset) => ({ offset, reference })))
+    .toSorted((a, b) => a.offset - b.offset);
+  let start = 0;
+  for (const { offset, reference } of mentions) {
+    if (offset < start) continue;
+    const token = mentionText(reference);
+    if (!text.startsWith(token, offset)) continue;
+    if (offset > start) parts.push(text.slice(start, offset));
+    parts.push({ offset, reference });
+    placed.add(reference);
+    start = offset + token.length;
+  }
+  if (start < text.length) parts.push(text.slice(start));
+  return { parts, separate: references.filter((ref) => !placed.has(ref)) };
 }

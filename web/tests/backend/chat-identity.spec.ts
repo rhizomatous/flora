@@ -17,7 +17,7 @@ test("public links preserve drafts, panel state, and chat identity after reload"
   }, internal);
   await page.goto(`/#chats/${canonical}?run=saved-message`);
   await expect(page).toHaveURL(new RegExp(`#chats/${canonical}\\?run=saved-message$`, "u"));
-  await expect(page.getByLabel("Follow-up", { exact: true })).toHaveValue("Keep this draft across reloads");
+  await expect(page.getByLabel("Follow-up", { exact: true })).toHaveText("Keep this draft across reloads");
   await expect(page.getByRole("button", { name: "Close side panel", exact: true })).toBeVisible();
   await page.getByRole("button", { name: title, exact: true }).focus();
   await expect(page.getByLabel(`Chat ID: ${canonical}`, { exact: true })).toBeVisible();
@@ -29,7 +29,7 @@ test("public links preserve drafts, panel state, and chat identity after reload"
   await page.getByRole("menuitem", { name: "Copy link", exact: true }).click();
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain(`#chats/${canonical}?run=saved-message`);
   await page.reload();
-  await expect(page.getByLabel("Follow-up", { exact: true })).toHaveValue("Keep this draft across reloads");
+  await expect(page.getByLabel("Follow-up", { exact: true })).toHaveText("Keep this draft across reloads");
   await expect(page.getByRole("button", { name: "Open side panel", exact: true })).toBeVisible();
   await page.goto("/#chats");
   const link = page.getByRole("link", { name: `Open chat: ${title}`, exact: true }).filter({ has: page.getByText(canonical, { exact: true }) });
@@ -45,7 +45,7 @@ test("public links preserve drafts, panel state, and chat identity after reload"
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   await page.screenshot({ path: testInfo.outputPath("public-id-narrow-search.png"), animations: "disabled" });
   await link.click();
-  await expect(page.getByLabel("Follow-up", { exact: true })).toHaveValue("Keep this draft across reloads");
+  await expect(page.getByLabel("Follow-up", { exact: true })).toHaveText("Keep this draft across reloads");
   await page.getByRole("button", { name: title, exact: true }).focus();
   await expect(page.getByLabel(`Chat ID: ${canonical}`, { exact: true })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("public-id-narrow-summary.png"), animations: "disabled" });

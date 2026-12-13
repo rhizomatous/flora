@@ -18,7 +18,7 @@ test("model choices persist with accepted turns and reasoning follows the model"
   await page.getByRole("button", { name: /^Reasoning effort:/ }).click();
   await page.getByRole("menuitem", { name: "High", exact: true }).click();
   await page.reload();
-  await expect(page.getByLabel("Message", { exact: true })).toHaveValue("Review keyboard navigation");
+  await expect(page.getByLabel("Message", { exact: true })).toHaveText("Review keyboard navigation");
   await expect(page.getByRole("button", { name: "Model: Claude Sonnet 4.6", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Reasoning effort: High", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Start chat", exact: true }).click();
@@ -60,7 +60,7 @@ test("discovery failure leaves the default usable and keeps the draft", async ({
   await page.getByRole("button", { name: /^Model:/ }).click();
   await expect(page.getByRole("menuitem", { name: "Models unavailable", exact: true })).toHaveAccessibleDescription("Model discovery is unavailable. You can use the installation default or retry.");
   await page.getByRole("menuitem", { name: "Retry discovery", exact: true }).click();
-  await expect(page.getByLabel("Message", { exact: true })).toHaveValue("Keep my draft");
+  await expect(page.getByLabel("Message", { exact: true })).toHaveText("Keep my draft");
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Start chat", exact: true }).click();
   await page.getByText("Saved response 1", { exact: true }).waitFor();

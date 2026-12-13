@@ -198,7 +198,7 @@ test.describe("quiet chat updates", () => {
       await expect(row.getByRole("img", {name:"Unread activity"})).toBeVisible();
       await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
       await expect(composer).toBeFocused();
-      await expect(composer).toHaveValue("Keep this draft and its focus");
+      await expect(composer).toHaveText("Keep this draft and its focus");
       const detail = detailSchema.parse(await (await page.request.get(`/api/chats/${chat.ID}`)).json());
       expect(detail.chat.LastViewedRevision ?? 0).toBe(0);
       expect(detail.chat.ActivityRevision).toBeGreaterThan(0);

@@ -136,7 +136,7 @@ test("plus menu opens a full-width diff tab and preserves both views", async ({ 
   await expect(page.getByRole("region", { name: "Chat messages", exact: true })).not.toBeVisible();
   await chatTab.click();
   await expect(page.getByRole("region", { name: "Chat messages", exact: true })).toBeVisible();
-  await expect(page.getByLabel("Follow-up", { exact: true })).toHaveValue("Keep this draft");
+  await expect(page.getByLabel("Follow-up", { exact: true })).toHaveText("Keep this draft");
   await chatTab.press("ArrowRight");
   await expect(diffTab).toBeFocused();
   await diffTab.press("Enter");
@@ -151,12 +151,12 @@ test("plus menu opens a full-width diff tab and preserves both views", async ({ 
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   await chatTab.click();
   await expect(chatTab).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByLabel("Follow-up", { exact: true })).toHaveValue("Keep this draft");
+  await expect(page.getByLabel("Follow-up", { exact: true })).toHaveText("Keep this draft");
   await diffTab.hover();
   await page.getByRole("button", { name: "Close Diffs", exact: true }).click();
   await expect(diffTab).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Chat views", exact: true })).toBeFocused();
-  await expect(page.getByLabel("Follow-up", { exact: true })).toHaveValue("Keep this draft");
+  await expect(page.getByLabel("Follow-up", { exact: true })).toHaveText("Keep this draft");
   await page.getByRole("button", { name: "Chat views", exact: true }).click();
   await page.getByRole("menuitem", { name: "Diffs", exact: true }).click();
   await expect(diffTab).toHaveAttribute("aria-selected", "true");
@@ -164,7 +164,7 @@ test("plus menu opens a full-width diff tab and preserves both views", async ({ 
   await page.getByRole("button", { name: "Close Diffs", exact: true }).click();
   await expect(diffTab).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Chat messages", exact: true })).toBeVisible();
-  await expect(page.getByLabel("Follow-up", { exact: true })).toHaveValue("Keep this draft");
+  await expect(page.getByLabel("Follow-up", { exact: true })).toHaveText("Keep this draft");
 });
 
 test("live mock shows multiple languages, inline edits, and separated hunks", async ({ page }) => {

@@ -37,7 +37,7 @@ test("compaction row opens a focused dialog with saved settings and draft recove
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect(trigger).toBeFocused();
-  await expect(message).toHaveValue("Keep this message draft");
+  await expect(message).toHaveText("Keep this message draft");
   await page.reload();
   await trigger.click();
   await expect(row).toHaveText("Compact at25K / 82K");

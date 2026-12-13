@@ -17,7 +17,7 @@ test("turn navigation previews replies and jumps without losing the draft", asyn
   await expect(first).toHaveAttribute("data-visible", "true");
   const viewport = page.getByRole("region", { name: "Chat messages", exact: true });
   await expect.poll(() => viewport.evaluate((el) => el.scrollTop)).toBeLessThan(60);
-  await expect(draft).toHaveValue("Keep my draft");
+  await expect(draft).toHaveText("Keep my draft");
   await first.press("Tab");
   await expect(second).toBeFocused();
   await expect(preview).toContainText("Old timestamp-only cursors still work.");
@@ -37,5 +37,5 @@ test("turn navigation previews replies and jumps without losing the draft", asyn
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(nav).toBeHidden();
   await expect(preview).not.toBeVisible();
-  await expect(draft).toHaveValue("Keep my draft");
+  await expect(draft).toHaveText("Keep my draft");
 });

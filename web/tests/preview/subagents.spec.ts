@@ -73,7 +73,7 @@ test("subagent links, menus, and restored tabs share a saved conversation", asyn
   );
   await expect(main.getByText("Inspect the agent runtime.", { exact: true })).toBeVisible();
   await expect(main.getByText("The saved result is available.", { exact: true })).toBeVisible();
-  await expect(draft).toHaveValue("Keep my draft");
+  await expect(draft).toHaveText("Keep my draft");
   await page.reload();
   await page.getByRole("button", { name: "Hide controls", exact: true }).click();
   await expect(main.getByText("The saved result is available.", { exact: true })).toBeVisible();
