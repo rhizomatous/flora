@@ -236,6 +236,12 @@ test("menus stay anchored off hover and filters keep stable widths", async ({ pa
   await page.getByRole("link", { name: "All chats", exact: true }).click();
   const nav = page.getByRole("navigation", { name: "Main", exact: true });
   const main = page.getByRole("main");
+  const folderActions = nav.getByRole("button", {
+    name: "Actions for folder Review folder",
+    exact: true,
+  });
+  // The sidebar polls for folders created through the API. Its first folder shifts the chat rows.
+  await expect(folderActions).toBeVisible();
   const title = nav.getByRole("link", { name: /Anchor check/ });
   await title.hover();
   const actions = nav.getByRole("button", { name: "Actions for Anchor check", exact: true });
@@ -259,10 +265,6 @@ test("menus stay anchored off hover and filters keep stable widths", async ({ pa
   await expect(page.getByRole("dialog", { name: "Rename chat", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   const options = nav.getByRole("button", { name: "Chat list options", exact: true });
-  const folderActions = nav.getByRole("button", {
-    name: "Actions for folder Review folder",
-    exact: true,
-  });
   const optionsBox = await options.boundingBox();
   const folderBox = await folderActions.boundingBox();
   expect(folderBox?.width).toBe(optionsBox!.width);
