@@ -36,6 +36,7 @@ type Client struct {
 	agentImages  sync.Map // build key -> *agentImage
 	imageStore   *storage.Store
 	buildVersion string
+	retention    imageRetention
 }
 
 // Exec runs a noninteractive command in an already running container. Callers

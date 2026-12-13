@@ -8,6 +8,7 @@ import (
 
 	"github.com/distribution/reference"
 	"github.com/rhizomatous/flora/backend/internal/docker"
+	"github.com/rhizomatous/flora/backend/internal/storage"
 )
 
 func pinnedImage(digest string) bool {
@@ -19,15 +20,10 @@ func pinnedImage(digest string) bool {
 	return err == nil
 }
 
-// Local builds have a Docker content ID but may have no registry manifest.
-// Reserve a non-routable name so the saved identity survives tag changes and
-// never causes a registry pull, even after the installation default changes.
-const localImagePrefix = "local.invalid/flora-agent@"
-
 // LocalImageDigest encodes the ID returned by Docker ImageInspect for storage
 // in the same immutable name@sha256 field as a registry image.
 func LocalImageDigest(id string) string {
-	return localImagePrefix + id
+	return storage.LocalImagePrefix + id
 }
 
 // resolveImage returns an immutable Docker ID for creation and ownership checks.
@@ -41,7 +37,7 @@ func (m *Manager) resolveImage(ctx context.Context, digest string, allowPull boo
 	if digest == m.cfg.ImageDigest {
 		ref, expected = m.cfg.ImageRef, m.cfg.ImageID
 	}
-	if id, local := strings.CutPrefix(digest, localImagePrefix); local {
+	if id, local := strings.CutPrefix(digest, storage.LocalImagePrefix); local {
 		if expected != "" && expected != id {
 			return "", errors.New("provisioning: local agent image conflicts with configured image ID")
 		}

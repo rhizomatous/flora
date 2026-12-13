@@ -68,6 +68,19 @@ digest or verifies that a local Docker tag still points to the same image.
 This check does not poll the registry. Dockerfiles, Features, variable image
 names and unrecognized settings keep the per-commit behavior.
 
+While trusted devcontainers are enabled, Flora checks its unused images on
+startup and hourly. It removes tags it recorded for images unused for seven
+days, then removes the least recently used ones to stay within a 10 GiB soft
+budget. It counts Docker’s reported size once per image ID. Shared layers can
+make the space actually reclaimed smaller.
+
+Images needed by saved chats, including stopped and archived chats, stay
+outside this budget. Flora leaves unrelated images, untracked builds and
+BuildKit’s own cache alone. If the filesystem holding Docker’s data root
+has less than 2 GiB free, Flora tries cleanup before a new build and refuses
+the build if space is still low. Cache hits can proceed. The check requires
+access to the Docker host’s data root and does not reserve space during builds.
+
 Flora saves the first message before building. The chat shows progress and
 recent output during the build, checkout and setup. Closing the browser leaves
 the work running. Stop cancels preparation. If the host restarts mid-build,

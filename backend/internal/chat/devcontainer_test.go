@@ -15,7 +15,7 @@ import (
 )
 
 func TestDevcontainerReservation(t *testing.T) {
-	for _, mode := range []string{"build", "absent", "default", "removed", "read failure", "build failure", "project changed"} {
+	for _, mode := range []string{"build", "absent", "default", "removed", "read failure", "build failure", "low disk", "project changed"} {
 		t.Run(mode, func(t *testing.T) {
 			ctx := context.Background()
 			s, p, project := testService(t, newFixture(t))
@@ -55,6 +55,8 @@ func TestDevcontainerReservation(t *testing.T) {
 						t.Errorf("unexpected source %s@%s", src.Repo, src.Commit)
 					}
 					switch mode {
+					case "low disk":
+						return "", devcontainer.ErrLowDiskSpace
 					case "build failure":
 						return "", errors.New("build_SECRET")
 					case "project changed":
@@ -84,7 +86,10 @@ func TestDevcontainerReservation(t *testing.T) {
 			if err := s.quiesce(ctx, c.ID); err != nil {
 				t.Fatal(err)
 			}
-			failed := mode == "build failure" || mode == "read failure" || mode == "removed"
+			if mode == "low disk" && c.StatusReason != devcontainer.ErrLowDiskSpace.Error() {
+				t.Fatal("missing disk space diagnostic", c.StatusReason)
+			}
+			failed := mode == "low disk" || mode == "build failure" || mode == "read failure" || mode == "removed"
 			built := mode == "build" || mode == "project changed"
 			if strings.Contains(c.StatusReason, "SECRET") || c.ImagePending != failed || (p.starts.Load() == 0) != failed {
 				t.Fatal(c.StatusReason, c.ImagePending, p.starts.Load())
@@ -101,7 +106,7 @@ func TestDevcontainerReservation(t *testing.T) {
 				wantReads = 0
 			}
 			retry, err := create()
-			if err != nil || retry.ID != c.ID || retry.ImageDigest != want || reads != wantReads || (builds == 1) != (built || mode == "build failure") {
+			if err != nil || retry.ID != c.ID || retry.ImageDigest != want || reads != wantReads || (builds == 1) != (built || mode == "build failure" || mode == "low disk") {
 				t.Fatal(err, retry.ImageDigest, reads, builds)
 			}
 			if choice != "" {
