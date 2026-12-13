@@ -69,9 +69,9 @@ func (s *Service) CreateWithBranches(ctx context.Context, project, title, reques
 	return s.CreateWithContext(ctx, project, title, requestID, text, selection, branches, nil, attachments...)
 }
 func (s *Service) CreateWithContext(ctx context.Context, project, title, requestID, text string, selection *storage.Execution, branches map[string]string, references []storage.ContextReference, attachments ...string) (storage.Chat, error) {
-	return s.CreateWithEnvironment(ctx, project, title, requestID, text, selection, branches, references, nil, attachments...)
+	return s.CreateWithEnvironment(ctx, project, title, requestID, text, selection, branches, references, nil, "", attachments...)
 }
-func (s *Service) CreateWithEnvironment(ctx context.Context, project, title, requestID, text string, selection *storage.Execution, branches map[string]string, references []storage.ContextReference, environment []storage.EnvironmentChange, attachments ...string) (storage.Chat, error) {
+func (s *Service) CreateWithEnvironment(ctx context.Context, project, title, requestID, text string, selection *storage.Execution, branches map[string]string, references []storage.ContextReference, environment []storage.EnvironmentChange, choice storage.ImageChoice, attachments ...string) (storage.Chat, error) {
 
 	if s.provisioner == nil {
 		return storage.Chat{}, errors.New("chat runtime is not configured")
@@ -80,7 +80,7 @@ func (s *Service) CreateWithEnvironment(ctx context.Context, project, title, req
 		return storage.Chat{}, storage.ErrInvalid
 	}
 	digest, harness := s.provisioner.Identity()
-	image := storage.ChatImage{Digest: digest, HarnessVersion: harness, Prepare: true, Discover: s.Devcontainers != nil}
+	image := storage.ChatImage{Digest: digest, HarnessVersion: harness, Prepare: true, Discover: s.Devcontainers != nil, Choice: choice}
 	_, reservedErr := s.Store.ChatRequest(ctx, project, requestID)
 	if errors.Is(reservedErr, storage.ErrNotFound) {
 		if err := s.requireConnections(ctx); err != nil {

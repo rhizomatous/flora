@@ -221,9 +221,10 @@ type Repository struct {
 	Role        string `json:"role"`
 }
 type Configuration struct {
-	Repositories []Repository     `json:"repositories"`
-	SetupCommand string           `json:"setupCommand"`
-	Runtime      *RuntimeDefaults `json:"runtime,omitempty"`
+	RequestedImage ImageChoice      `json:"requestedImage,omitempty"`
+	Repositories   []Repository     `json:"repositories"`
+	SetupCommand   string           `json:"setupCommand"`
+	Runtime        *RuntimeDefaults `json:"runtime,omitempty"`
 }
 type Project struct {
 	ID            string        `json:"id"`
@@ -259,7 +260,7 @@ type Chat struct {
 }
 
 func configJSON(c Configuration) ([]byte, error) {
-	if len(c.Repositories) == 0 || c.Runtime != nil {
+	if len(c.Repositories) == 0 || c.Runtime != nil || c.RequestedImage != "" {
 		return nil, ErrInvalid
 	}
 	names := map[string]bool{}
@@ -416,8 +417,17 @@ func (s *Store) CreateChatRequestWithEnvironment(ctx context.Context, projectID,
 	return s.CreateChatRequestWithImage(ctx, projectID, title, ChatImage{Digest: imageDigest, HarnessVersion: harnessVersion}, requestID, text, selection, branches, references, environment, attachments...)
 }
 
+// An empty choice leaves selection to discovery after the first message.
+type ImageChoice string
+
+const (
+	ImageDefault      ImageChoice = "default"
+	ImageDevcontainer ImageChoice = "devcontainer"
+)
+
 // ChatImage supplies the default image and enables background preparation for manual chats.
 type ChatImage struct {
+	Choice                 ImageChoice
 	Digest, HarnessVersion string
 	Prepare, Discover      bool
 }
@@ -444,6 +454,9 @@ func ValidateChatRequest(requestID, text string, attachments []string, reference
 func (s *Store) createChat(ctx context.Context, projectID, title string, image ChatImage, requestID, text string, attachments []string, selection *Execution, branches map[string]string, references []ContextReference, environment []EnvironmentChange) (Chat, error) {
 	s.secretMu.Lock()
 	defer s.secretMu.Unlock()
+	if image.Choice != "" && image.Choice != ImageDefault && image.Choice != ImageDevcontainer {
+		return Chat{}, ErrInvalid
+	}
 	imageDigest, harnessVersion := image.Digest, image.HarnessVersion
 	imageName, digest, pinned := strings.Cut(imageDigest, "@sha256:")
 	if title == "" || imageName == "" || !pinned || !hexHash(digest, 64) || harnessVersion == "" {
@@ -453,7 +466,10 @@ func (s *Store) createChat(ctx context.Context, projectID, title string, image C
 	err := s.write(ctx, func(tx *sql.Tx) error {
 		if requestID != "" {
 			var savedTitle, savedText, savedAttachments, savedSelection, savedBranches, savedReferences string
-			err := tx.QueryRowContext(ctx, "SELECT chat_id,title,text,attachments,selection,branches,context_references FROM chat_requests WHERE project_id=? AND request_id=?", projectID, requestID).Scan(&chatID, &savedTitle, &savedText, &savedAttachments, &savedSelection, &savedBranches, &savedReferences)
+			var savedChoice ImageChoice
+			err := tx.QueryRowContext(ctx, `SELECT r.chat_id,r.title,r.text,r.attachments,r.selection,r.branches,r.context_references,
+ coalesce(json_extract(c.config,'$.requestedImage'),'')
+ FROM chat_requests r JOIN chats c ON c.id=r.chat_id WHERE r.project_id=? AND r.request_id=?`, projectID, requestID).Scan(&chatID, &savedTitle, &savedText, &savedAttachments, &savedSelection, &savedBranches, &savedReferences, &savedChoice)
 			if err == nil {
 				var input string
 				err := tx.QueryRowContext(ctx, "SELECT input FROM chat_environment_requests WHERE chat_id=?", chatID).Scan(&input)
@@ -474,7 +490,7 @@ func (s *Store) createChat(ctx context.Context, projectID, title string, image C
 				}
 				var savedIDs []string
 				_ = json.Unmarshal([]byte(savedAttachments), &savedIDs)
-				if savedReferences != ReferencesJSON(references) {
+				if savedChoice != image.Choice || savedReferences != ReferencesJSON(references) {
 					return ErrConflict
 				}
 				if savedBranches != branchesJSON(branches) || savedSelection != selectionJSON(selection) || title != savedTitle || text != savedText || !sameAttachmentIDs(savedIDs, attachments) {
@@ -515,6 +531,7 @@ func (s *Store) createChat(ctx context.Context, projectID, title string, image C
 		if remaining != 0 {
 			return ErrInvalid
 		}
+		snapshot.RequestedImage = image.Choice
 		snapshot.Runtime = &prefs.RuntimeDefaults
 		encoded, err := json.Marshal(snapshot)
 		if err != nil {
@@ -531,7 +548,8 @@ func (s *Store) createChat(ctx context.Context, projectID, title string, image C
 			return err
 		}
 		if image.Prepare {
-			if _, err = tx.ExecContext(ctx, "INSERT INTO chat_preparation(chat_id,image) VALUES(?,CASE WHEN ? THEN NULL ELSE ? END)", chatID, image.Discover, imageDigest); err != nil {
+			discover := image.Choice == ImageDevcontainer || (image.Choice == "" && image.Discover)
+			if _, err = tx.ExecContext(ctx, "INSERT INTO chat_preparation(chat_id,image) VALUES(?,CASE WHEN ? THEN NULL ELSE ? END)", chatID, discover, imageDigest); err != nil {
 				return err
 			}
 		}
