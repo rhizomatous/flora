@@ -22,6 +22,28 @@ func projectError(w http.ResponseWriter, err error) {
 }
 
 func (a *api) projectRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("POST /api/projects/{id}/devcontainer", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Branches map[string]string `json:"branches"`
+		}
+		if !decodeLimit(w, r, &in, projects.MaxInputBytes) {
+			return
+		}
+		p, err := a.projects.Store.Project(r.Context(), r.PathValue("id"))
+		if err != nil {
+			projectError(w, err)
+			return
+		}
+		available := false
+		if a.chats != nil && a.chats.Devcontainers != nil {
+			available, err = a.chats.Devcontainers.Available(r.Context(), p.Configuration.Repositories, in.Branches)
+			if err != nil {
+				failure(w, 502, err.Error())
+				return
+			}
+		}
+		jsonResponse(w, 200, map[string]bool{"available": available})
+	})
 	mux.HandleFunc("GET /api/projects/{id}/branches", func(w http.ResponseWriter, r *http.Request) {
 		page := 1
 		var err error

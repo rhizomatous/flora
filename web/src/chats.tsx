@@ -304,6 +304,7 @@ export function Chats({
     const chatTitle = [...titleInput].slice(0, 45).join("");
     const rawExecution = text(fields, "execution");
     const execution = rawExecution ? (JSON.parse(rawExecution) as unknown) : undefined;
+    const agentImage = text(fields, "agentImage");
     const environment: unknown = JSON.parse(text(fields, "environment") || "[]");
     const input = isNew
       ? {
@@ -312,6 +313,7 @@ export function Chats({
           attachments,
           references,
           execution,
+          ...(agentImage && { agentImage }),
           branches: JSON.parse(text(fields, "branches") || "{}") as unknown,
           ...(Array.isArray(environment) && environment.length > 0 ? { environment } : {}),
         }
@@ -330,6 +332,7 @@ export function Chats({
         form.reset();
         try {
           sessionStorage.removeItem(`flora-branches:${project}`);
+          sessionStorage.removeItem(`flora-image:${project}`);
         } catch {
           /* Storage may be disabled. */
         }

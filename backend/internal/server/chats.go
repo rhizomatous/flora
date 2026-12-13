@@ -349,6 +349,7 @@ func (a *api) chatRoutes(mux *http.ServeMux) {
 			return
 		}
 		var in struct {
+			AgentImage  storage.ImageChoice         `json:"agentImage"`
 			Environment []storage.EnvironmentChange `json:"environment"`
 			Branches    map[string]string           `json:"branches"`
 			Execution   *storage.Execution          `json:"execution"`
@@ -374,7 +375,7 @@ func (a *api) chatRoutes(mux *http.ServeMux) {
 				return
 			}
 		}
-		c, err := a.chats.CreateWithEnvironment(r.Context(), r.PathValue("id"), in.Title, in.RequestID, in.Text, in.Execution, in.Branches, in.References, in.Environment, in.Attachments...)
+		c, err := a.chats.CreateWithEnvironment(r.Context(), r.PathValue("id"), in.Title, in.RequestID, in.Text, in.Execution, in.Branches, in.References, in.Environment, in.AgentImage, in.Attachments...)
 		if err != nil {
 			chatError(w, err)
 			return

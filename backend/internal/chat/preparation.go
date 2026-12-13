@@ -54,6 +54,9 @@ func (s *Service) selectImage(ctx context.Context, c storage.Chat, p *storage.Pr
 			digest, commit = provisioning.LocalImageDigest(built.ID), built.Commit
 		}
 	}
+	if c.Configuration.RequestedImage == storage.ImageDevcontainer && commit == "" {
+		return errors.New("The devcontainer is no longer available on this branch.")
+	}
 	if err := s.Store.PinPreparedImage(ctx, c.ID, p.Attempt, digest, commit); err != nil {
 		return errors.New("Could not save the environment image.")
 	}

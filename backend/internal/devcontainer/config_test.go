@@ -65,6 +65,40 @@ func TestResolveRequiresOneTrustedCore(t *testing.T) {
 	}
 }
 
+func TestAvailableOnlyReadsTrustedConfig(t *testing.T) {
+	core := storage.Repository{Name: "org/app", URL: "https://github.com/org/app.git", Role: "core", BaseBranch: "main"}
+	var data []byte
+	r := Resolver{
+		Trusted: map[string]bool{"org/app@release/v1": true},
+		Head: func(_ context.Context, repo, branch string) (string, error) {
+			if repo != core.Name || branch != "release/v1" {
+				t.Fatalf("unexpected lookup %s@%s", repo, branch)
+			}
+			return "head", nil
+		},
+		Read: func(_ context.Context, repo, commit string) ([]byte, error) {
+			if repo != core.Name || commit != "head" {
+				t.Fatal(repo, commit)
+			}
+			return data, nil
+		},
+	}
+	repos := []storage.Repository{core}
+	branches := map[string]string{core.Name: "release/v1"}
+	if ok, err := r.Available(t.Context(), repos, nil); err != nil || ok {
+		t.Fatal(ok, err)
+	}
+	if ok, err := r.Available(t.Context(), repos, branches); err != nil || ok {
+		t.Fatal(ok, err)
+	}
+	for _, config := range []string{`{"image":"debian"}`, "invalid"} {
+		data = []byte(config)
+		if ok, err := r.Available(t.Context(), repos, branches); err != nil || !ok {
+			t.Fatal(ok, err)
+		}
+	}
+}
+
 func TestBuildTimeout(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		core := storage.Repository{Name: "org/app", URL: "https://github.com/org/app.git", Role: "core", BaseBranch: "main"}

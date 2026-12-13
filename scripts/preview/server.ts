@@ -316,6 +316,10 @@ export function chatPreview(): Plugin {
       });
       return;
     }
+    if (req.method === "POST" && /^\/api\/projects\/[^/]+\/devcontainer$/.test(url.pathname)) {
+      json(res, { available: false });
+      return;
+    }
     if (req.method !== "GET") {
       json(
         res,

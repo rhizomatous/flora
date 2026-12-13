@@ -17,17 +17,17 @@ import { projectSchema, type Project, type Repository } from "./project-schemas"
 import { errorMessage, request } from "./request";
 
 const branchesSchema = z.object({ branches: z.array(z.string()), nextPage: z.number().int() });
-const overridesSchema = z.record(z.string(), z.string());
 
-/** Keeps each repository's starting branch with its project draft. */
 export function ChatBranchPicker({
   projectID,
   disabled,
+  overrides,
   onChange,
 }: {
   projectID: string;
   disabled: boolean;
-  onChange: () => void;
+  overrides: Record<string, string>;
+  onChange: (next: Record<string, string>) => void;
 }) {
   const [project, setProject] = useState<Project>();
   const [error, setError] = useState("");
@@ -35,15 +35,6 @@ export function ChatBranchPicker({
   const [open, setOpen] = useState(false);
   const [repository, setRepository] = useState<string>();
   const [query, setQuery] = useState("");
-  const [overrides, setOverrides] = useState<Record<string, string>>(() => {
-    try {
-      return overridesSchema.parse(
-        JSON.parse(sessionStorage.getItem(`flora-branches:${projectID}`) ?? "{}"),
-      );
-    } catch {
-      return {};
-    }
-  });
 
   useEffect(() => {
     const abort = new AbortController();
@@ -71,13 +62,7 @@ export function ChatBranchPicker({
   function change(name: string, branch?: string) {
     const next = Object.fromEntries(Object.entries(overrides).filter(([key]) => key !== name));
     if (branch !== undefined) next[name] = branch;
-    setOverrides(next);
-    onChange();
-    try {
-      sessionStorage.setItem(`flora-branches:${projectID}`, JSON.stringify(next));
-    } catch {
-      /* Storage may be disabled. */
-    }
+    onChange(next);
     setOpen(false);
     setRepository(undefined);
   }
@@ -122,7 +107,7 @@ export function ChatBranchPicker({
               size="compact"
               disabled={disabled}
               aria-label={`Base branches: ${label}`}
-              className="max-w-[180px] min-w-0"
+              className="composer-branch ml-auto max-w-[180px] min-w-0 shrink"
             >
               <GitBranchIcon />
               <span className="florets-control-label truncate">{label}</span>
@@ -220,13 +205,7 @@ export function ChatBranchPicker({
                 value="project-defaults"
 
                 onSelect={() => {
-                  setOverrides({});
-                  onChange();
-                  try {
-                    sessionStorage.removeItem(`flora-branches:${projectID}`);
-                  } catch {
-                    /* Storage may be disabled. */
-                  }
+                  onChange({});
                 }}
               >
                 Use project defaults

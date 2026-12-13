@@ -1,4 +1,5 @@
 import { useRef, useState, type SubmitEvent } from "react";
+import { z } from "zod";
 
 import {
   Button,
@@ -18,11 +19,61 @@ import {
 } from "@flora/florets";
 
 import { ChatBranchPicker } from "./chat-branch-picker";
+import { ChatEnvironmentPicker, type ImageChoice } from "./chat-environment-picker";
 import { Composer } from "./composer";
 import { EnvironmentDialog } from "./environment-dialog";
 import type { EnvironmentChange } from "./environment-import";
 
 const environmentDrafts = new Map<string, EnvironmentChange[]>();
+
+const overridesSchema = z.record(z.string(), z.string());
+
+/** Keep explicit choices with the draft. Discovery can finish after Send,
+ * so its result must never change the identity of a retried request. */
+function useChatEnvironment(projectID: string) {
+  const key = `flora-image:${projectID}`;
+  const [choice, setChoice] = useState<ImageChoice | null>(() => {
+    try {
+      const saved = sessionStorage.getItem(key);
+      if (saved === "default" || saved === "devcontainer") return saved;
+    } catch {
+      /* Storage may be disabled. */
+    }
+    return null;
+  });
+
+  const [overrides, setOverrides] = useState<Record<string, string>>(() => {
+    try {
+      return overridesSchema.parse(
+        JSON.parse(sessionStorage.getItem(`flora-branches:${projectID}`) ?? "{}"),
+      );
+    } catch {
+      return {};
+    }
+  });
+
+  function choose(value: ImageChoice | null) {
+    setChoice(value);
+    try {
+      if (value) sessionStorage.setItem(key, value);
+      else sessionStorage.removeItem(key);
+    } catch {
+      /* Storage may be disabled. */
+    }
+  }
+
+  function saveBranches(next: Record<string, string>) {
+    // The next branch may have no devcontainer. An opt-out applies to either branch.
+    if (choice === "devcontainer") choose(null);
+    setOverrides(next);
+    try {
+      sessionStorage.setItem(`flora-branches:${projectID}`, JSON.stringify(next));
+    } catch {
+      /* Storage may be disabled. */
+    }
+  }
+  return { branches: overrides, saveBranches, choice, choose };
+}
 
 export type ComposerProject = { id: string; name: string };
 
@@ -52,6 +103,7 @@ export function NewChatComposer({
   const [environmentOpen, setEnvironmentOpen] = useState(false);
   const settingsButton = useRef<HTMLButtonElement>(null);
   const scope = selectedProject?.id ?? "";
+  const { branches, saveBranches, choice, choose } = useChatEnvironment(scope);
   const [environment, setEnvironment] = useState<EnvironmentChange[]>(
     () => environmentDrafts.get(scope) ?? [],
   );
@@ -166,13 +218,24 @@ export function NewChatComposer({
             </DropdownMenuGroup>
           </DropdownMenuContent>
         </DropdownMenu>
-        <div className="composer-branch ml-auto shrink-0">
-          <ChatBranchPicker
-            projectID={selectedProject?.id ?? ""}
-            disabled={busy}
-            onChange={onBranchesChange}
-          />
-        </div>
+        {choice && <input type="hidden" name="agentImage" value={choice} />}
+        <ChatBranchPicker
+          projectID={scope}
+          disabled={busy}
+          overrides={branches}
+          onChange={(next) => {
+            saveBranches(next);
+            onBranchesChange();
+          }}
+        />
+        <ChatEnvironmentPicker
+          key={JSON.stringify(branches)}
+          projectID={scope}
+          branches={branches}
+          selected={choice ?? "devcontainer"}
+          onChange={choose}
+          disabled={busy}
+        />
       </div>
       <Composer
         id="new-chat-message"

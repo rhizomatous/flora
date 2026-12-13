@@ -86,6 +86,17 @@
     padding: 0;
   }
 }
+@container (max-width: 420px) {
+  .composer-topbar:has(.composer-environment)
+    :is(.composer-project, .composer-branch)
+    > svg:first-child {
+    display: none;
+  }
+  .composer-topbar:has(.composer-environment) .composer-branch {
+    flex-shrink: 0;
+    max-width: 27cqw;
+  }
+}
 @container (max-width: 360px) {
   .composer-bottom-bar .florets-compact-control {
     padding-inline: 3px;

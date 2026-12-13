@@ -115,6 +115,7 @@ export {
   ExternalLinkIcon,
   CopyIcon,
   ListIcon,
+  BoxIcon,
   MonitorIcon,
   ClockIcon,
   CheckIcon,

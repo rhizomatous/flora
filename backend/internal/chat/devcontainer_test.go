@@ -15,7 +15,7 @@ import (
 )
 
 func TestDevcontainerReservation(t *testing.T) {
-	for _, mode := range []string{"build", "absent", "read failure", "build failure", "project changed"} {
+	for _, mode := range []string{"build", "absent", "default", "removed", "read failure", "build failure", "project changed"} {
 		t.Run(mode, func(t *testing.T) {
 			ctx := context.Background()
 			s, p, project := testService(t, newFixture(t))
@@ -42,7 +42,7 @@ func TestDevcontainerReservation(t *testing.T) {
 						t.Errorf("unexpected commit %s", sha)
 					}
 					switch mode {
-					case "absent":
+					case "absent", "removed":
 						return nil, nil
 					case "read failure":
 						return nil, errors.New("github_SECRET")
@@ -66,8 +66,15 @@ func TestDevcontainerReservation(t *testing.T) {
 					return id, nil
 				},
 			}
+			var choice storage.ImageChoice
+			switch mode {
+			case "default":
+				choice = storage.ImageDefault
+			case "build", "removed":
+				choice = storage.ImageDevcontainer
+			}
 			create := func() (storage.Chat, error) {
-				return s.CreateWithBranches(ctx, project.ID, "Demo", "create", "hello", nil, map[string]string{"example/core": "feature/override"})
+				return s.CreateWithEnvironment(ctx, project.ID, "Demo", "create", "hello", nil, map[string]string{"example/core": "feature/override"}, nil, nil, choice)
 			}
 			c, err := create()
 			if err != nil {
@@ -77,7 +84,7 @@ func TestDevcontainerReservation(t *testing.T) {
 			if err := s.quiesce(ctx, c.ID); err != nil {
 				t.Fatal(err)
 			}
-			failed := mode == "build failure" || mode == "read failure"
+			failed := mode == "build failure" || mode == "read failure" || mode == "removed"
 			built := mode == "build" || mode == "project changed"
 			if strings.Contains(c.StatusReason, "SECRET") || c.ImagePending != failed || (p.starts.Load() == 0) != failed {
 				t.Fatal(c.StatusReason, c.ImagePending, p.starts.Load())
@@ -89,9 +96,19 @@ func TestDevcontainerReservation(t *testing.T) {
 			if built {
 				want = provisioning.LocalImageDigest(id)
 			}
+			wantReads := 1
+			if mode == "default" {
+				wantReads = 0
+			}
 			retry, err := create()
-			if err != nil || retry.ID != c.ID || retry.ImageDigest != want || reads != 1 || (builds == 1) != (built || mode == "build failure") {
+			if err != nil || retry.ID != c.ID || retry.ImageDigest != want || reads != wantReads || (builds == 1) != (built || mode == "build failure") {
 				t.Fatal(err, retry.ImageDigest, reads, builds)
+			}
+			if choice != "" {
+				choice = ""
+				if _, err := create(); !errors.Is(err, storage.ErrConflict) {
+					t.Fatal("changed image choice on retry", err)
+				}
 			}
 		})
 	}
