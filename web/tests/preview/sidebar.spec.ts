@@ -152,3 +152,44 @@ test("one desktop toggle moves between sidebar and page without losing focus", a
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(toggle).toHaveCSS("transition-duration", "0s");
 });
+
+test("mobile navigation pushes an intact canvas aside and leaves a tappable edge", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/#chats/new");
+  await page.getByRole("button", { name: "Hide controls", exact: true }).click();
+  const main = page.locator("#main-content");
+  const composer = main.getByRole("combobox", { name: "Message", exact: true });
+  await composer.fill("Review the workspace");
+  const menu = page.getByRole("button", { name: "Menu", exact: true });
+  const sidebar = page.getByRole("dialog", { name: "Sidebar" });
+  await menu.click();
+  await expect(sidebar).toBeInViewport({ ratio: 1 });
+  const search = sidebar.getByRole("button", { name: "Search sidebar chats" });
+  const toggle = sidebar.getByRole("button", { name: "Toggle Sidebar" });
+
+  for (const width of [390, 700, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect.poll(() => main.boundingBox()).toMatchObject({ x: width - 44, width });
+    expect(await sidebar.boundingBox()).toMatchObject({ x: 0, width: width - 44 });
+    expect(await search.boundingBox()).toMatchObject({ x: width - 88, width: 44 });
+    expect(await toggle.boundingBox()).toMatchObject({ x: width - 44, width: 44 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+
+  await page.mouse.click(300, 300);
+  await expect(sidebar).toHaveCount(0);
+  await expect(menu).toBeFocused();
+  await expect(composer).toHaveText("Review the workspace");
+  expect(await main.boundingBox()).toMatchObject({ x: 0, width: 320 });
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await menu.click();
+  await expect(sidebar).toHaveCSS("transition-duration", "0s");
+  await expect(main).toHaveCSS("transition-duration", "0s");
+  await search.click();
+  await expect(sidebar.getByRole("textbox", { name: "Search chats", exact: true })).toBeFocused();
+  await toggle.click();
+  await expect(menu).toBeFocused();
+});

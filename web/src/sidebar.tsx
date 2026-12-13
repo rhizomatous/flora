@@ -146,7 +146,7 @@ export function Sidebar({
               <div className="ml-2">
                 <ConnectionIndicator label={sidebarVisible ? connectionLabel : ""} />
               </div>
-              <div className="ml-auto flex">
+              <div className="sidebar-brand-actions ml-auto flex">
                 <Button
                   variant="ghost"
                   size="icon-sm"
@@ -157,7 +157,7 @@ export function Sidebar({
                 >
                   <SearchIcon />
                 </Button>
-                {isMobile && openMobile ? (
+                {isMobile ? (
                   <SidebarTrigger ref={mobileToggle} aria-label="Toggle Sidebar" />
                 ) : (
                   <span className="w-[26px]" aria-hidden="true" />
