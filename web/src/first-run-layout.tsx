@@ -16,15 +16,17 @@ export function FirstRunLayout({
     <div
       className={`first-run min-h-svh bg-surface-shell ${setup ? "first-run-setup" : "first-run-auth"}`}
     >
-      <header className="relative z-10 flex min-h-20 items-center justify-between gap-4 px-5 sm:px-8">
+      <header className="relative z-10 flex min-h-20 items-start justify-between gap-4 px-3.5 md:pt-2">
         <a
           href="#chats/new"
           aria-label="Flora home"
-          className="rounded-md focus-visible:outline-2 focus-visible:outline-ring"
+          className="inline-flex h-(--topbar-height) items-center rounded-md focus-visible:outline-2 focus-visible:outline-ring"
         >
           <Wordmark />
         </a>
-        <div className="flex flex-wrap justify-end gap-1">{actions}</div>
+        <div className="flex min-h-(--topbar-height) flex-wrap items-center justify-end gap-1">
+          {actions}
+        </div>
       </header>
       <main
         id="main-content"

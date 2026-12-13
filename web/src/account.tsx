@@ -47,7 +47,11 @@ export function Account({
   }
   const passwordAvailable = enrolling || status.passwordAvailable;
   return (
-    <section aria-labelledby="account-heading" className="first-run-account mx-auto max-w-sm">
+    <section
+      aria-labelledby="account-heading"
+      aria-busy={busy}
+      className="first-run-account mx-auto max-w-sm"
+    >
       <div className="mb-6 flex justify-center">
         <FlowerMark className="text-5xl" />
       </div>
