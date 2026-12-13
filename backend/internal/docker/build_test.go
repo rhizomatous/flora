@@ -114,7 +114,7 @@ func TestBuildAgentContextAndCache(t *testing.T) {
 		}
 	})
 	build := func() {
-		got, err := c.cachedImage(t.Context(), base, func() (string, error) { return c.buildAgent(t.Context(), base, base) })
+		got, err := c.cachedImage(t.Context(), imageKey{inputs: base}, func() (string, error) { return c.buildAgent(t.Context(), base, base) })
 		if err != nil || got != id {
 			t.Errorf("build returned %s, %v", got, err)
 		}

@@ -42,8 +42,9 @@ or published Features. For example, this config adds Python to Debian.
 When Flora finds a config, New chat selects **Devcontainer** beside the branch
 picker. Choose **Flora default** to skip the build for that chat. The picker
 only checks for the file. After you send the first message, Flora checks trust
-and resolves the branch again. The config, GitHub source archive and first
-checkout use the same commit. The archive excludes Git history and files
+and resolves the branch again. The first checkout always uses that commit,
+even when Flora reuses an image. New builds read the config and GitHub
+source archive from the same commit. The archive excludes Git history and files
 marked `export-ignore`. The unpacked tar stream is limited to 512 MiB.
 
 A temporary helper built from `builder/` runs `devcontainer build` with the
@@ -55,6 +56,13 @@ Flora manages the user, mounts, startup and setup. It does not apply
 devcontainer runtime settings or run lifecycle commands. Compose and
 `build.options` are rejected. Builds have ten minutes to finish. Within a single
 Flora process, chats at the same commit can reuse a local image.
+
+For simple image-based configs, a new commit in the same repository can
+skip both the archive download and the build. The config must be byte-for-byte
+identical and the finished image must still be present. Flora accepts a pinned
+digest or verifies that a local Docker tag still points to the same image.
+This check does not poll the registry. Dockerfiles, Features, variable image
+names and unrecognized settings keep the per-commit behavior.
 
 Flora saves the first message before building. The chat shows progress and
 recent output during the build, checkout and setup. Closing the browser leaves

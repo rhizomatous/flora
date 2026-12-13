@@ -7,6 +7,7 @@ import (
 	"io"
 	"time"
 
+	"github.com/distribution/reference"
 	"github.com/rhizomatous/flora/backend/internal/preparation"
 	"github.com/rhizomatous/flora/backend/internal/storage"
 )
@@ -18,16 +19,19 @@ type Resolver struct {
 	Head    func(ctx context.Context, repo, branch string) (string, error)
 	Read    func(ctx context.Context, repo, commit string) ([]byte, error)
 	Archive func(ctx context.Context, repo, commit string) (io.ReadCloser, error)
-	Build   func(ctx context.Context, key string, config []byte, archive func() (io.ReadCloser, error)) (string, error)
+	Build   func(ctx context.Context, src Source, archive func() (io.ReadCloser, error)) (string, error)
 }
 
 type Image struct {
 	ID, Commit string
 }
 
-type source struct {
-	repo, commit string
-	config       []byte
+// Source describes the trusted revision to build. Base is set only when
+// the image and config fully describe the repository's build inputs.
+type Source struct {
+	Repo, Commit string
+	Config       []byte
+	Base         reference.Named
 }
 
 // Available checks for a file without downloading the archive or starting a build.
@@ -39,7 +43,7 @@ func (r *Resolver) Available(ctx context.Context, repos []storage.Repository, br
 
 // Only the installation can trust a branch, and only a single core repository
 // can supply a devcontainer. Extra repositories cannot select the image.
-func (r *Resolver) discover(ctx context.Context, repos []storage.Repository, branches map[string]string) (*source, error) {
+func (r *Resolver) discover(ctx context.Context, repos []storage.Repository, branches map[string]string) (*Source, error) {
 	var core *storage.Repository
 	for i := range repos {
 		if repos[i].Role == "core" {
@@ -71,7 +75,7 @@ func (r *Resolver) discover(ctx context.Context, repos []storage.Repository, bra
 	if data == nil {
 		return nil, nil
 	}
-	return &source{repo: core.Name, commit: sha, config: data}, nil
+	return &Source{Repo: core.Name, Commit: sha, Config: data}, nil
 }
 
 // Resolve checks trust and resolves the current commit again at build time.
@@ -81,14 +85,15 @@ func (r *Resolver) Resolve(ctx context.Context, repos []storage.Repository, bran
 	if err != nil || src == nil {
 		return Image{}, err
 	}
-	if err := checkConfig(src.config); err != nil {
+	src.Base, err = checkConfig(src.Config)
+	if err != nil {
 		return Image{}, err
 	}
 	ctx, cancel := context.WithTimeout(ctx, buildTimeout)
 	defer cancel()
-	id, err := r.Build(ctx, src.repo+"@"+src.commit, src.config, func() (io.ReadCloser, error) {
+	id, err := r.Build(ctx, *src, func() (io.ReadCloser, error) {
 		preparation.Report(ctx, "Downloading repository", "")
-		return r.Archive(ctx, src.repo, src.commit)
+		return r.Archive(ctx, src.Repo, src.Commit)
 	})
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 		return Image{}, fmt.Errorf("The devcontainer build timed out after %d minutes.", buildTimeout/time.Minute)
@@ -96,5 +101,5 @@ func (r *Resolver) Resolve(ctx context.Context, repos []storage.Repository, bran
 	if err != nil || id == "" {
 		return Image{}, errors.New("Could not build the devcontainer agent. Check the repository configuration, GitHub access, Docker and registry access.")
 	}
-	return Image{ID: id, Commit: src.commit}, nil
+	return Image{ID: id, Commit: src.Commit}, nil
 }

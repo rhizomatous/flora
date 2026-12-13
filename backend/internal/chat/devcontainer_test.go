@@ -49,10 +49,10 @@ func TestDevcontainerReservation(t *testing.T) {
 					}
 					return []byte(`{"image":"ubuntu:24.04"}`), nil
 				},
-				Build: func(ctx context.Context, key string, data []byte, open func() (io.ReadCloser, error)) (string, error) {
+				Build: func(ctx context.Context, src devcontainer.Source, open func() (io.ReadCloser, error)) (string, error) {
 					builds++
-					if key != "example/core@"+commit || len(data) == 0 {
-						t.Errorf("unexpected key %s", key)
+					if src.Repo != "example/core" || src.Commit != commit || len(src.Config) == 0 {
+						t.Errorf("unexpected source %s@%s", src.Repo, src.Commit)
 					}
 					switch mode {
 					case "build failure":
@@ -142,7 +142,7 @@ func TestBackgroundPreparation(t *testing.T) {
 				Trusted: map[string]bool{"example/core@main": true},
 				Head:    func(context.Context, string, string) (string, error) { return strings.Repeat("a", 40), nil },
 				Read:    func(context.Context, string, string) ([]byte, error) { return []byte(`{"image":"ubuntu"}`), nil },
-				Build: func(ctx context.Context, key string, data []byte, open func() (io.ReadCloser, error)) (string, error) {
+				Build: func(ctx context.Context, src devcontainer.Source, open func() (io.ReadCloser, error)) (string, error) {
 					builds++
 					if builds == 1 {
 						preparation.Report(ctx, "Building devcontainer", "step 4 provider_SECRET https://example.com/log?token=SECRET")

@@ -31,6 +31,7 @@ const traceStatus = {
 
 const finished = new Map([
   ["Checking devcontainer", "Checked devcontainer"],
+  ["Reusing devcontainer", "Reused devcontainer"],
   ["Waiting for build", "Waited for build"],
   ["Preparing builder", "Prepared builder"],
   ["Downloading repository", "Downloaded repository"],
