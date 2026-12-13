@@ -39,7 +39,10 @@ or published Features. For example, this config adds Python to Debian.
 }
 ```
 
-Flora resolves the branch once. The config, GitHub source archive and first
+When Flora finds a config, New chat selects **Devcontainer** beside the branch
+picker. Choose **Flora default** to skip the build for that chat. The picker
+only checks for the file. After you send the first message, Flora checks trust
+and resolves the branch again. The config, GitHub source archive and first
 checkout use the same commit. The archive excludes Git history and files
 marked `export-ignore`. The unpacked tar stream is limited to 512 MiB.
 
