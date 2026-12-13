@@ -5,13 +5,15 @@ set -eu
 . /etc/os-release
 case "$ID" in
     alpine)
-        apk add --no-cache bash ca-certificates coreutils curl gcompat git github-cli libstdc++ shadow sudo
+        apk add --no-cache bash ca-certificates coreutils curl gcompat git github-cli grep less libstdc++ shadow sudo xz
+        bashrc=/etc/bash/bashrc
         platform=$(apk --print-arch)-musl
         ;;
     debian|ubuntu)
         export DEBIAN_FRONTEND=noninteractive
         apt-get update
-        apt-get install -y --no-install-recommends bash ca-certificates coreutils curl gh git libstdc++6 passwd sudo
+        apt-get install -y --no-install-recommends bash ca-certificates coreutils curl gh git libstdc++6 passwd procps sudo xz-utils
+        bashrc=/etc/bash.bashrc
         rm -rf /var/lib/apt/lists/*
         platform=$(dpkg --print-architecture)
         ;;
@@ -35,10 +37,24 @@ case "$platform" in
         ;;
 esac
 
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+# The home directory is mounted at runtime. Load the editor from the system
+# Bash startup file so user dotfiles remain untouched and can override it.
+curl -fsSL --retry 3 https://github.com/akinomyoga/ble.sh/releases/download/v0.4.0-devel3/ble-0.4.0-devel3.tar.xz -o "$tmp/ble.tar.xz"
+printf '%s  %s\n' c8612ee612bc6b10dbfd6e85c6cbdfd7caf152a12d1f9de22ea0a9d735b3080c "$tmp/ble.tar.xz" | sha256sum -c -
+mkdir -p /usr/local/share/blesh
+tar -xJf "$tmp/ble.tar.xz" -C /usr/local/share/blesh --strip-components=1
+# Generate xterm capabilities once so the first prompt has no cache progress line.
+HOME="$tmp" XDG_CACHE_HOME="$tmp" TERM=xterm-256color LANG=C.UTF-8 USER=root \
+    bash -c 'source /usr/local/share/blesh/ble.sh --lib'
+install -m644 "$tmp/blesh/0.4/term.xterm-256color" /usr/local/share/blesh/
+install -Dm644 "$(dirname "$0")/bashrc" /etc/flora/bashrc
+printf '\nsource /etc/flora/bashrc\n' >> "$bashrc"
+
 binary=/usr/local/bin/opencode
 if [ ! -x "$binary" ] || ! printf '%s  %s\n' "$digest" "$binary" | sha256sum -c -; then
-    tmp=$(mktemp -d)
-    trap 'rm -rf "$tmp"' EXIT
     package=opencode-linux-$arch
     curl -fsSL --retry 3 "https://registry.npmjs.org/$package/-/$package-$version.tgz" -o "$tmp/opencode.tgz"
     tar -xzOf "$tmp/opencode.tgz" package/bin/opencode > "$tmp/opencode"

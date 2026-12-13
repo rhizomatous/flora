@@ -1,0 +1,26 @@
+# Only the interactive PTY opened by Flora opts in. Leave nested shells and
+# non-interactive commands to the image's normal Bash configuration.
+[[ $- == *i* && ${FLORA_SHELL-} == 1 ]] || return
+unset FLORA_SHELL
+[[ ${TERM-} != dumb && -z ${NO_COLOR-} ]] || return
+
+PS1='\[\e[34m\]\w\[\e[0m\] \[\e[32m\]\$\[\e[0m\] '
+alias ls='ls --color=auto'
+alias grep='grep --color=auto'
+
+export LANG=${LANG:-C.UTF-8}
+if [[ ! -d ${XDG_CACHE_HOME:-$HOME/.cache}/blesh ]]; then
+    install -Dm600 /usr/local/share/blesh/term.xterm-256color \
+        "${XDG_CACHE_HOME:-$HOME/.cache}/blesh/0.4/term.xterm-256color" || return
+fi
+if source /usr/local/share/blesh/ble.sh --attach=prompt; then
+    # xterm.js brackets pasted text. Fast keystrokes can arrive in one PTY read.
+    bleopt accept_line_threshold=-1
+    bleopt char_width_mode=west char_width_version=6.1
+    # Keep suggestions and extra status lines out of the command transcript.
+    bleopt complete_auto_complete= exec_errexit_mark= exec_elapsed_mark= prompt_eol_mark=
+    ble-face command_builtin=fg=green command_alias=fg=green command_function=fg=green
+    ble-face syntax_quoted=fg=yellow syntax_quotation=fg=yellow syntax_varname=fg=cyan
+    ble-face varname_@=fg=cyan syntax_param_expansion=fg=magenta argument_option=fg=cyan
+    ble-face syntax_error=fg=red,underline syntax_comment=fg=8 filename_directory=fg=blue,underline
+fi
