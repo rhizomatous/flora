@@ -14,12 +14,15 @@ import (
 
 const buildTimeout = 10 * time.Minute
 
+var ErrLowDiskSpace = errors.New("Devcontainer builds need at least 2 GiB free. Free up space on the Docker host and retry.")
+
 type Resolver struct {
-	Trusted map[string]bool
-	Head    func(ctx context.Context, repo, branch string) (string, error)
-	Read    func(ctx context.Context, repo, commit string) ([]byte, error)
-	Archive func(ctx context.Context, repo, commit string) (io.ReadCloser, error)
-	Build   func(ctx context.Context, src Source, archive func() (io.ReadCloser, error)) (string, error)
+	HoldImages func() func()
+	Trusted    map[string]bool
+	Head       func(ctx context.Context, repo, branch string) (string, error)
+	Read       func(ctx context.Context, repo, commit string) ([]byte, error)
+	Archive    func(ctx context.Context, repo, commit string) (io.ReadCloser, error)
+	Build      func(ctx context.Context, src Source, archive func() (io.ReadCloser, error)) (string, error)
 }
 
 type Image struct {
@@ -97,6 +100,9 @@ func (r *Resolver) Resolve(ctx context.Context, repos []storage.Repository, bran
 	})
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 		return Image{}, fmt.Errorf("The devcontainer build timed out after %d minutes.", buildTimeout/time.Minute)
+	}
+	if errors.Is(err, ErrLowDiskSpace) {
+		return Image{}, ErrLowDiskSpace
 	}
 	if err != nil || id == "" {
 		return Image{}, errors.New("Could not build the devcontainer agent. Check the repository configuration, GitHub access, Docker and registry access.")

@@ -228,13 +228,16 @@ func main() {
 				slog.Error("Cannot fingerprint devcontainer build inputs", "error", err)
 				os.Exit(1)
 			}
+			stopCleanup := engine.StartDevcontainerCleanup(ctx, *agentID)
+			defer stopCleanup()
 			repos := projects.New(store)
 			chats.Devcontainers = &devcontainer.Resolver{
-				Trusted: trusted,
-				Head:    repos.BranchCommit,
-				Read:    repos.Devcontainer,
-				Archive: repos.Archive,
-				Build:   engine.BuildDevcontainer,
+				HoldImages: engine.HoldDevcontainerImages,
+				Trusted:    trusted,
+				Head:       repos.BranchCommit,
+				Read:       repos.Devcontainer,
+				Archive:    repos.Archive,
+				Build:      engine.BuildDevcontainer,
 			}
 		}
 		go chats.RunUsage(ctx)

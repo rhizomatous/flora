@@ -133,6 +133,11 @@ func (c *Client) cachedImage(ctx context.Context, key imageKey, build func() (st
 			}
 		}
 	}
+	if persistent {
+		if err := c.checkBuildSpace(ctx); err != nil {
+			return "", err
+		}
+	}
 	id, err := build()
 	if err != nil {
 		return "", err

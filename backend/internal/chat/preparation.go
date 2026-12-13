@@ -46,6 +46,11 @@ func (s *Service) progressContext(ctx context.Context, chatID string, p *storage
 func (s *Service) selectImage(ctx context.Context, c storage.Chat, p *storage.Preparation) error {
 	digest, commit := c.ImageDigest, ""
 	if s.Devcontainers != nil {
+		// Protect the gap between a cache hit and the durable chat pin.
+		if s.Devcontainers.HoldImages != nil {
+			release := s.Devcontainers.HoldImages()
+			defer release()
+		}
 		built, err := s.Devcontainers.Resolve(ctx, c.Configuration.Repositories, nil)
 		if err != nil {
 			return err
