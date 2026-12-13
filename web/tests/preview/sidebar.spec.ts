@@ -198,7 +198,7 @@ test("sidebar previews move both canvases without squeezing the chat", async ({ 
   await expect(full.getByRole("navigation", { name: "Main", exact: true })).toBeVisible();
 });
 
-test("the mobile icon stays visible on the way back and can stay pinned", async ({ page }) => {
+test("the mobile toggle travels with search unless pinned", async ({ page }) => {
   await page.goto("/__preview/sidebar");
   const frames = [
     page.frameLocator('iframe[title="44px edge"]'),
@@ -232,6 +232,14 @@ test("the mobile icon stays visible on the way back and can stay pinned", async 
       );
       await expect(closing).toBeInViewport();
       await expect(closing).toHaveCSS("visibility", "visible");
+      if (!pinned) {
+        const spacing = await closing.evaluate((button) => {
+          const search = button.parentElement?.querySelector('[aria-label="Search sidebar chats"]');
+          if (!search) throw new Error("Missing sidebar search");
+          return button.getBoundingClientRect().left - search.getBoundingClientRect().left;
+        });
+        expect(spacing).toBeCloseTo(44);
+      }
     }
     for (const frame of frames) await expect(frame.locator("[data-mobile]")).toHaveCount(0);
   }

@@ -2,7 +2,6 @@
   body[data-sidebar-preview] {
     --edge: 44px;
     --travel: 100vw;
-    --toggle-end: calc(100vw - var(--edge));
     --slide: var(--preview-duration, 300ms) cubic-bezier(0.24, 0.72, 0.22, 1);
     overflow-x: clip;
 
@@ -27,25 +26,39 @@
       }
     }
 
-    /* Align the sheet button with the page button at the handoff. Keep the
-       sheet button painted until the portal finishes sliding out. */
     .sidebar-floating-toggle,
-    .sidebar-brand-row [data-slot="sidebar-trigger"] {
-      top: 0;
-      left: 0;
+    .sidebar-brand-actions button {
       width: var(--edge);
       height: var(--topbar-height);
       transform: none;
+    }
+
+    .sidebar-floating-toggle {
+      top: 0;
     }
 
     &:has([data-sidebar="sidebar"][data-mobile]) .sidebar-floating-toggle {
       opacity: 0;
     }
 
-    .sidebar-brand-row [data-slot="sidebar-trigger"] {
+    /* Move both controls together. The extra button width puts the toggle
+       over the canvas edge and aligns it with the page button at rest. */
+    .sidebar-brand-actions {
       position: absolute;
+      right: 0;
+      top: 0;
+      translate: 0 0;
+      transition: translate var(--slide);
+    }
+
+    &[data-sidebar-preview="peek"] .sidebar-brand-actions,
+    &[data-pin-toggle] .sidebar-brand-actions {
+      translate: var(--edge) 0;
+    }
+
+    .sidebar-brand-actions [data-slot="sidebar-trigger"] {
       visibility: visible;
-      translate: var(--toggle-end) 0;
+      translate: 0 0;
       transition: translate var(--slide);
       background-color: var(--surface-shell);
 
@@ -54,16 +67,13 @@
       }
     }
 
-    &[data-sidebar-preview="full"] .sidebar-brand-row {
-      padding-right: var(--edge);
-    }
-
     &[data-pin-toggle] {
-      --toggle-end: 0px;
-
       .sidebar-brand-row {
         padding-left: var(--edge);
-        padding-right: 8px;
+      }
+
+      .sidebar-brand-actions [data-slot="sidebar-trigger"] {
+        translate: calc(-1 * var(--travel)) 0;
       }
     }
 
@@ -106,8 +116,12 @@
       &[data-ending-style] {
         translate: -100% 0;
 
-        .sidebar-brand-row [data-slot="sidebar-trigger"] {
-          translate: var(--travel) 0;
+        .sidebar-brand-actions {
+          translate: var(--edge) 0;
+        }
+
+        .sidebar-brand-actions [data-slot="sidebar-trigger"] {
+          translate: 0 0;
         }
       }
     }
