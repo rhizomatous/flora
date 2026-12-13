@@ -227,7 +227,7 @@ function App() {
   }
   if (!ready) {
     return (
-      <main id="main-content" className="grid min-h-svh place-items-center bg-surface-canvas p-6">
+      <main id="main-content" className="grid min-h-svh place-items-center bg-surface-shell p-6">
         {error ? (
           <div className="w-full max-w-sm">
             {errorAlert}
