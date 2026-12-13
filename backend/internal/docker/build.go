@@ -27,15 +27,33 @@ type BuildError struct {
 
 func (*BuildError) Error() string { return "agent image build failed" }
 
-type agentImage struct {
-	slot chan struct{}
-	id   string
+type imageKey struct {
+	inputs   string
+	tag      string
+	revision string
 }
 
-// cachedImage shares builds for the same source revision. Only keep the
-// immutable ID returned by Docker, and check for image pruning on reuse.
-func (c *Client) cachedImage(ctx context.Context, key string, build func() (string, error)) (string, error) {
-	entry, _ := c.agentImages.LoadOrStore(key, &agentImage{slot: make(chan struct{}, 1)})
+type agentImage struct {
+	slot     chan struct{}
+	id       string
+	baseID   string
+	revision string
+}
+
+// Cache only immutable Docker IDs. For a mutable input, a failed inspection
+// limits reuse to the original revision instead of failing a normal build.
+func (c *Client) localImageID(ctx context.Context, ref string) string {
+	img, err := c.ImageInspect(ctx, ref)
+	if err != nil || !imageIDPattern.MatchString(img.ID) {
+		return ""
+	}
+	return img.ID
+}
+
+// Serialize builds for matching inputs. Check both the local base tag and
+// the finished image under the lock, since either can change while waiting.
+func (c *Client) cachedImage(ctx context.Context, key imageKey, build func() (string, error)) (string, error) {
+	entry, _ := c.agentImages.LoadOrStore(key.inputs, &agentImage{slot: make(chan struct{}, 1)})
 	image := entry.(*agentImage)
 	if err := ctx.Err(); err != nil {
 		return "", err
@@ -51,9 +69,22 @@ func (c *Client) cachedImage(ctx context.Context, key string, build func() (stri
 		}
 	}
 	defer func() { <-image.slot }()
-	if image.id != "" {
+	var baseID string
+	reusable := true
+	if key.tag != "" {
+		baseID = c.localImageID(ctx, key.tag)
+		if baseID == "" {
+			reusable = image.revision == key.revision
+		} else {
+			reusable = image.baseID == baseID
+		}
+	}
+	if image.id != "" && reusable {
 		img, err := c.ImageInspect(ctx, image.id)
 		if err == nil && img.ID == image.id {
+			if key.revision != "" {
+				preparation.Report(ctx, "Reusing devcontainer", "")
+			}
 			return image.id, nil
 		}
 		if err != nil && !IsNotFound(err) {
@@ -64,7 +95,11 @@ func (c *Client) cachedImage(ctx context.Context, key string, build func() (stri
 	if err != nil {
 		return "", err
 	}
-	image.id = id
+	// A tag that moved during the build cannot identify the base used.
+	if baseID != "" && c.localImageID(ctx, key.tag) != baseID {
+		baseID = ""
+	}
+	image.id, image.baseID, image.revision = id, baseID, key.revision
 	return id, nil
 }
 

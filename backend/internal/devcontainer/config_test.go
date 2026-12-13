@@ -19,7 +19,7 @@ func TestCLIConfigs(t *testing.T) {
 		`{"dockerFile":"Dockerfile"}`,
 	} {
 		data := []byte(file)
-		if err := checkConfig(data); err != nil {
+		if _, err := checkConfig(data); err != nil {
 			t.Fatal(err)
 		}
 		if string(data) != file {
@@ -27,7 +27,7 @@ func TestCLIConfigs(t *testing.T) {
 		}
 	}
 	for _, file := range []string{"", "{\"image\":\"\xff\"}", "null", "[]", "{}", `{"image":"ubuntu"} garbage`, `{"dockerComposeFile":"docker-compose.yml"}`, `{"build":{"dockerfile":"Dockerfile","options":["--push"]}}`} {
-		if err := checkConfig([]byte(file)); err == nil {
+		if _, err := checkConfig([]byte(file)); err == nil {
 			t.Errorf("accepted %s", file)
 		}
 	}
@@ -106,7 +106,7 @@ func TestBuildTimeout(t *testing.T) {
 			Trusted: map[string]bool{"org/app@main": true},
 			Head:    func(context.Context, string, string) (string, error) { return strings.Repeat("a", 40), nil },
 			Read:    func(context.Context, string, string) ([]byte, error) { return []byte(`{"image":"ubuntu"}`), nil },
-			Build: func(ctx context.Context, _ string, _ []byte, _ func() (io.ReadCloser, error)) (string, error) {
+			Build: func(ctx context.Context, _ Source, _ func() (io.ReadCloser, error)) (string, error) {
 				<-ctx.Done()
 				return "", ctx.Err()
 			},
@@ -117,4 +117,30 @@ func TestBuildTimeout(t *testing.T) {
 			t.Fatalf("build stopped after %s with %v", elapsed, err)
 		}
 	})
+}
+
+func TestImageOnlyConfig(t *testing.T) {
+	for _, file := range []string{
+		`{"image":"debian:bookworm"}`,
+		`{"image":"ubuntu","features":{}}`,
+		`{ // tools are in the base image
+			"name":"App","image":"ghcr.io/example/app:2", "customizations":{"vscode":{}}, }`,
+	} {
+		if image, err := checkConfig([]byte(file)); err != nil || image == nil {
+			t.Fatalf("%s: %v, %v", file, image, err)
+		}
+	}
+	for _, file := range []string{
+		`{"image":"debian","features":{"./cli":{}}}`,
+		`{"image":"debian","features":{"ghcr.io/devcontainers/features/python:1":{}}}`,
+		`{"image":"debian","build":{"dockerfile":"Dockerfile"}}`,
+		`{"dockerFile":"Dockerfile"}`,
+		`{"image":"${localEnv:BASE}"}`,
+		`{"image":"debian","unknownInput":true}`,
+		`{"image":"debian","Image":"ubuntu"}`,
+	} {
+		if image, err := checkConfig([]byte(file)); err != nil || image != nil {
+			t.Fatalf("%s: %v, %v", file, image, err)
+		}
+	}
 }

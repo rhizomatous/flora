@@ -10,19 +10,34 @@ import (
 	"io"
 	"time"
 
+	"github.com/distribution/reference"
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/api/types/mount"
 	"github.com/moby/moby/client"
 	"github.com/rhizomatous/flora/agent"
+	"github.com/rhizomatous/flora/backend/internal/devcontainer"
 	"github.com/rhizomatous/flora/backend/internal/preparation"
 )
+
+// Keep the cache local to a repository. The builder and agent runtime are
+// embedded in the process and cannot change during this cache's lifetime.
+func devcontainerKey(src devcontainer.Source) imageKey {
+	key := imageKey{inputs: "repo:" + src.Repo + "@" + src.Commit, revision: src.Commit}
+	if src.Base != nil {
+		key.inputs = fmt.Sprintf("image:%s@%x", src.Repo, sha256.Sum256(src.Config))
+		if _, pinned := src.Base.(reference.Digested); !pinned {
+			key.tag = reference.FamiliarString(src.Base)
+		}
+	}
+	return key
+}
 
 // BuildDevcontainer accepts only administrator-trusted revisions. The helper
 // controls the Docker daemon. It receives an archive, never GitHub access,
 // chat credentials, a host checkout, or the service process's environment.
-func (c *Client) BuildDevcontainer(ctx context.Context, key string, config []byte, archive func() (io.ReadCloser, error)) (string, error) {
-	return c.cachedImage(ctx, "repo:"+key, func() (string, error) {
-		helper, err := c.cachedImage(ctx, "builder", func() (string, error) {
+func (c *Client) BuildDevcontainer(ctx context.Context, src devcontainer.Source, archive func() (io.ReadCloser, error)) (string, error) {
+	return c.cachedImage(ctx, devcontainerKey(src), func() (string, error) {
+		helper, err := c.cachedImage(ctx, imageKey{inputs: "builder"}, func() (string, error) {
 			preparation.Report(ctx, "Preparing builder", "")
 			input, err := agent.BuilderContext()
 			if err != nil {
@@ -40,11 +55,11 @@ func (c *Client) BuildDevcontainer(ctx context.Context, key string, config []byt
 			defer cancel()
 			_, _ = c.sdk.ImageRemove(cleanup, base, client.ImageRemoveOptions{})
 		}()
-		if err := c.runBuilder(ctx, helper, base, config, archive); err != nil {
+		if err := c.runBuilder(ctx, helper, base, src.Config, archive); err != nil {
 			return "", err
 		}
 		preparation.Report(ctx, "Installing Flora", "")
-		return c.buildAgent(ctx, base, key)
+		return c.buildAgent(ctx, base, src.Repo+"@"+src.Commit)
 	})
 }
 

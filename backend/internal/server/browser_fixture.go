@@ -106,7 +106,7 @@ func NewBrowserInstance(scenario string) (_ *BrowserInstance, err error) {
 			Trusted: map[string]bool{"example/core@main": true},
 			Head:    func(context.Context, string, string) (string, error) { return strings.Repeat("c", 40), nil },
 			Read:    func(context.Context, string, string) ([]byte, error) { return []byte(`{"image":"debian"}`), nil },
-			Build: func(ctx context.Context, _ string, _ []byte, _ func() (io.ReadCloser, error)) (string, error) {
+			Build: func(ctx context.Context, _ devcontainer.Source, _ func() (io.ReadCloser, error)) (string, error) {
 				if count.Add(1) == 1 {
 					preparation.Report(ctx, "Building devcontainer", "Installing packages")
 					<-ctx.Done()

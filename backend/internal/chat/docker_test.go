@@ -20,10 +20,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/distribution/reference"
 	"github.com/gorilla/websocket"
 	"github.com/rhizomatous/flora/backend/internal/devcontainer"
 	"github.com/rhizomatous/flora/backend/internal/devcontainer/testrepo"
 	"github.com/rhizomatous/flora/backend/internal/docker"
+	"github.com/rhizomatous/flora/backend/internal/preparation"
 	"github.com/rhizomatous/flora/backend/internal/provisioning"
 	"github.com/rhizomatous/flora/backend/internal/storage"
 )
@@ -229,15 +231,28 @@ func TestChatDocker(t *testing.T) {
 			},
 			Read:    func(context.Context, string, string) ([]byte, error) { return []byte(config), nil },
 			Archive: func(context.Context, string, string) (io.ReadCloser, error) { return testrepo.Archive(config)() },
-			Build: func(ctx context.Context, key string, data []byte, open func() (io.ReadCloser, error)) (string, error) {
-				id, err := engine.BuildDevcontainer(ctx, key, data, open)
+			Build: func(ctx context.Context, src devcontainer.Source, open func() (io.ReadCloser, error)) (string, error) {
+				id, err := engine.BuildDevcontainer(ctx, src, open)
 				if err != nil {
 					message := err.Error()
 					var buildErr *docker.BuildError
 					if errors.As(err, &buildErr) {
 						message = buildErr.Detail
 					}
-					t.Logf("Docker build for %s failed: %.1500q", key, message)
+					t.Logf("Docker build for %s failed: %.1500q", src.Repo, message)
+				}
+				if _, pinned := src.Base.(reference.Digested); err == nil && pinned {
+					// A new commit with the same pinned image needs no archive.
+					src.Commit = strings.Repeat("b", 40)
+					var steps []string
+					check := preparation.WithReporter(ctx, func(stage, _ string) { steps = append(steps, stage) })
+					reused, reuseErr := engine.BuildDevcontainer(check, src, func() (io.ReadCloser, error) {
+						t.Error("unchanged image downloaded another archive")
+						return nil, errors.New("unexpected archive")
+					})
+					if reuseErr != nil || reused != id || strings.Join(steps, ",") != "Reusing devcontainer" {
+						t.Errorf("could not reuse %s: %s, %v, %v", id, reused, reuseErr, steps)
+					}
 				}
 				return id, err
 			},
