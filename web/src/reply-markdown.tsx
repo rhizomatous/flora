@@ -7,7 +7,7 @@ import { Markdown } from "@flora/florets/ai";
 import { useLinkedPull } from "./pull-context";
 import { InlinePullLink } from "./pull-links";
 
-function ReplyLink(props: ComponentProps<typeof defaultComponents.a>) {
+export function ReplyLink(props: ComponentProps<typeof defaultComponents.a>) {
   const pull = useLinkedPull(props.href);
   if (pull && props.href !== undefined) {
     return (
