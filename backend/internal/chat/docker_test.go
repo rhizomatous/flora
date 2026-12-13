@@ -248,9 +248,6 @@ func TestChatDocker(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if config != "" && c.ImageDigest == testImage {
-		t.Fatal("devcontainer chat used the installation default")
-	}
 	// The deterministic name permits cleanup even if startup fails before the
 	// container is bound. It belongs only to this newly created test chat.
 	defer func() {
@@ -260,6 +257,9 @@ func TestChatDocker(t *testing.T) {
 	}()
 	wait := func() storage.Chat {
 		deadline := time.Now().Add(90 * time.Second)
+		if config != "" && c.ImagePending {
+			deadline = deadline.Add(10 * time.Minute)
+		}
 		for time.Now().Before(deadline) {
 			current, err := store.Chat(ctx, c.ID)
 			if err != nil {
@@ -319,6 +319,26 @@ func TestChatDocker(t *testing.T) {
 		return storage.Chat{}
 	}
 	first := wait()
+	if config != "" && (first.ImageDigest == testImage || first.ImagePending) {
+		t.Fatal("devcontainer chat used the installation default")
+	}
+	prep, err := store.Preparation(ctx, c.ID)
+	if err != nil || prep == nil || prep.Outcome != "ready" {
+		t.Fatal("missing preparation", prep, err)
+	}
+	if len(prep.Steps) == 0 || !strings.Contains(prep.Steps[len(prep.Steps)-1].Output, "setup complete") {
+		t.Fatal("missing setup output")
+	}
+	if config != "" {
+		var steps []string
+		for _, step := range prep.Steps {
+			steps = append(steps, step.Label)
+		}
+		if !strings.Contains(strings.Join(steps, ","), "Downloading repository,Building devcontainer,Installing Flora,Starting machine,Checking out repository,Running setup") {
+			t.Fatal("unexpected progress", steps)
+		}
+	}
+	c = first
 	checkAgentShell(t, ctx, svc, c.ID, testTypeScript)
 	if _, err := svc.Submit(ctx, c.ID, "followup", "followup marker: confirm prior context"); err != nil {
 		t.Fatal(err)

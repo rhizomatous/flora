@@ -85,6 +85,15 @@ func (s *Service) reconcileChat(ctx context.Context, chatID string) error {
 	if running {
 		return nil
 	}
+	if c.ActiveMessageID != "" && c.SessionID == "" && !recoveryControlPending(c.StatusReason) {
+		prep, err := s.Store.Preparation(ctx, c.ID)
+		if err != nil {
+			return err
+		}
+		if prep != nil && prep.Outcome == "running" && prep.MessageID == c.ActiveMessageID {
+			return s.Store.Transition(ctx, c.ID, c.ActiveMessageID, storage.Failed, "Environment preparation was interrupted. No message was delivered.")
+		}
+	}
 	if c.ActiveMessageID == "" {
 		if c.ContainerID == "" {
 			return nil

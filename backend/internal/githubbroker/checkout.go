@@ -15,6 +15,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/rhizomatous/flora/backend/internal/preparation"
 	"github.com/rhizomatous/flora/backend/internal/storage"
 )
 
@@ -109,6 +110,9 @@ func (a *Access) Checkout(ctx context.Context, chat storage.Chat, paths storage.
 		return err
 	}
 	var diagnostics tailBuffer
+	defer func() {
+		preparation.Report(ctx, "Checking out repository", strings.ReplaceAll(string(diagnostics.data), credential, "[redacted]"))
+	}()
 	defer func() {
 		if err == nil {
 			return

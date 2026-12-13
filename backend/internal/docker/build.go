@@ -14,6 +14,7 @@ import (
 	"github.com/moby/moby/api/types/build"
 	"github.com/moby/moby/client"
 	"github.com/rhizomatous/flora/agent"
+	"github.com/rhizomatous/flora/backend/internal/preparation"
 )
 
 var imageIDPattern = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
@@ -36,12 +37,20 @@ type agentImage struct {
 func (c *Client) cachedImage(ctx context.Context, key string, build func() (string, error)) (string, error) {
 	entry, _ := c.agentImages.LoadOrStore(key, &agentImage{slot: make(chan struct{}, 1)})
 	image := entry.(*agentImage)
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
 	select {
 	case image.slot <- struct{}{}:
-		defer func() { <-image.slot }()
-	case <-ctx.Done():
-		return "", ctx.Err()
+	default:
+		preparation.Report(ctx, "Waiting for build", "")
+		select {
+		case image.slot <- struct{}{}:
+		case <-ctx.Done():
+			return "", ctx.Err()
+		}
 	}
+	defer func() { <-image.slot }()
 	if image.id != "" {
 		img, err := c.ImageInspect(ctx, image.id)
 		if err == nil && img.ID == image.id {
@@ -117,10 +126,16 @@ func (c *Client) buildImage(ctx context.Context, input io.Reader, tag string, ar
 		return "", err
 	}
 	defer result.Body.Close()
+	output := buildTail{ctx: ctx, stage: "Installing Flora"}
+	if args == nil {
+		output.stage = "Preparing builder"
+	}
+	defer output.flush()
 	dec := json.NewDecoder(result.Body)
 	var id string
 	for {
 		var event struct {
+			Stream      string
 			Error       string
 			ErrorDetail json.RawMessage
 			Aux         json.RawMessage
@@ -129,6 +144,9 @@ func (c *Client) buildImage(ctx context.Context, input io.Reader, tag string, ar
 			break
 		} else if err != nil {
 			return "", err
+		}
+		if event.Stream != "" {
+			_, _ = io.WriteString(&output, event.Stream)
 		}
 		if event.Error != "" || event.ErrorDetail != nil {
 			var detail struct{ Message string }

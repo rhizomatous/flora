@@ -1,5 +1,5 @@
 /* oxlint-disable import/max-dependencies -- Transcript rendering composes messages, tool details, todo lists, and linked chat activity. */
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useRef, useState } from "react";
 
 import {
   Alert,
@@ -62,6 +62,7 @@ import {
   type WorkStep,
   type WorkTiming,
 } from "./transcript";
+import { useActivityClock } from "./use-activity-clock";
 import {
   countEditedFiles,
   formatToolTitle,
@@ -330,20 +331,6 @@ export function WorkSummary({
       )}
     </div>
   );
-}
-
-function useActivityClock(ticking: boolean) {
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    if (!ticking) return;
-    const timer = setInterval(() => {
-      setNow(Date.now());
-    }, 1000);
-    return () => {
-      clearInterval(timer);
-    };
-  }, [ticking]);
-  return now;
 }
 
 function MessagePart({

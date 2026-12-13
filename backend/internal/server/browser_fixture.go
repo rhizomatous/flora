@@ -20,6 +20,8 @@ import (
 	"time"
 
 	"github.com/rhizomatous/flora/backend/internal/auth"
+	"github.com/rhizomatous/flora/backend/internal/devcontainer"
+	"github.com/rhizomatous/flora/backend/internal/preparation"
 	"github.com/rhizomatous/flora/backend/internal/projects"
 	"github.com/rhizomatous/flora/backend/internal/settings"
 	"github.com/rhizomatous/flora/backend/internal/storage"
@@ -50,7 +52,7 @@ func NewBrowserInstance(scenario string) (_ *BrowserInstance, err error) {
 		return newShellBrowserInstance()
 	}
 	switch scenario {
-	case "mcps", "compaction", "model-summary", "models", "chat", "changes", "enrollment", "credential-setup", "passkeys", "notifications", "projects", "settings", "workspace", "branches", "context":
+	case "preparation", "mcps", "compaction", "model-summary", "models", "chat", "changes", "enrollment", "credential-setup", "passkeys", "notifications", "projects", "settings", "workspace", "branches", "context":
 	default:
 		return nil, fmt.Errorf("unknown browser scenario %q", scenario)
 	}
@@ -92,6 +94,28 @@ func NewBrowserInstance(scenario string) (_ *BrowserInstance, err error) {
 		}
 		cleanup = append(cleanup, fixture.Close)
 		store, authentication = fixture.Store, fixture.Auth
+	}
+	if scenario == "preparation" {
+		cfg := fixture.Project.Configuration
+		cfg.Repositories[0].Name, cfg.Repositories[0].URL = "example/core", "https://github.com/example/core.git"
+		if err = store.UpdateProject(ctx, fixture.Project.ID, fixture.Project.Name, cfg); err != nil {
+			return nil, err
+		}
+		var count atomic.Int32
+		fixture.Service.Devcontainers = &devcontainer.Resolver{
+			Trusted: map[string]bool{"example/core@main": true},
+			Head:    func(context.Context, string, string) (string, error) { return strings.Repeat("c", 40), nil },
+			Read:    func(context.Context, string, string) ([]byte, error) { return []byte(`{"image":"debian"}`), nil },
+			Build: func(ctx context.Context, _ string, _ []byte, _ func() (io.ReadCloser, error)) (string, error) {
+				if count.Add(1) == 1 {
+					preparation.Report(ctx, "Building devcontainer", "Installing packages")
+					<-ctx.Done()
+					return "", ctx.Err()
+				}
+				preparation.Report(ctx, "Building devcontainer", strings.Repeat("Installing packages\n", 40)+"Dockerfile:12\nUnable to locate package demo\nprovider-test-secret\nError: Command failed: docker buildx build --build-arg private")
+				return "", fmt.Errorf("build failed")
+			},
+		}
 	}
 	if scenario == "compaction" {
 		c, e := store.CreateChat(ctx, fixture.Project.ID, "Plan the garden", "flora@sha256:"+strings.Repeat("a", 64), "1.2.27")
