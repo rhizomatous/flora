@@ -5,6 +5,7 @@ import { EditorState, NodeSelection, TextSelection } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import { z } from "zod";
 
+import { composerFormatting } from "./composer-formatting";
 import {
   referenceSchema,
   mentionText,
@@ -97,7 +98,11 @@ export function editorState(doc: Node) {
   return EditorState.create({
     doc,
     selection: TextSelection.atEnd(doc),
-    plugins: [history(), keymap({ "Mod-z": undo, "Shift-Mod-z": redo, "Mod-y": redo })],
+    plugins: [
+      composerFormatting,
+      history(),
+      keymap({ "Mod-z": undo, "Shift-Mod-z": redo, "Mod-y": redo }),
+    ],
   });
 }
 
