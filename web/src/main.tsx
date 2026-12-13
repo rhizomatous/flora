@@ -6,10 +6,11 @@ import { toast } from "sonner";
 import {
   Alert,
   Button,
-  LoadingStatus,
+  Progress,
   Toaster,
   SidebarProvider,
   SidebarInset,
+  Wordmark,
 } from "@flora/florets";
 
 import { Account } from "./account";
@@ -227,7 +228,10 @@ function App() {
   }
   if (!ready) {
     return (
-      <main id="main-content" className="grid min-h-svh place-items-center bg-surface-shell p-6">
+      <main
+        id="main-content"
+        className="startup relative isolate grid min-h-svh place-items-center bg-surface-shell p-6"
+      >
         {error ? (
           <div className="w-full max-w-sm">
             {errorAlert}
@@ -241,7 +245,13 @@ function App() {
             </Button>
           </div>
         ) : (
-          <LoadingStatus />
+          <div className="grid gap-4">
+            <Wordmark
+              aria-hidden="true"
+              className="text-[1.375rem]/7 tracking-[-0.035em] [&_img]:size-7"
+            />
+            <Progress className="startup-progress" value={null} aria-label="Loading Flora" />
+          </div>
         )}
       </main>
     );

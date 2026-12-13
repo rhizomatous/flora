@@ -14,8 +14,10 @@ test("startup keeps the login layout hidden until the workspace loads", async ({
   });
 
   await page.goto("/#pulls");
-  const loading = page.getByRole("main").getByRole("status");
-  await expect(loading).toHaveText("Loading…");
+  const loading = page.getByRole("progressbar", { name: "Loading Flora" });
+  await expect(loading).toBeVisible();
+  await expect(loading).not.toHaveAttribute("aria-valuenow");
+  await expect(page.getByRole("main").getByText("Flora", { exact: true })).toBeVisible();
   await expect(page.locator(".first-run")).toHaveCount(0);
 
   const loadingSettings = page.waitForRequest("**/api/settings");
@@ -34,6 +36,7 @@ test("a failed startup offers retry without showing login", async ({ page }) => 
   });
   await page.goto("/#pulls");
   await expect(page.getByRole("alert")).toHaveText("Service unavailable");
+  await expect(page.getByRole("progressbar", { name: "Loading Flora" })).toHaveCount(0);
   await expect(page.locator(".first-run")).toHaveCount(0);
 
   await page.unroute("**/api/onboarding");
