@@ -1,0 +1,82 @@
+@media (width < 768px) {
+  body[data-sidebar-preview] {
+    --travel: 100vw;
+    --slide: var(--preview-duration, 300ms) cubic-bezier(0.24, 0.72, 0.22, 1);
+    overflow-x: clip;
+
+    &[data-sidebar-preview="peek"] {
+      --edge: 44px;
+      --travel: calc(100vw - var(--edge));
+
+      /* Fade out the clipped letters while keeping the rounded canvas edge. */
+      #main-content::after {
+        content: "";
+        position: absolute;
+        inset: var(--topbar-height) 0 0;
+        border-radius: calc(var(--radius) * 1.4);
+        background: var(--surface-canvas);
+        border: 1px solid var(--border);
+        opacity: 0;
+        transition: opacity var(--slide);
+        pointer-events: none;
+      }
+
+      .sidebar-brand-row [data-slot="sidebar-trigger"] {
+        position: absolute;
+        left: 100%;
+        top: 0;
+        width: var(--edge);
+        height: var(--topbar-height);
+      }
+
+      [data-slot="sheet-overlay"]:has(~ [data-sidebar="sidebar"][data-mobile]) {
+        cursor: pointer;
+      }
+    }
+
+    /* The sheet lives in a portal. Follow its enter and exit states so both
+       surfaces start moving on the same frame, including on quick reversals. */
+    [data-slot="sidebar-wrapper"] {
+      overflow: clip;
+    }
+
+    #main-content {
+      transition: translate var(--slide);
+    }
+
+    &:has([data-sidebar="sidebar"][data-mobile]:not([data-starting-style], [data-ending-style]))
+      #main-content {
+      translate: var(--travel) 0;
+
+      &::after {
+        opacity: 1;
+        transition-timing-function: ease-in;
+      }
+    }
+
+    [data-slot="sheet-overlay"]:has(~ [data-sidebar="sidebar"][data-mobile]) {
+      background: transparent;
+      backdrop-filter: none;
+      transition: none;
+    }
+
+    [data-sidebar="sidebar"][data-mobile] {
+      width: var(--travel);
+      max-width: none;
+      border: none;
+      box-shadow: none;
+      opacity: 1;
+      translate: 0 0;
+      transition: translate var(--slide);
+
+      &[data-starting-style],
+      &[data-ending-style] {
+        translate: -100% 0;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      --slide: 0s;
+    }
+  }
+}

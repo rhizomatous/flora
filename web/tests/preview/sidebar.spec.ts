@@ -152,3 +152,48 @@ test("one desktop toggle moves between sidebar and page without losing focus", a
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(toggle).toHaveCSS("transition-duration", "0s");
 });
+
+test("sidebar previews move both canvases without squeezing the chat", async ({ page }) => {
+  await page.goto("/__preview/sidebar");
+  const edge = page.frameLocator('iframe[title="44px edge"]');
+  const full = page.frameLocator('iframe[title="Full width"]');
+  const toggle = page.getByRole("button", { name: "Toggle", exact: true });
+  const speed = page.getByRole("button", { name: "1× speed" });
+  for (const frame of [edge, full]) {
+    await expect(frame.getByRole("button", { name: "Menu", exact: true })).toBeVisible();
+  }
+
+  await speed.click();
+  await toggle.click();
+  for (const frame of [edge, full]) {
+    const canvas = frame.locator("#main-content");
+    await expect(canvas).toHaveCSS("transition-duration", "0.9s");
+    const gap = frame === edge ? 44 : 0;
+    await expect
+      .poll(() =>
+        canvas.evaluate((node) => {
+          const bounds = node.getBoundingClientRect();
+          return [
+            window.innerWidth - bounds.x,
+            bounds.width - window.innerWidth,
+            document.documentElement.scrollWidth - window.innerWidth,
+          ];
+        }),
+      )
+      .toEqual([gap, 0, 0]);
+  }
+  await toggle.click();
+  await expect(edge.getByRole("dialog")).toHaveCount(0);
+  await expect(full.getByRole("dialog")).toHaveCount(0);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await toggle.click();
+  await expect(edge.locator("#main-content")).toHaveCSS("transition-duration", "0s");
+  const screen = await page.locator('iframe[title="44px edge"]').boundingBox();
+  if (!screen) throw new Error("Missing edge preview");
+  await page.mouse.click(screen.x + screen.width - 20, screen.y + 200);
+  await expect(edge.getByRole("button", { name: "Menu", exact: true })).toBeFocused();
+  await page.getByRole("button", { name: "Full width" }).click();
+  await expect(full.getByRole("navigation", { name: "Main", exact: true })).toBeVisible();
+});
