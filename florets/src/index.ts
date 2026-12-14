@@ -85,6 +85,7 @@ export {
 } from "@radix-ui/react-icons";
 
 export {
+  CommandIcon,
   SearchIcon,
   SquarePenIcon,
   CircleDotIcon,
@@ -112,6 +113,7 @@ export {
   SquareIcon,
   PlayIcon,
   EllipsisIcon,
+  PanelLeftIcon,
   PanelRightIcon,
   ExternalLinkIcon,
   CopyIcon,

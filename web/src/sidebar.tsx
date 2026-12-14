@@ -22,6 +22,7 @@ import {
 } from "@flora/florets";
 
 import type { Chat } from "./chat-schemas";
+import { CommandPalette } from "./command-palette";
 import { ConnectionIndicator } from "./connection-indicator";
 import { projectSummarySchema, type ProjectSummary } from "./project-schemas";
 import { errorMessage, isExpired, request } from "./request";
@@ -84,8 +85,13 @@ export function Sidebar({
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Reload after project edits and explicit retries.
   }, [path, retry]);
 
+  // The mobile sheet unmounts when closed. Keep the keyboard shortcut available on the canvas.
+  const palette = (
+    <CommandPalette path={path} chats={chats} projects={projects} onExpired={onExpired} />
+  );
   return (
     <>
+      {isMobile && !openMobile && palette}
       {(!isMobile || !openMobile) && (
         <SidebarTrigger
           aria-label="Menu"
@@ -234,6 +240,7 @@ export function Sidebar({
                   <span>Automations</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
+              {(!isMobile || openMobile) && <SidebarMenuItem>{palette}</SidebarMenuItem>}
             </SidebarMenu>
           </SidebarHeader>
           <SidebarContent className="scroll-fade-y">

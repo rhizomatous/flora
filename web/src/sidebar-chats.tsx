@@ -26,7 +26,7 @@ import { FolderActions } from "./chat-folders";
 import { pinnedChats } from "./chat-organization";
 import { ChatOrganizationActions } from "./chat-organization-actions";
 import type { Chat } from "./chat-schemas";
-import { chatStatus, chatStatuses } from "./chat-status";
+import { chatAge, chatStatus, chatStatuses } from "./chat-status";
 import { ChatSummary } from "./chat-summary";
 import { useFolders } from "./folder-state";
 import { UnreadDot } from "./mark-chats-read";
@@ -36,15 +36,6 @@ import { isChatSeen, useMarkChatsRead } from "./sidebar-status";
 import { SidebarViewOptions } from "./sidebar-view-options";
 
 type Project = { id: string; name: string };
-
-function ageLabel(updated: string, now: number) {
-  const age = Math.max(0, now - Date.parse(updated));
-  if (!Number.isFinite(age)) return "";
-  if (age < 60_000) return "now";
-  if (age < 3_600_000) return `${Math.floor(age / 60_000)}m`;
-  if (age < 86_400_000) return `${Math.floor(age / 3_600_000)}h`;
-  return `${Math.floor(age / 86_400_000)}d`;
-}
 
 function ChatRow({
   chat,
@@ -127,7 +118,7 @@ function ChatRow({
                 dateTime={chat.UpdatedAt}
                 title={new Date(chat.UpdatedAt).toLocaleString()}
               >
-                {ageLabel(chat.UpdatedAt, now)}
+                {chatAge(chat.UpdatedAt, now)}
               </time>
             </a>
           }

@@ -68,3 +68,24 @@ export const preferenceFields: {
 export function preferenceUnit(field: (typeof preferenceFields)[number], value: number) {
   return field.units?.find((unit) => value % unit.factor === 0) ?? { label: "", factor: 1 };
 }
+
+export const settingsPages = [
+  {
+    label: "Preferences",
+    entries: [
+      { title: "Notifications", path: "settings/notifications" },
+      { title: "Security", path: "settings/security" },
+    ],
+  },
+  {
+    label: "Workspace",
+    entries: [
+      { title: "Chat defaults", path: "settings/chats" },
+      { title: "Connections", path: "connections" },
+      { title: "Models", path: "models" },
+      { title: "MCP servers", path: "mcps" },
+      { title: "Projects", path: "projects" },
+    ],
+  },
+  { label: "Administration", entries: [{ title: "System", path: "settings/system" }] },
+];
