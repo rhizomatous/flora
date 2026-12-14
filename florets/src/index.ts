@@ -100,6 +100,7 @@ export {
   PencilSimpleIcon as PencilIcon,
   ArrowsClockwiseIcon as RefreshCwIcon,
   GitForkIcon,
+  TreeStructureIcon,
   HashIcon,
   EnvelopeIcon as MailIcon,
   ArchiveIcon,

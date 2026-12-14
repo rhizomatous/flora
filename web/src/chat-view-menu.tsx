@@ -11,7 +11,7 @@ import {
   ListIcon,
   GitBranchIcon,
   FilesIcon,
-  GitForkIcon,
+  TreeStructureIcon,
   FileTypeIcon,
   GitPullRequestIcon,
 } from "@flora/florets";
@@ -129,7 +129,7 @@ export function ChatViewMenu({
       title: subagentLabel(agent),
       detail: agent.title,
       group: "Subagents",
-      icon: <GitForkIcon />,
+      icon: <TreeStructureIcon />,
       current: active === `subagent:${agent.id}`,
       status: subagentStatus(agent),
       select: () => {
@@ -143,7 +143,7 @@ export function ChatViewMenu({
         title: "Saved subagent",
         detail: id,
         group: "Subagents",
-        icon: <GitForkIcon />,
+        icon: <TreeStructureIcon />,
         current: active === `subagent:${id}`,
         status: "Unavailable",
         disabled: true,

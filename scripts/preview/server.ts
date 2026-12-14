@@ -83,6 +83,8 @@ function subagentSnapshots(frame: Frame) {
         number: number;
         parentID: string;
         title: string;
+        model?: { provider: string; model: string };
+        durationMs?: number;
         status: string;
         collection: string;
         created: number;
@@ -99,6 +101,9 @@ function subagentSnapshots(frame: Frame) {
       if (!fixture) continue;
       const finished = part.state.status === "completed";
       const child = present(fixture.frames[finished ? fixture.frames.length - 1 : 3]);
+      const last = child.history.findLast(
+        ({ info }) => info.role === "assistant" && info.time.completed !== undefined,
+      )?.info;
       const offset =
         part.state.time.start - present(fixture.frames[0]?.history[0]).info.time.created;
       snapshots.set(fixture.id, {
@@ -107,6 +112,10 @@ function subagentSnapshots(frame: Frame) {
           number: fixture.number,
           parentID: message.info.sessionID,
           title: fixture.title,
+          ...(last?.role === "assistant" && {
+            model: { provider: last.providerID, model: last.modelID },
+          }),
+          ...(state.status === "completed" && { durationMs: state.time.end - state.time.start }),
           status: finished ? "idle" : "working",
           collection: "complete",
           created: part.state.time.start,

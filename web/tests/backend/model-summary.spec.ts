@@ -38,6 +38,9 @@ test("one saved chat model applies before sending and survives a fresh browser s
   const summary = page.getByLabel("Chat summary", { exact: true });
   await expect(summary.getByRole("region", { name: "Subagents", exact: true })).toBeVisible();
   await expect(summary.getByRole("img", { name: label, exact: true })).toHaveText("Claude Sonnet 4.6");
+  const child = summary.getByRole("link", { name: /Check keyboard focus/ });
+  await expect(child.getByText("GPT-5")).toBeVisible();
+  await expect(child.getByTitle("Latest task duration")).toHaveCount(0);
   await expect(summary).not.toContainText("2 models");
   await page.keyboard.press("Escape");
   await page.getByRole("link", { name: /Review keyboard navigation/ }).focus();

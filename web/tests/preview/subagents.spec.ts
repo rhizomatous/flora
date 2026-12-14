@@ -111,7 +111,13 @@ test("chat hover cards show saved subagent names and tasks", async ({ page }) =>
     const chat = feed.chats.find((item) => item.ID === "completed");
     if (!chat) throw new Error("Missing completed chat");
     chat.subagents = [
-      { id: "review-ui", number: 2, title: "Review UI and product experience" },
+      {
+        id: "review-ui",
+        number: 2,
+        title: "Review UI and product experience",
+        model: { provider: "openai", model: "gpt-5" },
+        durationMs: 62_000,
+      },
       { id: "review-agent", number: 1, title: "Review agent reliability" },
     ];
     await route.fulfill({ json: feed });
@@ -128,6 +134,12 @@ test("chat hover cards show saved subagent names and tasks", async ({ page }) =>
   ).toBeVisible();
   await expect(preview.getByText("Subagent 1", { exact: true })).toBeVisible();
   await expect(preview.getByText("Review agent reliability", { exact: true })).toBeVisible();
+  const ui = preview.getByRole("link", { name: /Review UI and product experience/ });
+  await expect(ui.getByText("GPT-5")).toBeVisible();
+  await expect(ui.getByText("1m 2s")).toBeVisible();
+  const reliability = preview.getByRole("link", { name: /Review agent reliability/ });
+  await expect(reliability.locator('[data-slot="model-icon"]')).toHaveCount(0);
+  await expect(reliability.getByTitle("Latest task duration")).toHaveCount(0);
   await nav.getByRole("link", { name: /Check the project setup/ }).hover();
   await expect(preview.getByText("Check the project setup", { exact: true })).toBeVisible();
   await expect(preview.getByRole("region", { name: "Subagents" })).toHaveCount(0);
@@ -161,10 +173,15 @@ test("sidebar links open the saved subagent in its own chat and keep both drafts
     `#chats/${parent}?subagent=session-review-agent`,
   );
   await expect(ui).toHaveAttribute("href", `#chats/${parent}?subagent=session-review-ui`);
+  await expect(ui.getByText("Claude Sonnet 4.6")).toBeVisible();
+  await expect(ui.getByText("Subagent 2")).toBeVisible();
+  await expect(ui.getByTitle("Latest task duration")).toHaveText("3s");
+  await expect(ui).toHaveCSS("text-decoration-line", "none");
   const bounds = await ui.boundingBox();
   if (!bounds) throw new Error("Missing subagent link");
   await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2, { steps: 40 });
-  await ui.click();
+  await expect(ui).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await ui.getByText("Subagent 2").click();
   await expect(preview).toBeHidden();
   await expect(page).toHaveURL(`/#chats/${parent}`);
   const main = page.locator(".chat-main-pane");
@@ -221,7 +238,9 @@ test("subagent links work from a fresh page, the header and the narrow sidebar",
   const title = main.getByRole("tab", { name: "Understand the project" });
   await title.hover();
   const summary = page.getByLabel("Chat summary", { exact: true });
-  await summary.getByRole("link", { name: "Review UI and product experience" }).click();
+  const ui = summary.getByRole("link", { name: "Review UI and product experience" });
+  await expect(ui.getByText("Claude Sonnet 4.6")).toBeVisible();
+  await ui.getByText("3s", { exact: true }).click();
   await expect(summary).toBeHidden();
   await expect(main.getByRole("tab", { name: "Subagent 2" })).toBeFocused();
   await expect(main.getByText(/Review the chat UI and subagent navigation/)).toBeVisible();
@@ -233,7 +252,10 @@ test("subagent links work from a fresh page, the header and the narrow sidebar",
   await nav.getByRole("link", { name: /Understand the project/ }).focus();
   await page.keyboard.press("Tab");
   const preview = page.locator(".sidebar-chat-preview");
-  await expect(preview.getByRole("link", { name: "Review agent reliability" })).toBeFocused();
+  const focused = preview.getByRole("link", { name: "Review agent reliability" });
+  await expect(focused).toBeFocused();
+  await expect(focused.getByText("Claude Sonnet 4.6")).toBeVisible();
+  expect(await preview.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
   await page.keyboard.press("Enter");
   await expect(nav).toBeHidden();
   await expect(main.getByRole("tab", { name: "Subagent 1" })).toBeFocused();

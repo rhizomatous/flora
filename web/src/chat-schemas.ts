@@ -7,13 +7,15 @@ import { pullSummarySchema } from "./pull-schemas";
 
 export { executionSchema, type Execution } from "./execution-schema";
 
+const reportedIdentitySchema = z.object({ provider: z.string(), model: z.string() });
 const subagentSummarySchema = z.object({
   id: z.string(),
   number: z.number().int().positive(),
   title: z.string(),
+  model: reportedIdentitySchema.optional(),
+  durationMs: z.number().int().nonnegative().optional(),
 });
 
-const reportedIdentitySchema = z.object({ provider: z.string(), model: z.string() });
 const reportedModelSchema = z.object({
   latest: reportedIdentitySchema.nullable(),
   models: z.number().int().nonnegative(),
