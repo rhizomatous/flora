@@ -20,7 +20,6 @@ import {
 } from "@flora/florets";
 
 import { FolderActions } from "./chat-folders";
-import { pinnedChats } from "./chat-organization";
 import { ChatOrganizationActions } from "./chat-organization-actions";
 import type { Chat } from "./chat-schemas";
 import { chatAge, chatStatus, chatStatuses } from "./chat-status";
@@ -28,11 +27,15 @@ import { ChatSummary } from "./chat-summary";
 import { useFolders } from "./folder-state";
 import { UnreadDot } from "./mark-chats-read";
 import { PullCount } from "./pull-links";
-import { useSidebarPreferences } from "./sidebar-preferences";
+import type { useSidebarChatGroups } from "./sidebar-chat-groups";
 import { isChatSeen, useMarkChatsRead } from "./sidebar-status";
 import { SidebarViewOptions } from "./sidebar-view-options";
 
 type Project = { id: string; name: string };
+
+function revealCurrentChat(row: HTMLLIElement | null) {
+  row?.scrollIntoView({ block: "nearest" });
+}
 
 function ChatRow({
   chat,
@@ -52,10 +55,12 @@ function ChatRow({
   details: boolean;
 }) {
   const status = chatStatus(chat, seen);
+  const current = path.split("?")[0] === `chats/${chat.PublicID}`;
   return (
     <li
       className="florets-navigation-row"
-      data-active={path.split("?")[0] === `chats/${chat.PublicID}` || undefined}
+      ref={current ? revealCurrentChat : undefined}
+      data-active={current || undefined}
     >
       <ChatSummary
         chat={chat}
@@ -66,7 +71,7 @@ function ChatRow({
         trigger={
           <a
             href={`#chats/${chat.PublicID}`}
-            aria-current={path.split("?")[0] === `chats/${chat.PublicID}` ? "page" : undefined}
+            aria-current={current ? "page" : undefined}
             className="florets-navigation-link"
             aria-label={
               details
@@ -125,7 +130,7 @@ function ChatRow({
 
 export function SidebarChats({
   projects,
-  projectsReady,
+  list,
   chats,
   unavailable,
   path,
@@ -134,7 +139,7 @@ export function SidebarChats({
   setSearching,
 }: {
   projects: Project[];
-  projectsReady: boolean;
+  list: ReturnType<typeof useSidebarChatGroups>;
   chats: Chat[] | undefined;
   unavailable: boolean;
   path: string;
@@ -152,9 +157,20 @@ export function SidebarChats({
   const focusSearch = useCallback((node: HTMLInputElement | null) => {
     node?.focus();
   }, []);
-  const [query, setQuery] = useState("");
-  const [preferences, update] = useSidebarPreferences();
-  const { collapsed, grouping, status, project: selectedProject, unread, details } = preferences;
+  const {
+    query,
+    setQuery,
+    preferences,
+    update,
+    filter,
+    projectFilter,
+    activeFilters,
+    pinned,
+    groups,
+    expanded: isExpanded,
+  } = list;
+  const { collapsed, grouping, status, unread, details } = preferences;
+  const { openFolder } = useFolders();
   const setCollapsed = (value: string[] | ((ids: string[]) => string[])) => {
     update({ collapsed: typeof value === "function" ? value(collapsed) : value });
   };
@@ -167,101 +183,9 @@ export function SidebarChats({
       clearInterval(timer);
     };
   }, []);
-  const { folders, openFolder } = useFolders();
-  const filter = query.trim().toLowerCase();
-  const projectFilter =
-    projectsReady && !projects.some((p) => p.id === selectedProject) ? "" : selectedProject;
-  const activeFilters = status !== "all" || projectFilter !== "" || unread;
   const resetFilters = () => {
     update({ status: "all", project: "", unread: false });
   };
-  useEffect(() => {
-    if (!projectsReady || folders === undefined) return;
-    const valid = new Set([
-      "pinned",
-      "all",
-      ...projects.map((p) => p.id),
-      ...folders.map((f) => `folder:${f.id}`),
-      ...chatStatuses.map((s) => `status:${s.id}`),
-    ]);
-    const kept = collapsed.filter((id) => valid.has(id));
-    if (kept.length !== collapsed.length || projectFilter !== selectedProject) {
-      update({ collapsed: kept, project: projectFilter });
-    }
-  }, [projectsReady, projects, folders, collapsed, projectFilter, selectedProject, update]);
-  const matches = (chat: Chat) =>
-    chat.Archived !== true &&
-    (status === "all" || chatStatus(chat).id === status) &&
-    (!projectFilter || chat.ProjectID === projectFilter) &&
-    (!unread || !isChatSeen(chat));
-  const available = (chats ?? []).filter((chat) => matches(chat));
-  const folderGroups = (folders ?? [])
-    .map((folder) => ({
-      project: { id: `folder:${folder.id}`, name: folder.name },
-      folder,
-      rows: available
-        .filter(
-          (chat) =>
-            chat.Archived !== true &&
-            (chat.PinnedAt ?? "") === "" &&
-            chat.FolderID === folder.id &&
-            (!filter ||
-              `${chat.Title} ${chat.PublicID} ${folder.name} ${projects.find((p) => p.id === chat.ProjectID)?.name ?? ""}`
-                .toLowerCase()
-                .includes(filter)),
-        )
-        .toSorted((a, b) => b.UpdatedAt.localeCompare(a.UpdatedAt)),
-    }))
-    .filter(({ rows }) => (!filter && !activeFilters) || rows.length > 0);
-  const projectGroups = projects
-    .map((project) => ({
-      project,
-      rows: available
-        .filter(
-          (chat) =>
-            chat.Archived !== true &&
-            (chat.PinnedAt ?? "") === "" &&
-            chat.ProjectID === project.id &&
-            ((chat.FolderID ?? "") === "" ||
-              folders?.some((folder) => folder.id === chat.FolderID) !== true) &&
-            (!filter ||
-              `${chat.Title} ${project.name} ${chat.PublicID}`.toLowerCase().includes(filter)),
-        )
-        .toSorted((a, b) => b.UpdatedAt.localeCompare(a.UpdatedAt)),
-    }))
-    .filter(({ rows }) => (!filter && !activeFilters) || rows.length > 0);
-  const organizedGroups = [
-    ...folderGroups,
-    ...projectGroups.map((group) => ({ ...group, folder: undefined })),
-  ];
-  const unfiled = projectGroups
-    .flatMap((group) => group.rows)
-    .toSorted((a, b) => b.UpdatedAt.localeCompare(a.UpdatedAt));
-  const groups =
-    grouping === "project"
-      ? organizedGroups
-      : [
-          ...folderGroups,
-          ...(grouping === "none"
-            ? [{ project: { id: "all", name: "All chats" }, rows: unfiled, folder: undefined }]
-            : chatStatuses.map((s) => ({
-                project: { id: `status:${s.id}`, name: s.label },
-                rows: unfiled.filter((chat) => chatStatus(chat).id === s.id),
-                folder: undefined,
-              }))),
-        ].filter(
-          (group) =>
-            group.rows.length > 0 || (!filter && !activeFilters && group.folder !== undefined),
-        );
-  const pinned = pinnedChats(available)
-    .filter(
-      (chat) =>
-        !filter ||
-        `${chat.Title} ${chat.PublicID} ${folders?.find((f) => f.id === chat.FolderID)?.name ?? ""} ${projects.find((project) => project.id === chat.ProjectID)?.name ?? ""}`
-          .toLowerCase()
-          .includes(filter),
-    )
-    .toSorted((a, b) => b.UpdatedAt.localeCompare(a.UpdatedAt));
   const {
     mark: markRead,
     disabled: readDisabled,
@@ -397,8 +321,8 @@ export function SidebarChats({
             </span>
             <button
               type="button"
-              aria-label={`${filter || !collapsed.includes("pinned") ? "Collapse" : "Expand"} pinned chats`}
-              aria-expanded={!!filter || !collapsed.includes("pinned")}
+              aria-label={`${isExpanded("pinned") ? "Collapse" : "Expand"} pinned chats`}
+              aria-expanded={isExpanded("pinned")}
               disabled={!!filter}
               onClick={() => {
                 if (!filter) {
@@ -410,12 +334,10 @@ export function SidebarChats({
                 }
               }}
             >
-              <ChevronRightIcon
-                className={filter || !collapsed.includes("pinned") ? "rotate-90" : ""}
-              />
+              <ChevronRightIcon className={isExpanded("pinned") ? "rotate-90" : ""} />
             </button>
           </div>
-          {(filter || !collapsed.includes("pinned")) && (
+          {isExpanded("pinned") && (
             <ul>
               {pinned.map((chat) => (
                 <ChatRow
@@ -435,7 +357,7 @@ export function SidebarChats({
       )}
       {groups.map(({ project, rows, folder }) => {
         if (chats === undefined) return null;
-        const expanded = !!filter || !collapsed.includes(project.id);
+        const expanded = isExpanded(project.id);
         return (
           <section
             key={project.id}

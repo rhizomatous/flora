@@ -1,3 +1,4 @@
+/* oxlint-disable import/max-dependencies -- Workspace navigation shares chat groups and keyboard commands with the palette. */
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 
 import {
@@ -26,6 +27,9 @@ import { CommandPalette } from "./command-palette";
 import { ConnectionIndicator } from "./connection-indicator";
 import { projectSummarySchema, type ProjectSummary } from "./project-schemas";
 import { errorMessage, isExpired, request } from "./request";
+import { ShortcutHint } from "./shortcut-controls";
+import { shortcuts, ariaShortcut } from "./shortcuts";
+import { useSidebarChatGroups } from "./sidebar-chat-groups";
 import { SidebarChats } from "./sidebar-chats";
 
 /** Keeps project navigation beside every workspace view, using the shared live chat feed. */
@@ -92,9 +96,12 @@ export function Sidebar({
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Reload after project edits and explicit retries.
   }, [path, retry]);
 
+  const list = useSidebarChatGroups(projects, projectsReady, chats);
+
   // The mobile sheet unmounts when closed. Keep the keyboard shortcut available on the canvas.
   const palette = (
     <CommandPalette
+      visibleChats={list.visible}
       path={path}
       chats={chats}
       projects={projects}
@@ -102,6 +109,7 @@ export function Sidebar({
       focusView={(selector) => {
         if (openMobile) {
           navigationTarget.current = selector;
+          setOpenMobile(false);
         } else {
           requestAnimationFrame(() => {
             document.querySelector<HTMLElement>(selector)?.focus();
@@ -203,6 +211,7 @@ export function Sidebar({
                   render={
                     <a
                       href="#chats/new"
+                      aria-keyshortcuts={ariaShortcut(shortcuts.newChat)}
                       aria-current={path.startsWith("chats/new") ? "page" : undefined}
                       onClick={() => {
                         setOpenMobile(false);
@@ -210,6 +219,7 @@ export function Sidebar({
                     >
                       <SquarePenIcon />
                       New chat
+                      <ShortcutHint binding={shortcuts.newChat} compact />
                     </a>
                   }
                   isActive={path.startsWith("chats/new")}
@@ -288,7 +298,7 @@ export function Sidebar({
             )}
             <SidebarChats
               projects={projects}
-              projectsReady={projectsReady}
+              list={list}
               chats={chats}
               unavailable={chatsUnavailable}
               path={path}

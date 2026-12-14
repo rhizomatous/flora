@@ -7,6 +7,58 @@ function message(id: string, parts: Part[], role = "assistant"): Message {
   return { ID: id, Role: role, Text: "", Provider: "", Model: "", Payload: { parts } };
 }
 
+test("running steps stay aligned as the summary and details toggle independently", async ({
+  page,
+}) => {
+  await page.request.post("/__preview/control?action=restart");
+  await page.request.post("/__preview/control?action=pause");
+  await page.goto(`/#chats/${await publicChatID(page, "working")}`);
+  const summary = page.locator('[data-slot="work-summary"]');
+  const parent = summary.getByRole("button", { name: /Working for/ });
+  const step = summary.getByRole("button", { name: /Check workspace.*running/ });
+  const panel = summary.locator('[data-slot="code-block"]');
+  await expect(step).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    const positions = () =>
+      step
+        .locator(
+          '[data-slot="trace-line"] > :is([data-slot="trace-icon"], [data-slot="trace-title"])',
+        )
+        .evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().left));
+    const [icon, title] = await positions();
+    assert.ok(icon !== undefined && title !== undefined && icon < title);
+
+    for (const [trigger, historyOpen, detailsOpen] of [
+      [step, false, true],
+      [parent, true, true],
+      [step, true, false],
+      [parent, false, false],
+      [parent, true, false],
+      [step, true, true],
+      [parent, false, true],
+      [step, false, false],
+    ] as const) {
+      await trigger.press("Enter");
+      await expect(trigger).toBeFocused();
+      await expect(parent).toHaveAttribute("aria-expanded", String(historyOpen));
+      await expect(step).toHaveAttribute("aria-expanded", String(detailsOpen));
+      await expect(summary.locator("[data-step-id]")).toHaveCount(1);
+      assert.deepEqual(await positions(), [icon, title]);
+      if (detailsOpen) {
+        await expect(panel).toBeVisible();
+        const bounds = await panel.boundingBox();
+        assert.equal(bounds?.x, title);
+      } else {
+        await expect(panel).toBeHidden();
+      }
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+    }
+  }
+});
+
 test("live work grouping, disclosure state, and focus", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   const errors: string[] = [];
@@ -93,20 +145,26 @@ test("live work grouping, disclosure state, and focus", async ({ page }) => {
     .getByLabel("Current activity")
     .getByRole("button", { name: /Read configuration/ })
     .click();
-  await expect(groups.getByRole("button", { name: /Working.*1 step/ })).toHaveAttribute(
-    "aria-expanded",
-    "true",
-  );
+  const history = groups.getByRole("button", { name: /Working.*1 step/ });
+  await expect(history).toHaveAttribute("aria-expanded", "false");
   await expect(
     groups.locator('[data-slot="code-block-title"]').filter({ hasText: "config.ts" }),
   ).toBeVisible();
   await expect(groups.getByRole("button", { name: /Read configuration/ })).toBeFocused();
+  await history.press("Space");
+  await expect(history).toBeFocused();
   phase = 1;
-  await expect(groups.getByRole("button", { name: /Working.*2 steps.*1 failed/ })).toHaveAttribute(
-    "aria-expanded",
-    "true",
-  );
-  await expect(page.getByText("File not found", { exact: true })).toBeVisible();
+  const fullHistory = groups.getByRole("button", { name: /Working.*2 steps.*1 failed/ });
+  await expect(fullHistory).toHaveAttribute("aria-expanded", "true");
+  const command = groups.locator('[data-step-id="b:check"]');
+  const error = page.getByText("File not found", { exact: true });
+  await expect(error).toBeVisible();
+  await fullHistory.click();
+  await expect(error).toBeHidden();
+  await expect(command).toBeVisible();
+  await fullHistory.click();
+  await expect(error).toBeVisible();
+  await expect(command).toBeVisible();
   await expect(groups).toHaveCount(1);
   phase = 2;
   const completed = groups.getByRole("button", { name: /Worked for 2s.*2 steps.*1 failed/ });
@@ -115,7 +173,6 @@ test("live work grouping, disclosure state, and focus", async ({ page }) => {
     "data-status",
     "error",
   );
-  const command = groups.locator('[data-step-id="b:check"]');
   await command.getByRole("button", { name: /Run project checks/ }).click();
   await expect(command.locator('[data-slot="code-block-content"]')).toHaveText([
     "npm test",

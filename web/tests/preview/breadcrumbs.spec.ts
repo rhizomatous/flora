@@ -47,11 +47,78 @@ for (const width of [1440, 390]) {
       name: "Fix duplicate notes between pages",
       exact: true,
     });
-    const bounds = await chatTab.boundingBox();
-    if (!bounds) throw new Error("Missing chat tab");
-    expect(bounds.width).toBeGreaterThan(100);
-    await chatTab.click();
+    await expect(page.getByRole("tab", { name: "Diffs", exact: true })).toBeFocused();
+    await page.keyboard.press("ArrowLeft");
+    await expect(chatTab).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(chatTab).toHaveAttribute("aria-selected", "true");
+    await expect(chatTab).toBeInViewport({ ratio: 1 });
+    const row = page.getByRole("tablist", { name: "Chat views", exact: true });
+    const available = await row.evaluate((list) => list.getBoundingClientRect().width);
+    const target = await chatTab.evaluate((tab) => tab.getBoundingClientRect().width);
+    expect(target).toBeGreaterThanOrEqual(Math.min(104, available));
     await expect(draft).toHaveText("Keep this breadcrumb navigation draft");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  });
+}
+
+for (const width of [1440, 560]) {
+  test(`chat title keeps its breadcrumb spacing and hover fill across views at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(`/#chats/${await publicChatID(page, "waiting")}`);
+    await page.getByRole("button", { name: "Hide controls", exact: true }).click();
+    const breadcrumb = page.getByRole("navigation", { name: "Page breadcrumb" });
+    const title = breadcrumb.locator(".chat-title");
+    const views = page.getByRole("button", { name: "Chat views", exact: true });
+    const summary = page.getByLabel("Chat summary", { exact: true });
+    await expect(title).toHaveText("Move project settings into the menu");
+    await page.evaluate(() => document.fonts.ready);
+
+    const spacing = () =>
+      breadcrumb.evaluate((nav) => {
+        const slash = nav
+          .querySelector('[data-slot="breadcrumb-separator"]')
+          ?.getBoundingClientRect();
+        const button = nav.querySelector(".chat-title");
+        const text = button?.firstElementChild?.getBoundingClientRect();
+        if (!slash || !button || !text) throw new Error("Missing chat breadcrumb");
+        const box = button.getBoundingClientRect();
+        return {
+          gap: text.left - slash.right,
+          left: text.left - box.left,
+          right: box.right - text.right,
+          height: box.height,
+        };
+      });
+    const alone = await spacing();
+    expect(alone.left).toBeGreaterThan(1);
+    expect(alone.right).toBe(alone.left);
+    await title.hover();
+    await expect(summary).toBeVisible();
+    const hover = await title.evaluate((button) => getComputedStyle(button).backgroundColor);
+    expect(hover).not.toBe("rgba(0, 0, 0, 0)");
+    expect(await spacing()).toEqual(alone);
+
+    for (const view of ["Diffs", "Files"]) {
+      await views.click();
+      await page.getByRole("menuitem", { name: view, exact: true }).click();
+      const tab = breadcrumb.getByRole("tab", { name: view, exact: true });
+      await expect(tab).toBeFocused();
+      expect(await spacing()).toEqual(alone);
+      await title.hover();
+      await expect(summary).toBeVisible();
+      await expect(title).toHaveCSS("background-color", hover);
+      expect(await spacing()).toEqual(alone);
+      await title.click();
+      await expect(title).toHaveAttribute("aria-selected", "true");
+      await expect(title).toHaveCSS("background-color", hover);
+      expect(await spacing()).toEqual(alone);
+      await tab.hover();
+      await breadcrumb.getByRole("button", { name: `Close ${view}` }).click();
+      await expect(tab).toHaveCount(0);
+      expect(await spacing()).toEqual(alone);
+    }
   });
 }

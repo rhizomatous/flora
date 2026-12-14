@@ -1,5 +1,5 @@
 /* oxlint-disable import/max-dependencies -- Transcript rendering composes messages, tool details, todo lists, and linked chat activity. */
-import { lazy, Suspense, useRef, useState } from "react";
+import { lazy, Suspense, useState } from "react";
 
 import {
   Alert,
@@ -20,6 +20,9 @@ import {
   GlobeIcon,
   Message as ChatMessage,
   MessageContent,
+  MessageFooter,
+  Link,
+  Repeat2Icon,
   Bubble,
   BubbleContent,
   PencilIcon,
@@ -37,7 +40,12 @@ import {
 } from "@flora/florets";
 
 import { AttachmentPreview } from "./attachment-preview";
-import { type Message, type Part, toolDisplayInputSchema } from "./chat-schemas";
+import {
+  type ChatAutomationRun,
+  type Message,
+  type Part,
+  toolDisplayInputSchema,
+} from "./chat-schemas";
 import { SentContextReferences } from "./context-reference";
 import { splitMessage } from "./context-schema";
 import { ChangeCounts } from "./diff-files";
@@ -92,12 +100,39 @@ function ReplyText({ children }: { children: string }) {
   );
 }
 
+function AutomationSource({ run }: { run: ChatAutomationRun }) {
+  const scheduled = new Date(run.scheduledAt);
+  return (
+    <>
+      <Link
+        href={`#automations/${run.automationID}`}
+        aria-label={`Open automation: ${run.automationName}`}
+        title={run.automationName}
+        className="flex h-6 max-w-xs min-w-0 items-center gap-1.5 rounded-sm font-medium text-foreground/80 no-underline hover:text-foreground hover:underline"
+      >
+        <Repeat2Icon className="size-3.5 shrink-0" aria-hidden="true" />
+        <span className="truncate">{run.automationName}</span>
+      </Link>
+      <time dateTime={run.scheduledAt} title={scheduled.toLocaleString()} className="shrink-0">
+        {scheduled.toLocaleString(undefined, {
+          month: "short",
+          day: "numeric",
+          hour: "numeric",
+          minute: "2-digit",
+        })}
+      </time>
+    </>
+  );
+}
+
 export function ConversationMessage({
   message: m,
+  automationRun,
   delegated = false,
   pullEvents,
 }: {
   message: Message;
+  automationRun?: ChatAutomationRun | undefined;
   delegated?: boolean;
   pullEvents?: { pull: Pull; opened: boolean }[] | undefined;
 }) {
@@ -121,12 +156,32 @@ export function ConversationMessage({
     }
   }
 
+  const sender = delegated ? "Parent agent" : "You";
+  const copyButton = copyText !== "" && (
+    <Button
+      type="button"
+      variant="ghost"
+      size="xs"
+      className="w-fit text-xs text-muted-foreground focus-visible:ring-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring md:pointer-events-none md:opacity-0 md:group-focus-within:pointer-events-auto md:group-focus-within:opacity-100 md:group-hover:pointer-events-auto md:group-hover:opacity-100"
+      onClick={() => {
+        void copy();
+      }}
+      aria-label="Copy message"
+      title={copyStatus}
+    >
+      <CopyIcon className="size-3" aria-hidden="true" />
+      <span role="status" className={copyStatus === "Copy" ? "sr-only" : ""}>
+        {copyStatus}
+      </span>
+    </Button>
+  );
+
   return (
     <div className="group relative min-w-0">
       <ChatMessage align={m.Role === "user" ? "end" : "start"}>
         <MessageContent>
           <span className="sr-only">
-            {m.Role === "user" ? (delegated ? "Parent agent" : "You") : "Flora"}
+            {m.Role === "user" ? (automationRun ? "Automation" : sender) : "Flora"}
           </span>
           {(parts.length > 0 || m.Text !== "") && (
             <Bubble variant={m.Role === "user" ? "muted" : "ghost"}>
@@ -169,23 +224,13 @@ export function ConversationMessage({
               </pre>
             </Alert>
           )}
-          {copyText !== "" && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="xs"
-              className="w-fit text-xs text-muted-foreground focus-visible:ring-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring md:pointer-events-none md:opacity-0 md:group-focus-within:pointer-events-auto md:group-focus-within:opacity-100 md:group-hover:pointer-events-auto md:group-hover:opacity-100"
-              onClick={() => {
-                void copy();
-              }}
-              aria-label="Copy message"
-              title={copyStatus}
-            >
-              <CopyIcon className="size-3" aria-hidden="true" />
-              <span role="status" className={copyStatus === "Copy" ? "sr-only" : ""}>
-                {copyStatus}
-              </span>
-            </Button>
+          {automationRun ? (
+            <MessageFooter className="gap-3 px-0 font-normal">
+              <AutomationSource run={automationRun} />
+              {copyButton}
+            </MessageFooter>
+          ) : (
+            copyButton
           )}
         </MessageContent>
       </ChatMessage>
@@ -206,7 +251,6 @@ export function WorkSummary({
 }) {
   const [open, setOpen] = useState(false);
   const [expandedSteps, setExpandedSteps] = useState<Map<string, boolean>>(() => new Map());
-  const root = useRef<HTMLDivElement>(null);
   const latestTodo = steps.find((step) => step.todo?.latest === true);
   const history = steps.filter((step) => step !== latestTodo);
   const groupedHistory = groupWorkHistory(history);
@@ -217,14 +261,6 @@ export function WorkSummary({
       (step.todo?.latest === true && hasUnfinishedTodos(step.todo.items));
     function onExpandedChange(nextOpen: boolean) {
       setExpandedSteps((current) => new Map(current).set(expansionKey, nextOpen));
-      if (nextOpen && active && !open && step.todo?.latest !== true) {
-        setOpen(true);
-        requestAnimationFrame(() => {
-          root.current
-            ?.querySelector<HTMLButtonElement>(`[data-step-id="${CSS.escape(step.id)}"] button`)
-            ?.focus();
-        });
-      }
     }
     return (
       <div key={step.id} data-step-id={step.id}>
@@ -255,14 +291,15 @@ export function WorkSummary({
     (item) => item.kind === "group" || item.step.part.type !== "reasoning",
   ).length;
   const stepCount = actionCount > 0 ? actionCount : groupedHistory.length;
-  const running = history.filter((step) => isLivePart(step.part));
+  const hasRunning = active && history.some((step) => isLivePart(step.part));
+  const currentOnly = hasRunning && !open;
   const elapsed = timing
     ? formatDuration(Math.max(0, (timing.end ?? now) - timing.start))
     : undefined;
   let title = elapsed === undefined ? "Work details" : `Worked for ${elapsed}`;
   if (active) title = elapsed === undefined ? "Working" : `Working for ${elapsed}`;
   return (
-    <div ref={root} data-slot="work-summary" className="space-y-2">
+    <div data-slot="work-summary" className="space-y-2">
       {groupedHistory.length > 0 && (
         <Trace>
           <TraceCollapsible open={open} onOpenChange={setOpen}>
@@ -287,8 +324,15 @@ export function WorkSummary({
                 </TraceDescription>
               </TraceLine>
             </TraceCollapsibleTrigger>
-            <TraceCollapsibleContent className="space-y-2">
+            <TraceCollapsibleContent
+              className="space-y-2"
+              showWhenClosed={hasRunning}
+              aria-label={currentOnly ? "Current activity" : undefined}
+            >
               {groupedHistory.map((item, index) => {
+                if (currentOnly && (item.kind === "group" || !isLivePart(item.step.part))) {
+                  return null;
+                }
                 if (item.kind === "step") {
                   const isPhaseHeading =
                     index > 0 &&
@@ -340,12 +384,9 @@ export function WorkSummary({
         </Trace>
       )}
       {latestTodo && stepDetails(latestTodo)}
-      {active && !open && (
-        <div aria-label="Current activity" className="space-y-2">
-          {running.map((step) => stepDetails(step))}
-          {running.length === 0 && (
-            <LoadingIndicator aria-label="Working" className="text-muted-foreground" />
-          )}
+      {active && !open && !hasRunning && (
+        <div aria-label="Current activity">
+          <LoadingIndicator aria-label="Working" className="text-muted-foreground" />
         </div>
       )}
     </div>

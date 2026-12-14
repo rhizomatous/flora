@@ -213,11 +213,17 @@ func equalDays(a, b []int) bool {
 	return true
 }
 
-const runSelect = `SELECT id,automation_id,scheduled_at,status,reason,chat_id,message_id,released,coalesce((SELECT public_id FROM chat_public_ids WHERE chat_id=automation_runs.chat_id),'') FROM automation_runs`
+const runColumns = `id,automation_id,scheduled_at,status,reason,chat_id,message_id,released,
+    coalesce((SELECT public_id FROM chat_public_ids WHERE chat_id=automation_runs.chat_id),'')`
+const runSelect = "SELECT " + runColumns + " FROM automation_runs"
+
+func (r *AutomationRun) scanTargets() []any {
+	return []any{&r.ID, &r.AutomationID, &r.ScheduledAt, &r.Status, &r.Reason, &r.ChatID, &r.MessageID, &r.Released, &r.PublicChatID}
+}
 
 func scanRun(row scanner) (AutomationRun, error) {
 	var r AutomationRun
-	err := row.Scan(&r.ID, &r.AutomationID, &r.ScheduledAt, &r.Status, &r.Reason, &r.ChatID, &r.MessageID, &r.Released, &r.PublicChatID)
+	err := row.Scan(r.scanTargets()...)
 	return r, found(err)
 }
 func (s *Store) AutomationRuns(ctx context.Context, automationID string) ([]AutomationRun, error) {
@@ -357,16 +363,25 @@ func (s *Store) ReleaseAutomationRun(ctx context.Context, runID string) error {
 	return err
 }
 
-func (s *Store) ChatAutomationRuns(ctx context.Context, chatID string) ([]AutomationRun, error) {
-	rows, err := s.db.QueryContext(ctx, runSelect+" WHERE chat_id=? ORDER BY scheduled_at", chatID)
+type ChatAutomationRun struct {
+	AutomationRun
+	AutomationName string `json:"automationName"`
+}
+
+// ChatAutomationRuns labels each prompt with the current name of its linked automation.
+func (s *Store) ChatAutomationRuns(ctx context.Context, chatID string) ([]ChatAutomationRun, error) {
+	const query = `SELECT ` + runColumns + `,
+        (SELECT json_extract(config,'$.name') FROM automations WHERE id=automation_runs.automation_id)
+        FROM automation_runs WHERE chat_id=? ORDER BY scheduled_at`
+	rows, err := s.db.QueryContext(ctx, query, chatID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	result := []AutomationRun{}
+	result := []ChatAutomationRun{}
 	for rows.Next() {
-		r, err := scanRun(rows)
-		if err != nil {
+		var r ChatAutomationRun
+		if err := rows.Scan(append(r.scanTargets(), &r.AutomationName)...); err != nil {
 			return nil, err
 		}
 		result = append(result, r)

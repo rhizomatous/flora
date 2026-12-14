@@ -31,11 +31,12 @@ import { PullRequests } from "./pull-requests-page";
 import { errorMessage, request } from "./request";
 import { settingsSchema, type Settings } from "./settings-schemas";
 import { redeemSetupLink } from "./setup-link";
+import { ShortcutProvider } from "./shortcut-controls";
 import { UsagePage } from "./usage-page";
-import { WelcomeLayout } from "./welcome-layout";
 
 import "./styles.css";
 
+import { WelcomeLayout } from "./welcome-layout";
 import { WorkspaceNavigation } from "./workspace-navigation";
 
 async function openSetupLink() {
@@ -295,7 +296,7 @@ function App() {
   const ContentSurface = conversation ? "div" : PageCanvas;
 
   const layout = (
-    <Layout className="min-h-svh">
+    <Layout keyboardShortcut={false} className="min-h-svh">
       <WorkspaceNavigation
         path={path}
         chats={notifications.chats}
@@ -372,7 +373,11 @@ function App() {
       </SidebarInset>
     </Layout>
   );
-  return <FolderProvider enabled={ready}>{layout}</FolderProvider>;
+  return (
+    <FolderProvider enabled={ready}>
+      <ShortcutProvider>{layout}</ShortcutProvider>
+    </FolderProvider>
+  );
 }
 
 const root = document.querySelector("#root");

@@ -69,11 +69,11 @@ test("create, edit, pause, and run an automation in a dedicated chat", async ({ 
   await expect(page.getByRole("region", { name: "Run history", exact: true }).getByRole("link", { name: "Open chat", exact: true })).toHaveCount(1);
   const firstLink = await page.getByRole("region", { name: "Run history", exact: true }).getByRole("link", { name: "Open chat", exact: true }).getAttribute("href");
   await startedToast.getByRole("button", { name: "Open chat", exact: true }).click();
-  await expect(page.getByRole("link", { name: "Automation run", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Open automation: Weekly dependency check", exact: true })).toBeVisible();
   await page.getByRole("radio", { name: /^Yes/ }).click();
   await page.getByRole("button", { name: "Answer and continue", exact: true }).click();
   await page.getByText("Saved response 1", { exact: true }).waitFor();
-  await page.getByRole("link", { name: "Automation run", exact: true }).click();
+  await page.getByRole("link", { name: "Open automation: Weekly dependency check", exact: true }).click();
   await expect(page.getByText("completed", { exact: true })).toBeVisible({ timeout: 15000 });
   await page.getByRole("button", { name: "Run now", exact: true }).click();
   await expect(page.getByRole("region", { name: "Run history", exact: true }).getByRole("link", { name: "Open chat", exact: true })).toHaveCount(2);

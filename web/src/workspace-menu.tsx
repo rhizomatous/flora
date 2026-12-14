@@ -7,6 +7,8 @@ import {
   DropdownMenuTrigger,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuCheckboxItem,
+  CommandIcon,
   DropdownMenuSeparator,
   Link2Icon,
   GearIcon,
@@ -17,7 +19,10 @@ import {
   SparklesIcon,
 } from "@flora/florets";
 
+import { useLetterShortcuts } from "./shortcuts";
+
 export function WorkspaceMenu({ busy, onLogout }: { busy: boolean; onLogout: () => void }) {
+  const { enabled, change } = useLetterShortcuts();
   const navigated = useRef(false);
   return (
     <DropdownMenu modal={false}>
@@ -119,6 +124,10 @@ export function WorkspaceMenu({ busy, onLogout }: { busy: boolean; onLogout: () 
             navigated.current = window.location.hash !== "#usage";
           }}
         />
+        <DropdownMenuCheckboxItem checked={enabled} onCheckedChange={change}>
+          <CommandIcon />
+          Letter shortcuts
+        </DropdownMenuCheckboxItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" disabled={busy} onClick={onLogout}>
           <ExitIcon aria-hidden="true" />

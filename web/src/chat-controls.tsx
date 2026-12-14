@@ -44,7 +44,7 @@ export function ChatTitle({
     <Button
       variant={tabbed && active ? "secondary" : "ghost"}
       size="sm"
-      className={`chat-title inline-flex max-w-full min-w-0 shrink items-center text-sm font-normal tracking-normal text-foreground! ${tabbed ? "px-2" : "px-0 hover:bg-transparent"}`}
+      className="chat-title inline-flex max-w-full min-w-0 shrink items-center px-2 text-sm font-normal tracking-normal text-foreground! hover:bg-control-hover aria-expanded:bg-control-hover"
       aria-label={title}
     >
       <span className="truncate">{title}</span>
@@ -56,7 +56,16 @@ export function ChatTitle({
       title={title}
       pulls={pulls}
       trigger={
-        tabbed ? <TabsTrigger value="chat" variant="control" render={titleButton} /> : titleButton
+        tabbed ? (
+          <TabsTrigger
+            value="chat"
+            data-workspace-view="chat"
+            variant="control"
+            render={titleButton}
+          />
+        ) : (
+          titleButton
+        )
       }
     />
   );

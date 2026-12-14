@@ -115,7 +115,13 @@ test("switches views, returns to the composer, and opens pull requests and autom
   await expect(editor).toBeFocused();
   await expect(editor).toHaveText("Keep my draft");
   await choose("browse files");
-  await expect(page.getByRole("tab", { name: "Files", selected: true })).toBeFocused();
+  const files = page.getByRole("tab", { name: "Files", selected: true });
+  await expect(files).toBeFocused();
+  await page.keyboard.press("ControlOrMeta+p");
+  const fileSearch = page.getByRole("textbox", { name: "Search workspace files" });
+  await expect(fileSearch).toBeFocused();
+  await fileSearch.press("Escape");
+  await expect(files).toBeFocused();
   await page.setViewportSize({ width: 375, height: 744 });
   await page.getByRole("button", { name: "Menu", exact: true }).click();
   await page.getByRole("button", { name: "Command palette", exact: true }).click();

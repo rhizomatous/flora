@@ -163,7 +163,9 @@ export class PreviewAutomations {
     }
   }
   forChat(chatID: string) {
-    return this.runs.filter((run) => run.chatID === chatID);
+    return this.runs
+      .filter((run) => run.chatID === chatID)
+      .map((run) => ({ ...run, automationName: this.items.get(run.automationID)?.name }));
   }
   private history(id: string) {
     return this.runs.filter((run) => run.automationID === id).toReversed();
