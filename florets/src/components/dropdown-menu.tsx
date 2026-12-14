@@ -5,6 +5,7 @@ import { CheckIcon, CaretRightIcon } from "@phosphor-icons/react";
 import { createContext, useContext, useRef, type ComponentProps, type ReactNode } from "react";
 
 import { cn } from "../lib/utils";
+import { useDirection } from "./direction";
 import { Kbd } from "./kbd";
 
 type PaletteOptions = {
@@ -88,6 +89,9 @@ function PaletteCategories({ palette, focus }: { palette: PaletteOptions; focus:
       aria-label="Category"
       className="no-scrollbar flex shrink-0 gap-0.5 overflow-x-auto p-1.5"
     >
+      <span role="status" className="sr-only">
+        {palette.current} category selected
+      </span>
       {palette.categories.map((name) => (
         <button
           type="button"
@@ -127,6 +131,7 @@ function DropdownMenuContent({
   Pick<MenuPrimitive.Positioner.Props, "align" | "alignOffset" | "side" | "sideOffset">) {
   const search = useContext(SearchContext);
   const palette = search?.palette;
+  const direction = useDirection();
   const input = useRef<HTMLInputElement>(null);
   return (
     <MenuPrimitive.Portal>
@@ -166,7 +171,7 @@ function DropdownMenuContent({
                   onKeyDownCapture={(event) => {
                     if (
                       !palette ||
-                      event.key !== "Tab" ||
+                      event.defaultPrevented ||
                       event.altKey ||
                       event.ctrlKey ||
                       event.metaKey ||
@@ -174,16 +179,28 @@ function DropdownMenuContent({
                     ) {
                       return;
                     }
+                    // Leave caret movement and text selection to the search field, even at its edges.
+                    const tab = event.key === "Tab";
+                    const arrow = event.key === "ArrowLeft" || event.key === "ArrowRight";
+                    if (!tab && (!arrow || event.shiftKey || event.currentTarget.value !== "")) {
+                      return;
+                    }
+
                     event.preventDefault();
                     event.stopPropagation();
                     const { categories, current, onChange } = palette;
-                    const index = categories.indexOf(current) + (event.shiftKey ? -1 : 1);
+                    const backward = tab
+                      ? event.shiftKey
+                      : event.key === (direction === "rtl" ? "ArrowRight" : "ArrowLeft");
+                    const index = categories.indexOf(current) + (backward ? -1 : 1);
                     const next = categories[(index + categories.length) % categories.length];
                     if (next !== undefined) onChange(next);
                   }}
                   aria-label={search.label ?? "Search"}
                   aria-description={
-                    palette ? `${palette.current}. Tab to change category.` : undefined
+                    palette
+                      ? "Change category with Tab or, when search is empty, the left and right arrows."
+                      : undefined
                   }
                   placeholder={search.placeholder ?? "Search"}
                   className="h-8 w-full rounded-none border-0 bg-transparent text-[13px] outline-none placeholder:text-muted-foreground"
@@ -221,7 +238,15 @@ function DropdownMenuContent({
                     <Kbd>↓</Kbd> Navigate
                   </span>
                   <span className="flex items-center gap-1">
-                    <Kbd>Tab</Kbd> Category
+                    {search.query === "" ? (
+                      <>
+                        <Kbd>←</Kbd>
+                        <Kbd>→</Kbd>
+                      </>
+                    ) : (
+                      <Kbd>Tab</Kbd>
+                    )}
+                    Category
                   </span>
                   <span className="flex items-center gap-1">
                     <Kbd>↵</Kbd> Select

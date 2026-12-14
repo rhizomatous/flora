@@ -17,7 +17,31 @@ for (const width of [1280, 360]) {
       results.getByRole("group", { name: "Recent chats" }).getByRole("menuitem"),
     ).toHaveCount(3);
     await expect(results.getByRole("menuitem", { name: "Next unread chat" })).toBeDisabled();
+    const categories = page.getByRole("group", { name: "Category", exact: true });
+    const status = categories.getByRole("status");
+    await search.press("ArrowLeft");
+    await expect(
+      categories.getByRole("button", { name: "Settings", pressed: true }),
+    ).toBeInViewport();
+    await expect(status).toHaveText("Settings category selected");
+    await expect(results.getByRole("menuitem", { name: "Security" })).toBeVisible();
+    await search.press("ArrowRight");
+    await expect(categories.getByRole("button", { name: "All", pressed: true })).toBeInViewport();
+    await expect(search).toBeFocused();
+    await search.press("Shift+ArrowRight");
+    await search.dispatchEvent("keydown", { key: "ArrowRight", isComposing: true });
+    await expect(status).toHaveText("All category selected");
+    await search.fill("abc");
+    await search.press("ArrowRight");
+    await search.press("ArrowLeft");
+    await search.press("Shift+ArrowLeft");
+    await search.press("x");
+    await expect(search).toHaveValue("axc");
+    await search.press("Home");
+    await search.press("ArrowLeft");
+    await expect(status).toHaveText("All category selected");
     await search.press("Tab");
+    await expect(search).toHaveValue("axc");
     await expect(
       page.getByRole("button", { name: "Chats", exact: true, pressed: true }),
     ).toBeVisible();
