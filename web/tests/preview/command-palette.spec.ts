@@ -77,9 +77,19 @@ for (const width of [1280, 360]) {
     await search.press("Enter");
     await expect(page).toHaveURL(`/#chats/${id}`);
     await expect(search).toHaveCount(0);
-    await expect(
-      page.getByRole("heading", { name: "Fix duplicate notes between pages", exact: true }),
-    ).toBeFocused();
+    const heading = page.getByRole("heading", {
+      name: "Fix duplicate notes between pages",
+      exact: true,
+    });
+    if (width < 768) {
+      // The sheet can move focus from the heading to its title button as it unmounts.
+      await expect(page.locator('[data-sidebar="sidebar"][data-mobile]')).toHaveCount(0);
+      await expect
+        .poll(() => heading.evaluate((node) => node.contains(document.activeElement)))
+        .toBe(true);
+    } else {
+      await expect(heading).toBeFocused();
+    }
   });
 }
 
