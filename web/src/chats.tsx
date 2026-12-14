@@ -523,7 +523,7 @@ export function Chats({
                     <PageBreadcrumbs parents={titleParents}>
                       <TabsList
                         aria-label="Chat views"
-                        className="chat-view-tabs h-auto! min-w-0 shrink justify-start gap-1 bg-transparent p-0 [&_.chat-title]:max-w-56 [&_.chat-title]:shrink-0"
+                        className="chat-view-tabs h-auto! min-w-0 shrink justify-start gap-1 bg-transparent p-0"
                       >
                         <ChatTitle
                           title={title()}

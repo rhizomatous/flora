@@ -51,6 +51,14 @@
   overflow-y: hidden;
   scrollbar-width: none;
 }
+/* Size the tab to its label. The width caps the automatic minimum so long
+   titles can shrink before the row scrolls and short titles stay compact. */
+.chat-view-tabs .chat-title {
+  flex-basis: content;
+  width: min(100%, 6.5rem);
+  min-width: auto;
+  max-width: 14rem;
+}
 .chat-view-tabs [role="tab"] {
   font-size: var(--text-sm);
   font-weight: 400;
@@ -246,7 +254,7 @@ details[open] > .overview-section-heading .overview-section-caret {
   }
 }
 .chat-view-tabs:has(.workspace-tab) {
-  padding-inline: 4px;
+  padding-inline-end: 4px;
   scroll-padding-inline: 4px;
 }
 @media (hover: hover) and (pointer: fine) {
