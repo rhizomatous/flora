@@ -120,13 +120,22 @@ function TraceCollapsibleTrigger({
 function TraceCollapsibleContent({
   className,
   children,
+  showWhenClosed = false,
   ...props
-}: Omit<ComponentProps<typeof CollapsibleContent>, "render">) {
+}: Omit<ComponentProps<typeof CollapsibleContent>, "render"> & {
+  /** Keep the panel visible when the caller renders a subset of rows while closed. */
+  showWhenClosed?: boolean;
+}) {
   return (
     <CollapsibleContent
       data-slot="trace-collapsible-content"
-      className="min-w-0 overflow-hidden duration-200 [--accordion-panel-height:var(--collapsible-panel-height)] data-open:animate-accordion-down data-closed:animate-accordion-up"
+      className={cn(
+        "min-w-0 overflow-hidden duration-200 [--accordion-panel-height:var(--collapsible-panel-height)] data-open:animate-accordion-down data-closed:animate-accordion-up",
+        // Keep visible rows at their natural height without restarting the animation when they finish.
+        showWhenClosed && "min-h-max",
+      )}
       {...props}
+      {...(showWhenClosed && { keepMounted: true, hidden: false })}
     >
       <div
         data-slot="trace-collapsible-content-inner"

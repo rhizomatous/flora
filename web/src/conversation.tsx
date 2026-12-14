@@ -1,5 +1,5 @@
 /* oxlint-disable import/max-dependencies -- Transcript rendering composes messages, tool details, todo lists, and linked chat activity. */
-import { lazy, Suspense, useRef, useState } from "react";
+import { lazy, Suspense, useState } from "react";
 
 import {
   Alert,
@@ -206,7 +206,6 @@ export function WorkSummary({
 }) {
   const [open, setOpen] = useState(false);
   const [expandedSteps, setExpandedSteps] = useState<Map<string, boolean>>(() => new Map());
-  const root = useRef<HTMLDivElement>(null);
   const latestTodo = steps.find((step) => step.todo?.latest === true);
   const history = steps.filter((step) => step !== latestTodo);
   const groupedHistory = groupWorkHistory(history);
@@ -217,14 +216,6 @@ export function WorkSummary({
       (step.todo?.latest === true && hasUnfinishedTodos(step.todo.items));
     function onExpandedChange(nextOpen: boolean) {
       setExpandedSteps((current) => new Map(current).set(expansionKey, nextOpen));
-      if (nextOpen && active && !open && step.todo?.latest !== true) {
-        setOpen(true);
-        requestAnimationFrame(() => {
-          root.current
-            ?.querySelector<HTMLButtonElement>(`[data-step-id="${CSS.escape(step.id)}"] button`)
-            ?.focus();
-        });
-      }
     }
     return (
       <div key={step.id} data-step-id={step.id}>
@@ -255,14 +246,15 @@ export function WorkSummary({
     (item) => item.kind === "group" || item.step.part.type !== "reasoning",
   ).length;
   const stepCount = actionCount > 0 ? actionCount : groupedHistory.length;
-  const running = history.filter((step) => isLivePart(step.part));
+  const hasRunning = active && history.some((step) => isLivePart(step.part));
+  const currentOnly = hasRunning && !open;
   const elapsed = timing
     ? formatDuration(Math.max(0, (timing.end ?? now) - timing.start))
     : undefined;
   let title = elapsed === undefined ? "Work details" : `Worked for ${elapsed}`;
   if (active) title = elapsed === undefined ? "Working" : `Working for ${elapsed}`;
   return (
-    <div ref={root} data-slot="work-summary" className="space-y-2">
+    <div data-slot="work-summary" className="space-y-2">
       {groupedHistory.length > 0 && (
         <Trace>
           <TraceCollapsible open={open} onOpenChange={setOpen}>
@@ -287,8 +279,15 @@ export function WorkSummary({
                 </TraceDescription>
               </TraceLine>
             </TraceCollapsibleTrigger>
-            <TraceCollapsibleContent className="space-y-2">
+            <TraceCollapsibleContent
+              className="space-y-2"
+              showWhenClosed={hasRunning}
+              aria-label={currentOnly ? "Current activity" : undefined}
+            >
               {groupedHistory.map((item, index) => {
+                if (currentOnly && (item.kind === "group" || !isLivePart(item.step.part))) {
+                  return null;
+                }
                 if (item.kind === "step") {
                   const isPhaseHeading =
                     index > 0 &&
@@ -340,12 +339,9 @@ export function WorkSummary({
         </Trace>
       )}
       {latestTodo && stepDetails(latestTodo)}
-      {active && !open && (
-        <div aria-label="Current activity" className="space-y-2">
-          {running.map((step) => stepDetails(step))}
-          {running.length === 0 && (
-            <LoadingIndicator aria-label="Working" className="text-muted-foreground" />
-          )}
+      {active && !open && !hasRunning && (
+        <div aria-label="Current activity">
+          <LoadingIndicator aria-label="Working" className="text-muted-foreground" />
         </div>
       )}
     </div>
