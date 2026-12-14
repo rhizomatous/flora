@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 
 import {
   Dialog,
@@ -60,13 +60,11 @@ function ReferenceContent({
 }) {
   const { enabled, change } = useShortcutSettings();
   const [query, setQuery] = useState("");
-  const search = useRef<HTMLInputElement>(null);
   const filtered = filterShortcuts(query);
   const ordered = [activeGroup, ...groups.filter((group) => group !== activeGroup)];
   return (
     <DialogContent
       className="flex h-[min(708px,calc(100dvh-2rem))] w-[min(720px,calc(100vw-2rem))] flex-col gap-0 overflow-hidden p-0 shadow-2xl sm:h-[min(480px,calc(100dvh-2rem))] sm:max-w-none"
-      initialFocus={search}
       finalFocus={() =>
         returnTo?.isConnected === true && returnTo !== document.body
           ? returnTo
@@ -85,7 +83,6 @@ function ReferenceContent({
           />
           <Input
             type="search"
-            ref={search}
             className="h-9 pl-9"
             value={query}
             aria-label="Search shortcuts"

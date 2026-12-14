@@ -20,7 +20,7 @@ import { useChatPanelState, workspaceFileView } from "./chat-panel-state";
 import type { PullSummary } from "./pull-schemas";
 import { ShellMenuItems } from "./shells";
 import { ShortcutHint } from "./shortcut-controls";
-import { shortcuts } from "./shortcuts";
+import { shortcuts, useShortcutSettings, ariaShortcut, type Binding } from "./shortcuts";
 import { SubagentPaneContext, subagentLabel, subagentStatus, useSubagents } from "./subagent-state";
 
 type Destination = {
@@ -29,6 +29,7 @@ type Destination = {
   group: string;
   icon: ReactNode;
   current: boolean;
+  binding?: Binding;
   detail?: string | undefined;
   status?: string;
   disabled?: boolean;
@@ -61,6 +62,7 @@ export function ChatViewMenu({
   const focusPane = useRef<"main" | "side" | null>(null);
   const [state, update] = useChatPanelState(chatID ?? "");
   const pane = useContext(SubagentPaneContext);
+  const { enabled } = useShortcutSettings();
   const { agents, open: openAgent } = useSubagents();
   const search = query.trim().toLocaleLowerCase();
   const matches = (text: string) =>
@@ -83,6 +85,7 @@ export function ChatViewMenu({
       group: "Views",
       icon: <GitBranchIcon />,
       current: diffsOpen,
+      ...(enabled && pane === "main" && !diffsOpen && { binding: shortcuts.diffs.binding }),
       select: () => {
         onDiffsChange(true);
       },
@@ -213,6 +216,7 @@ export function ChatViewMenu({
                 <DropdownMenuItem
                   key={view.id}
                   value={view.id}
+                  aria-keyshortcuts={view.binding ? ariaShortcut(view.binding) : undefined}
                   aria-label={`${view.title}${view.detail === undefined || view.detail === "" ? "" : ` ${view.detail}`}${view.disabled === true ? " Unavailable" : ""}`}
                   className="min-h-7 py-1 [&>svg:last-child]:hidden"
                   data-checked={view.current}
@@ -239,9 +243,7 @@ export function ChatViewMenu({
                       </span>
                     )}
                   </span>
-                  {pane === "main" && view.id === "diffs" && !view.current && (
-                    <ShortcutHint binding={shortcuts.diffs.binding} />
-                  )}
+                  {view.binding && <ShortcutHint binding={view.binding} />}
                   {(view.current || "status" in view) && (
                     <span className="shrink-0 text-xs text-muted-foreground">
                       {view.current && view.disabled !== true ? "Current view" : view.status}

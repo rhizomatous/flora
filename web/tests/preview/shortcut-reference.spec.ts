@@ -10,7 +10,7 @@ test("the shortcut reference searches actions, key sequences and platform modifi
   const search = dialog.getByRole("searchbox", { name: "Search shortcuts" });
   await trigger.dispatchEvent("keydown", { key: "?", shiftKey: true, isComposing: true });
   await expect(dialog).toHaveCount(0);
-  await trigger.press("Shift+?");
+  await trigger.press("Shift+Slash");
   await expect(search).toBeFocused();
   await expect(dialog.getByRole("heading", { level: 3 })).toHaveText([
     "Chat navigation",
