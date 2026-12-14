@@ -1,6 +1,6 @@
 import { createContext, useContext } from "react";
 
-import { useChatPanelState } from "./chat-panel-state";
+import { useChatPanelState, type ChatPanelState } from "./chat-panel-state";
 import type { Part, Subagent } from "./chat-schemas";
 
 export const SubagentPaneContext = createContext<"main" | "side">("main");
@@ -22,6 +22,14 @@ export function subagentStatus(agent: Subagent) {
     unknown: "Status unknown",
   }[agent.status];
 }
+export function openMainSubagent(state: ChatPanelState, id: string) {
+  return {
+    mainView: `subagent:${id}`,
+    mainSubagentTabs: [...new Set([...state.mainSubagentTabs, id])],
+    open: state.open && !window.matchMedia("(max-width: 900px)").matches,
+  };
+}
+
 export function useSubagents() {
   const context = useContext(SubagentsContext);
   const pane = useContext(SubagentPaneContext);
@@ -32,10 +40,7 @@ export function useSubagents() {
       if (pane === "side") {
         update({ view: `subagent:${id}`, subagentTabs: [...new Set([...state.subagentTabs, id])] });
       } else {
-        update({
-          mainView: `subagent:${id}`,
-          mainSubagentTabs: [...new Set([...state.mainSubagentTabs, id])],
-        });
+        update(openMainSubagent(state, id));
       }
     },
   };

@@ -57,15 +57,21 @@ export function Sidebar({
   const mobileToggle = useRef<HTMLButtonElement>(null);
   const openedPath = useRef<string | undefined>(undefined);
   const skipToContent = useRef(false);
-  const paletteTarget = useRef<string | null>(null);
+  const navigationTarget = useRef<string | null>(null);
   useEffect(() => {
     if (openMobile && openedPath.current === undefined) openedPath.current = path;
   }, [openMobile, path]);
   const [retry, setRetry] = useState(0);
   const expire = useEffectEvent(onExpired);
   useEffect(() => {
+    if (
+      openedPath.current !== undefined &&
+      new URLSearchParams(path.split("?")[1]).has("subagent")
+    ) {
+      navigationTarget.current =
+        '.chat-main-pane .chat-subagent-tab [role="tab"][aria-selected="true"]';
+    }
     setOpenMobile(false);
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Route changes also dismiss navigation opened from the footer.
   }, [path, setOpenMobile]);
   useEffect(() => {
     let active = true;
@@ -102,7 +108,7 @@ export function Sidebar({
       onExpired={onExpired}
       focusView={(selector) => {
         if (openMobile) {
-          paletteTarget.current = selector;
+          navigationTarget.current = selector;
           setOpenMobile(false);
         } else {
           requestAnimationFrame(() => {
@@ -137,8 +143,8 @@ export function Sidebar({
           const navigated = skipToContent.current || openedPath.current !== path;
           skipToContent.current = false;
           openedPath.current = undefined;
-          const selector = paletteTarget.current;
-          paletteTarget.current = null;
+          const selector = navigationTarget.current;
+          navigationTarget.current = null;
           if (selector !== null) {
             const target = document.querySelector<HTMLElement>(selector);
             if (target) return target;

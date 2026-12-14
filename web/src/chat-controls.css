@@ -9,6 +9,8 @@
 
 .chat-summary-card {
   width: 288px;
+  max-height: min(var(--available-height), calc(100dvh - 24px));
+  overflow-y: auto;
   max-width: calc(100vw - 24px);
   padding: 12px;
   font-size: 13px;
