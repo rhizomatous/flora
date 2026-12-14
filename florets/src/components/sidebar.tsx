@@ -10,8 +10,8 @@
 
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
+import { SidebarSimpleIcon } from "@phosphor-icons/react";
 import { cva, type VariantProps } from "class-variance-authority";
-import { PanelLeftIcon } from "lucide-react";
 import {
   type CSSProperties,
   type ComponentProps,
@@ -280,7 +280,7 @@ function SidebarTrigger({ className, onClick, ...props }: ComponentProps<typeof 
       }}
       {...props}
     >
-      <PanelLeftIcon className="florets-rtl-flip" />
+      <SidebarSimpleIcon className="florets-rtl-flip" />
       <span className="sr-only">Toggle Sidebar</span>
     </Button>
   );

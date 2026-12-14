@@ -1,7 +1,7 @@
 "use client";
 
+import { CheckIcon } from "@phosphor-icons/react";
 import { Command as CommandPrimitive } from "cmdk";
-import { CheckIcon } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 
 import { cn } from "../lib/utils";

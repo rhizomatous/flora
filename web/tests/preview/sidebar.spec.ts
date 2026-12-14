@@ -121,6 +121,25 @@ test("mobile sidebar focuses its toggle and keeps the skip link keyboard accessi
     .toBe(true);
 });
 
+test("desktop sidebar actions line up across the header, chat list, and footer", async ({
+  page,
+}) => {
+  await page.goto("/#chats/new");
+  await page.getByRole("button", { name: "Hide controls", exact: true }).click();
+
+  async function iconCenter(name: string) {
+    const icon = page.getByRole("button", { name, exact: true }).locator("svg").last();
+    const bounds = await icon.boundingBox();
+    if (!bounds) throw new Error(`Missing icon for ${name}`);
+    return bounds.x + bounds.width / 2;
+  }
+
+  const right = await iconCenter("Chat list options");
+  expect(await iconCenter("Menu")).toBe(right);
+  expect(await iconCenter("Workspace menu")).toBe(right);
+  expect(await iconCenter("Search sidebar chats")).toBe(await iconCenter("Search chats"));
+});
+
 test("one desktop toggle moves between sidebar and page without losing focus", async ({ page }) => {
   await page.goto(`/#chats/${await publicChatID(page, "pagination")}`);
   await page.getByRole("button", { name: "Hide controls", exact: true }).click();

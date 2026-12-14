@@ -51,7 +51,7 @@
   transition: transform var(--sidebar-motion-duration) var(--sidebar-motion-easing);
 }
 .sidebar-floating-toggle[data-expanded="true"] {
-  transform: translateX(calc(var(--sidebar-width) - 42px));
+  transform: translateX(calc(var(--sidebar-width) - 8px - 100%));
 }
 .sidebar-floating-connection {
   position: fixed;

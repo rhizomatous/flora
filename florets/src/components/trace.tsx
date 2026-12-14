@@ -1,4 +1,4 @@
-import { ChevronRightIcon } from "lucide-react";
+import { CaretRightIcon } from "@phosphor-icons/react";
 import type { ComponentProps } from "react";
 
 import { cn } from "../lib/utils";
@@ -111,7 +111,7 @@ function TraceCollapsibleTrigger({
     >
       {children}
       <TraceIcon className="transition-transform group-aria-expanded/trace-collapsible-trigger:rotate-90">
-        <ChevronRightIcon />
+        <CaretRightIcon />
       </TraceIcon>
     </CollapsibleTrigger>
   );

@@ -1,6 +1,6 @@
 "use client";
+import { ArrowDownIcon } from "@phosphor-icons/react";
 import { MessageScroller as MessageScrollerPrimitive } from "@shadcn/react/message-scroller";
-import { ArrowDownIcon } from "lucide-react";
 import type { ComponentProps } from "react";
 
 import { cn } from "../lib/utils";

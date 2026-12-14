@@ -1,7 +1,7 @@
 "use client";
 
 import { ContextMenu as ContextMenuPrimitive } from "@base-ui/react/context-menu";
-import { CheckIcon, ChevronRightIcon } from "lucide-react";
+import { CheckIcon, CaretRightIcon } from "@phosphor-icons/react";
 import type { ComponentProps } from "react";
 
 import { cn } from "../lib/utils";
@@ -125,7 +125,7 @@ function ContextMenuSubTrigger({
       {...props}
     >
       {children}
-      <ChevronRightIcon className="florets-rtl-flip ml-auto" />
+      <CaretRightIcon className="florets-rtl-flip ml-auto" />
     </ContextMenuPrimitive.SubmenuTrigger>
   );
 }

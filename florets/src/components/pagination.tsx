@@ -1,5 +1,5 @@
 // oxlint-disable typescript/strict-boolean-expressions -- The upstream component uses truthiness for optional props and React children.
-import { ChevronLeftIcon, ChevronRightIcon, MoreHorizontalIcon } from "lucide-react";
+import { CaretLeftIcon, CaretRightIcon, DotsThreeIcon } from "@phosphor-icons/react";
 import type { ComponentProps } from "react";
 
 import { cn } from "../lib/utils";
@@ -68,7 +68,7 @@ function PaginationPrevious({
       className={cn("pl-1.5!", className)}
       {...props}
     >
-      <ChevronLeftIcon data-icon="inline-start" className="florets-rtl-flip" />
+      <CaretLeftIcon data-icon="inline-start" className="florets-rtl-flip" />
       <span className="hidden sm:block">{text}</span>
     </PaginationLink>
   );
@@ -87,7 +87,7 @@ function PaginationNext({
       {...props}
     >
       <span className="hidden sm:block">{text}</span>
-      <ChevronRightIcon data-icon="inline-end" className="florets-rtl-flip" />
+      <CaretRightIcon data-icon="inline-end" className="florets-rtl-flip" />
     </PaginationLink>
   );
 }
@@ -103,7 +103,7 @@ function PaginationEllipsis({ className, ...props }: ComponentProps<"span">) {
       )}
       {...props}
     >
-      <MoreHorizontalIcon />
+      <DotsThreeIcon />
       <span className="sr-only">More pages</span>
     </span>
   );
