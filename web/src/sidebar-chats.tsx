@@ -17,9 +17,6 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
-  HoverCard,
-  HoverCardTrigger,
-  HoverCardContent,
 } from "@flora/florets";
 
 import { FolderActions } from "./chat-folders";
@@ -55,83 +52,70 @@ function ChatRow({
   details: boolean;
 }) {
   const status = chatStatus(chat, seen);
-  const [summaryOpen, setSummaryOpen] = useState(false);
   return (
     <li
       className="florets-navigation-row"
       data-active={path.split("?")[0] === `chats/${chat.PublicID}` || undefined}
     >
-      <HoverCard open={summaryOpen} onOpenChange={setSummaryOpen}>
-        <HoverCardTrigger
-          delay={500}
-          render={
-            <a
-              href={`#chats/${chat.PublicID}`}
-              aria-current={path.split("?")[0] === `chats/${chat.PublicID}` ? "page" : undefined}
-              className="florets-navigation-link"
-              aria-label={
-                details
-                  ? undefined
-                  : `${chat.Title || "Chat"}, ${status.label}${seen ? "" : ", unread activity"}`
-              }
-              onClick={() => {
-                setSummaryOpen(false);
-                close();
-              }}
-              onFocus={() => {
-                setSummaryOpen(true);
-              }}
-            >
-              {details && (
+      <ChatSummary
+        chat={chat}
+        title={chat.Title || "Chat"}
+        pulls={chat.pulls}
+        now={now}
+        sidebar
+        trigger={
+          <a
+            href={`#chats/${chat.PublicID}`}
+            aria-current={path.split("?")[0] === `chats/${chat.PublicID}` ? "page" : undefined}
+            className="florets-navigation-link"
+            aria-label={
+              details
+                ? undefined
+                : `${chat.Title || "Chat"}, ${status.label}${seen ? "" : ", unread activity"}`
+            }
+            onClick={close}
+          >
+            {details && (
+              <span
+                className="florets-navigation-icon sidebar-status"
+                aria-hidden="true"
+                data-tone={status.tone}
+                data-filled={status.filled || undefined}
+                data-pulse={status.pulse || undefined}
+              >
+                <span />
+              </span>
+            )}
+            <span className="min-w-0 flex-1">
+              <span className="flex min-w-0 items-center gap-2">
                 <span
-                  className="florets-navigation-icon sidebar-status"
-                  aria-hidden="true"
-                  data-tone={status.tone}
-                  data-filled={status.filled || undefined}
-                  data-pulse={status.pulse || undefined}
+                  className={`florets-navigation-title${!details && !seen ? " text-foreground" : ""}`}
                 >
-                  <span />
+                  {chat.Title || "Chat"}
+                </span>
+                {details && <UnreadDot seen={seen} />}
+              </span>
+              {details && (
+                <span className="florets-navigation-meta flex! flex-wrap items-center gap-x-2">
+                  <span className="shrink-0">{chat.PublicID}</span>
+                  {projectName !== undefined && (
+                    <span className="max-w-28 truncate">{projectName}</span>
+                  )}
+                  <span>{status.label}</span>
+                  <PullCount pulls={chat.pulls?.items ?? []} />
                 </span>
               )}
-              <span className="min-w-0 flex-1">
-                <span className="flex min-w-0 items-center gap-2">
-                  <span
-                    className={`florets-navigation-title${!details && !seen ? " text-foreground" : ""}`}
-                  >
-                    {chat.Title || "Chat"}
-                  </span>
-                  {details && <UnreadDot seen={seen} />}
-                </span>
-                {details && (
-                  <span className="florets-navigation-meta flex! flex-wrap items-center gap-x-2">
-                    <span className="shrink-0">{chat.PublicID}</span>
-                    {projectName !== undefined && (
-                      <span className="max-w-28 truncate">{projectName}</span>
-                    )}
-                    <span>{status.label}</span>
-                    <PullCount pulls={chat.pulls?.items ?? []} />
-                  </span>
-                )}
-              </span>
-              <time
-                className="florets-navigation-age"
-                dateTime={chat.UpdatedAt}
-                title={new Date(chat.UpdatedAt).toLocaleString()}
-              >
-                {chatAge(chat.UpdatedAt, now)}
-              </time>
-            </a>
-          }
-        />
-        <HoverCardContent
-          side="right"
-          align="start"
-          density="compact"
-          className="sidebar-chat-preview chat-summary-card"
-        >
-          <ChatSummary chat={chat} title={chat.Title || "Chat"} pulls={chat.pulls} now={now} />
-        </HoverCardContent>
-      </HoverCard>
+            </span>
+            <time
+              className="florets-navigation-age"
+              dateTime={chat.UpdatedAt}
+              title={new Date(chat.UpdatedAt).toLocaleString()}
+            >
+              {chatAge(chat.UpdatedAt, now)}
+            </time>
+          </a>
+        }
+      />
       <div className="florets-navigation-actions">
         <ChatOrganizationActions chat={chat} />
       </div>

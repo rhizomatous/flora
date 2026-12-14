@@ -67,7 +67,7 @@ import { QuestionForm } from "./question";
 import { errorMessage, isExpired, request } from "./request";
 import { useMarkViewed } from "./sidebar-status";
 import { SubagentConversation } from "./subagent-conversation";
-import { SubagentsContext, subagentLabel } from "./subagent-state";
+import { SubagentsContext, subagentLabel, openMainSubagent } from "./subagent-state";
 import { buildTranscript } from "./transcript";
 import { text } from "./ui";
 import { WorkspaceTabs, WorkspacePanels } from "./workspace-tabs";
@@ -396,6 +396,22 @@ export function Chats({
   }
 
   const [panelState, updatePanel] = useChatPanelState(id);
+
+  const linkedAgent = new URLSearchParams(path.split("?")[1]).get("subagent") ?? "";
+  const followLink = useEffectEvent((agentID: string) => {
+    updatePanel((state) => openMainSubagent(state, agentID));
+    requestAnimationFrame(() => {
+      document
+        .querySelector<HTMLElement>('.chat-main-pane [role="tab"][aria-selected="true"]')
+        ?.focus();
+    });
+  });
+  useEffect(() => {
+    if (!linkedAgent || detail?.chat.ID !== id || window.location.hash !== `#${path}`) return;
+    // Consume the link once so closing the tab survives refreshes and reloads.
+    window.location.replace(`#chats/${detail.chat.PublicID}`);
+    if (detail.subagents.some((agent) => agent.id === linkedAgent)) followLink(linkedAgent);
+  }, [linkedAgent, detail, id, path]);
 
   if (invalidReference) {
     return (

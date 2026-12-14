@@ -2,9 +2,6 @@ import { useState, type ReactNode } from "react";
 
 import {
   TabsTrigger,
-  HoverCard,
-  HoverCardTrigger,
-  HoverCardContent,
   Button,
   DropdownMenuItem,
   DropdownMenuSeparator,
@@ -43,46 +40,25 @@ export function ChatTitle({
   chat: Chat | undefined;
   pulls: PullSummary | undefined;
 }) {
-  const [open, setOpen] = useState(false);
   const titleButton = (
     <Button
       variant={tabbed && active ? "secondary" : "ghost"}
       size="sm"
       className={`chat-title inline-flex max-w-full min-w-0 shrink items-center text-sm font-normal tracking-normal text-foreground! ${tabbed ? "px-2" : "px-0 hover:bg-transparent"}`}
       aria-label={title}
-      onClick={() => {
-        setOpen(true);
-      }}
-      onFocus={() => {
-        setOpen(true);
-      }}
     >
       <span className="truncate">{title}</span>
     </Button>
   );
   return (
-    <HoverCard
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-      }}
-    >
-      <HoverCardTrigger
-        delay={200}
-        render={
-          tabbed ? <TabsTrigger value="chat" variant="control" render={titleButton} /> : titleButton
-        }
-      />
-      <HoverCardContent
-        align="start"
-        alignOffset={0}
-        density="compact"
-        className="chat-title-card chat-summary-card font-normal"
-        aria-label="Chat summary"
-      >
-        <ChatSummary chat={chat} title={title} pulls={pulls} showPullList={false} />
-      </HoverCardContent>
-    </HoverCard>
+    <ChatSummary
+      chat={chat}
+      title={title}
+      pulls={pulls}
+      trigger={
+        tabbed ? <TabsTrigger value="chat" variant="control" render={titleButton} /> : titleButton
+      }
+    />
   );
 }
 

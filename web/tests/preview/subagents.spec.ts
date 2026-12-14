@@ -133,6 +133,118 @@ test("chat hover cards show saved subagent names and tasks", async ({ page }) =>
   await expect(preview.getByRole("region", { name: "Subagents" })).toHaveCount(0);
 });
 
+test("sidebar links open the saved subagent in its own chat and keep both drafts", async ({
+  page,
+}) => {
+  const parent = await publicChatID(page, "subagents");
+  const other = await publicChatID(page, "completed");
+  await page.clock.install();
+  await page.goto(`/#chats/${parent}`);
+  await page.getByRole("button", { name: "Hide controls", exact: true }).click();
+  const draft = page.getByLabel("Follow-up", { exact: true });
+  await draft.fill("Parent draft");
+  const nav = page.getByRole("navigation", { name: "Main", exact: true });
+  const row = nav.getByRole("link", { name: /Understand the project/ });
+  await expect(row).toHaveAttribute("href", `#chats/${parent}`);
+  const otherRow = nav.getByRole("link", { name: /Review the workspace changes/ });
+  await otherRow.click();
+  await expect(page).toHaveURL(`/#chats/${other}`);
+  await expect(draft).toHaveText("");
+  await draft.fill("Other draft");
+
+  const preview = page.locator(".sidebar-chat-preview");
+  const reliability = preview.getByRole("link", { name: "Review agent reliability" });
+  const ui = preview.getByRole("link", { name: "Review UI and product experience" });
+  await row.hover();
+  await expect(reliability).toHaveAttribute(
+    "href",
+    `#chats/${parent}?subagent=session-review-agent`,
+  );
+  await expect(ui).toHaveAttribute("href", `#chats/${parent}?subagent=session-review-ui`);
+  const bounds = await ui.boundingBox();
+  if (!bounds) throw new Error("Missing subagent link");
+  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2, { steps: 40 });
+  await ui.click();
+  await expect(preview).toBeHidden();
+  await expect(page).toHaveURL(`/#chats/${parent}`);
+  const main = page.locator(".chat-main-pane");
+  await expect(main.getByRole("tab", { name: "Subagent 2" })).toBeFocused();
+  await expect(main.getByText(/Review the chat UI and subagent navigation/)).toBeVisible();
+  await expect(draft).toHaveText("Parent draft");
+
+  await row.hover();
+  await expect(reliability).toBeVisible();
+  await row.focus();
+  await page.keyboard.press("Tab");
+  await expect(reliability).toBeFocused();
+  await page.mouse.move(0, 0);
+  // Wait past the hover close delay while keyboard focus is inside the preview.
+  await page.clock.runFor(600);
+  await expect(reliability).toHaveCSS("outline-style", "solid");
+  await page.keyboard.press("Tab");
+  await expect(ui).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(preview).toBeHidden();
+  await expect(row).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(
+    nav.getByRole("button", { name: "Actions for Understand the project" }),
+  ).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await expect(reliability).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(preview).toBeHidden();
+  await expect(main.getByRole("tab", { name: "Subagent 1" })).toBeFocused();
+  await expect(main.getByText(/Review the agent runtime and transcript persistence/)).toBeVisible();
+  await expect(main.getByRole("tab", { name: "Subagent 2" })).toHaveCount(1);
+  await page.goBack();
+  await expect(page).toHaveURL(`/#chats/${other}`);
+  await expect(draft).toHaveText("Other draft");
+  await row.press("Enter");
+  await expect(main.getByRole("tab", { name: "Subagent 1" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(draft).toHaveText("Parent draft");
+});
+
+test("subagent links work from a fresh page, the header and the narrow sidebar", async ({
+  page,
+}) => {
+  const parent = await publicChatID(page, "subagents");
+  await page.goto(`/#chats/${parent}?subagent=session-review-agent`);
+  await page.getByRole("button", { name: "Hide controls", exact: true }).click();
+  const main = page.locator(".chat-main-pane");
+  await expect(main.getByText(/Review the agent runtime and transcript persistence/)).toBeVisible();
+  await expect(page).toHaveURL(`/#chats/${parent}`);
+  const title = main.getByRole("tab", { name: "Understand the project" });
+  await title.hover();
+  const summary = page.getByLabel("Chat summary", { exact: true });
+  await summary.getByRole("link", { name: "Review UI and product experience" }).click();
+  await expect(summary).toBeHidden();
+  await expect(main.getByRole("tab", { name: "Subagent 2" })).toBeFocused();
+  await expect(main.getByText(/Review the chat UI and subagent navigation/)).toBeVisible();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Open side panel", exact: true }).click();
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
+  const nav = page.getByRole("navigation", { name: "Main", exact: true });
+  await nav.getByRole("link", { name: /Understand the project/ }).focus();
+  await page.keyboard.press("Tab");
+  const preview = page.locator(".sidebar-chat-preview");
+  await expect(preview.getByRole("link", { name: "Review agent reliability" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(nav).toBeHidden();
+  await expect(main.getByRole("tab", { name: "Subagent 1" })).toBeFocused();
+  await expect(main.getByText(/Review the agent runtime and transcript persistence/)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await main.getByRole("button", { name: "Close Subagent 1" }).click();
+  await page.reload();
+  await expect(main.getByRole("tab", { name: "Subagent 2" })).toBeVisible();
+  await expect(main.getByRole("tab", { name: "Subagent 1" })).toHaveCount(0);
+});
+
 test("subagent tabs follow their pane and close like Diffs", async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 1000 });
   await page.goto(`/#chats/${await publicChatID(page, "subagents")}`);
