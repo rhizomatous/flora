@@ -2,12 +2,12 @@
 "use client";
 
 import {
-  CircleCheckIcon,
+  CheckCircleIcon,
   InfoIcon,
-  Loader2Icon,
-  OctagonXIcon,
-  TriangleAlertIcon,
-} from "lucide-react";
+  SpinnerGapIcon,
+  WarningOctagonIcon,
+  WarningIcon,
+} from "@phosphor-icons/react";
 import { useTheme } from "next-themes";
 import { useEffect, useRef, useState } from "react";
 import { Toaster as Sonner, toast, useSonner, type ToasterProps, type ToastT } from "sonner";
@@ -100,11 +100,11 @@ function Toaster({ id, expand = false, duration = 4000, toastOptions, ...props }
         className="toaster group"
         closeButton={false}
         icons={{
-          success: <CircleCheckIcon className="size-4 text-emerald-600 dark:text-emerald-400" />,
+          success: <CheckCircleIcon className="size-4 text-emerald-600 dark:text-emerald-400" />,
           info: <InfoIcon className="size-4" />,
-          warning: <TriangleAlertIcon className="size-4" />,
-          error: <OctagonXIcon className="size-4" />,
-          loading: <Loader2Icon className="size-4 animate-spin" />,
+          warning: <WarningIcon className="size-4" />,
+          error: <WarningOctagonIcon className="size-4" />,
+          loading: <SpinnerGapIcon className="size-4 animate-spin" />,
         }}
         style={customStyle}
         toastOptions={{

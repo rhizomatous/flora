@@ -1,7 +1,7 @@
 "use client";
 
+import { CheckIcon } from "@phosphor-icons/react";
 import { Questionnaire as QuestionnairePrimitive } from "@shadcn/react/questionnaire";
-import { CheckIcon } from "lucide-react";
 import type { ComponentProps } from "react";
 
 import { cn } from "../lib/utils";

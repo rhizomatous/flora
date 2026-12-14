@@ -3,7 +3,7 @@
 // oxlint-disable typescript/strict-boolean-expressions -- The upstream component uses truthiness for optional props and React children.
 "use client";
 
-import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import { CaretDownIcon, CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
 import { type ComponentProps, useEffect, useRef } from "react";
 import { DayPicker, getDefaultClassNames, type DayButton, type Locale } from "react-day-picker";
 
@@ -125,17 +125,17 @@ function Calendar({
         Chevron: ({ className, orientation, ...props }) => {
           if (orientation === "left") {
             return (
-              <ChevronLeftIcon className={cn("florets-rtl-flip size-4", className)} {...props} />
+              <CaretLeftIcon className={cn("florets-rtl-flip size-4", className)} {...props} />
             );
           }
 
           if (orientation === "right") {
             return (
-              <ChevronRightIcon className={cn("florets-rtl-flip size-4", className)} {...props} />
+              <CaretRightIcon className={cn("florets-rtl-flip size-4", className)} {...props} />
             );
           }
 
-          return <ChevronDownIcon className={cn("size-4", className)} {...props} />;
+          return <CaretDownIcon className={cn("size-4", className)} {...props} />;
         },
         DayButton: ({ ...props }) => <CalendarDayButton locale={locale} {...props} />,
         WeekNumber: ({ children, ...props }) => {

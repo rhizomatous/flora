@@ -4,8 +4,8 @@
 // oxlint-disable react/set-state-in-effect -- The initial state is synchronized with the browser or external component API.
 "use client";
 
+import { CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
 import useEmblaCarousel, { type UseEmblaCarouselType } from "embla-carousel-react";
-import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import {
   type ComponentProps,
   type KeyboardEvent,
@@ -196,7 +196,7 @@ function CarouselPrevious({
       onClick={scrollPrev}
       {...props}
     >
-      <ChevronLeftIcon className="florets-rtl-flip" />
+      <CaretLeftIcon className="florets-rtl-flip" />
       <span className="sr-only">Previous slide</span>
     </Button>
   );
@@ -226,7 +226,7 @@ function CarouselNext({
       onClick={scrollNext}
       {...props}
     >
-      <ChevronRightIcon className="florets-rtl-flip" />
+      <CaretRightIcon className="florets-rtl-flip" />
       <span className="sr-only">Next slide</span>
     </Button>
   );

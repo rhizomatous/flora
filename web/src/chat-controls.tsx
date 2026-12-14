@@ -15,7 +15,7 @@ import {
   PopoverDescription,
   GitPullRequestIcon,
   ChevronDownIcon,
-  PanelRightIcon,
+  SidebarSimpleIcon,
   ExternalLinkIcon,
   CopyIcon,
 } from "@flora/florets";
@@ -321,7 +321,7 @@ export function SidePanelToggle({ open, onClick }: { open: boolean; onClick: () 
       aria-expanded={open}
       onClick={onClick}
     >
-      <PanelRightIcon />
+      <SidebarSimpleIcon mirrored />
     </Button>
   );
 }

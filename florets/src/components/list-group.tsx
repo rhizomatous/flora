@@ -1,4 +1,4 @@
-import { ChevronDownIcon } from "lucide-react";
+import { CaretDownIcon } from "@phosphor-icons/react";
 import { useEffect, useRef, type ReactNode } from "react";
 
 /** Groups list items under a native disclosure; children must be list items. */
@@ -36,7 +36,7 @@ export function ListGroup({
           style={actions === undefined ? undefined : { paddingInlineEnd: "3rem" }}
           className="flex min-h-9 cursor-pointer list-none items-center gap-2 rounded-lg bg-muted/60 px-3 py-1.5 text-[13px] font-medium sm:min-h-7 sm:py-1 [&::-webkit-details-marker]:hidden"
         >
-          <ChevronDownIcon
+          <CaretDownIcon
             className="size-3.5 text-muted-foreground group-not-open/list-group:-rotate-90"
             aria-hidden="true"
           />

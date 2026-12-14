@@ -1,6 +1,6 @@
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
-import { ChevronRightIcon, MoreHorizontalIcon } from "lucide-react";
+import { CaretRightIcon, DotsThreeIcon } from "@phosphor-icons/react";
 import type { ComponentProps } from "react";
 
 import { cn } from "../lib/utils";
@@ -72,7 +72,7 @@ function BreadcrumbSeparator({ children, className, ...props }: ComponentProps<"
       className={cn("[&>svg]:size-3.5", className)}
       {...props}
     >
-      {children ?? <ChevronRightIcon className="florets-rtl-flip" />}
+      {children ?? <CaretRightIcon className="florets-rtl-flip" />}
     </li>
   );
 }
@@ -86,7 +86,7 @@ function BreadcrumbEllipsis({ className, ...props }: ComponentProps<"span">) {
       className={cn("flex size-5 items-center justify-center [&>svg]:size-4", className)}
       {...props}
     >
-      <MoreHorizontalIcon />
+      <DotsThreeIcon />
       <span className="sr-only">More</span>
     </span>
   );
