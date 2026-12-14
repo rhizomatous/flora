@@ -862,6 +862,7 @@ function ChatDetail({
   const stopped = chat.Status === "stopped";
   const blocked = detail.continuationBlockedReason !== "";
   const rows = buildTranscript(detail.messages, chat.Status);
+  const runs = new Map(detail.automationRuns.map((run) => [run.messageID, run]));
   const events = pullEvents(detail.messages, pulls?.items ?? []);
   const visibleActivity = rows.some((row) => row.kind === "work" && row.active);
 
@@ -885,23 +886,6 @@ function ChatDetail({
                   messageId={row.id}
                   scrollAnchor={row.kind === "message" && row.message.Role === "user"}
                 >
-                  {detail.automationRuns
-                    .filter((run) => run.messageID === row.id)
-                    .map((run) => (
-                      <div
-                        key={run.id}
-                        className="mb-4 border-b pb-2 text-xs text-muted-foreground"
-                      >
-                        <a
-                          className="underline underline-offset-4"
-                          href={`#automations/${run.automationID}`}
-                        >
-                          Automation run
-                        </a>
-                        {", "}
-                        {new Date(run.scheduledAt).toLocaleString()}
-                      </div>
-                    ))}
                   {row.kind === "work" ? (
                     <WorkSummary
                       steps={row.steps}
@@ -912,6 +896,7 @@ function ChatDetail({
                   ) : (
                     <ConversationMessage
                       message={row.message}
+                      automationRun={runs.get(row.id)}
                       pullEvents={events.get(row.message.ID)}
                     />
                   )}

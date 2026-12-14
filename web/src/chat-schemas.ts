@@ -157,9 +157,11 @@ const preparationSchema = z.object({
 });
 export type Preparation = z.infer<typeof preparationSchema>;
 export const retrySchema = z.object({ accepted: z.literal(true) });
+const chatAutomationRunSchema = automationRunSchema.extend({ automationName: z.string() });
+export type ChatAutomationRun = z.infer<typeof chatAutomationRunSchema>;
 export const detailSchema = z.object({
   preparation: preparationSchema.nullish(),
-  automationRuns: z.array(automationRunSchema).default([]),
+  automationRuns: z.array(chatAutomationRunSchema).default([]),
   usage: usageSchema.optional(),
   contextUsage: contextUsageSchema.optional(),
   chat: chatSchema,
