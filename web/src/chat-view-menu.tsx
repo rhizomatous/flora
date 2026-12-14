@@ -19,6 +19,8 @@ import {
 import { useChatPanelState, workspaceFileView } from "./chat-panel-state";
 import type { PullSummary } from "./pull-schemas";
 import { ShellMenuItems } from "./shells";
+import { ShortcutHint } from "./shortcut-controls";
+import { shortcuts } from "./shortcuts";
 import { SubagentPaneContext, subagentLabel, subagentStatus, useSubagents } from "./subagent-state";
 
 type Destination = {
@@ -237,6 +239,9 @@ export function ChatViewMenu({
                       </span>
                     )}
                   </span>
+                  {pane === "main" && view.id === "diffs" && !view.current && (
+                    <ShortcutHint binding={shortcuts.diffs} />
+                  )}
                   {(view.current || "status" in view) && (
                     <span className="shrink-0 text-xs text-muted-foreground">
                       {view.current && view.disabled !== true ? "Current view" : view.status}
