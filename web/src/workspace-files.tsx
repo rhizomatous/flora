@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useRef, useState, type KeyboardEvent } from "react";
 
 import {
   Button,
@@ -16,6 +16,8 @@ import {
 
 import { openWorkspaceFile, useChatPanelState, workspaceFileView } from "./chat-panel-state";
 import { RuntimeMenu } from "./runtime-controls";
+import { ShortcutHint } from "./shortcut-controls";
+import { shortcuts, ariaShortcut } from "./shortcuts";
 import {
   listingSchema,
   repositoriesSchema,
@@ -201,19 +203,6 @@ export function WorkspaceFiles({
   const input = useRef<HTMLInputElement>(null);
   const url = `chats/${encodeURIComponent(chatID)}/workspace?revision=${revision}`;
   const { data, error } = useWorkspaceResource(repositoriesSchema, url, { active, onExpired });
-  useEffect(() => {
-    if (!active) return;
-    function key(event: globalThis.KeyboardEvent) {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "p") {
-        event.preventDefault();
-        input.current?.focus();
-      }
-    }
-    document.addEventListener("keydown", key);
-    return () => {
-      document.removeEventListener("keydown", key);
-    };
-  }, [active]);
   return (
     <section
       aria-label="Workspace files"
@@ -222,6 +211,8 @@ export function WorkspaceFiles({
       <div className="workspace-search flex min-h-9 shrink-0 items-center gap-2 border-b px-3">
         <SearchIcon className="size-3.5 shrink-0 text-muted-foreground" />
         <Input
+          id="workspace-file-search"
+          aria-keyshortcuts={ariaShortcut(shortcuts.searchFiles)}
           ref={input}
           value={query}
           aria-label="Search workspace files"
@@ -252,9 +243,9 @@ export function WorkspaceFiles({
             <XIcon />
           </Button>
         )}
-        <kbd className="hidden shrink-0 rounded-sm bg-surface-panel px-1 text-xs text-muted-foreground sm:inline">
-          {navigator.userAgent.includes("Mac") ? "⌘ P" : "Ctrl P"}
-        </kbd>
+        <span className="hidden sm:inline">
+          <ShortcutHint binding={shortcuts.searchFiles} compact />
+        </span>
         <Button
           variant="ghost"
           size="icon-sm"

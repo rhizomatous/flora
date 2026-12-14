@@ -1,3 +1,4 @@
+/* oxlint-disable import/max-dependencies -- The palette combines workspace commands with searchable project, chat and automation results. */
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -8,7 +9,6 @@ import {
   DropdownMenuTrigger,
   FlowerMark,
   SidebarMenuButton,
-  Kbd,
   useSidebar,
 } from "@flora/florets";
 
@@ -17,6 +17,9 @@ import type { Chat } from "./chat-schemas";
 import { PaletteResults } from "./palette-results";
 import type { ProjectSummary } from "./project-schemas";
 import { isExpired, request } from "./request";
+import { ShortcutHint } from "./shortcut-controls";
+import { ariaShortcut, modifier, shortcuts, useShortcuts } from "./shortcuts";
+import { useWorkspaceCommands } from "./workspace-commands";
 
 const categories = [
   "All",
@@ -39,12 +42,14 @@ function matches(text: string, query: string) {
 export function CommandPalette({
   path,
   focusView,
+  visibleChats,
   chats,
   projects,
   onExpired,
 }: {
   path: string;
   focusView: (selector: string) => void;
+  visibleChats: Chat[];
   chats: Chat[] | undefined;
   projects: ProjectSummary[];
   onExpired: () => void;
@@ -56,7 +61,7 @@ export function CommandPalette({
   const [automations, setAutomations] = useState<Automation[]>();
   const previous = useRef<HTMLElement | null>(null);
   const { isMobile, openMobile, setOpenMobile } = useSidebar();
-  const modifier = navigator.userAgent.includes("Mac") ? "⌘" : "Ctrl";
+  const commands = useWorkspaceCommands({ path, chats: chats ?? [], visibleChats, focusView });
 
   const expire = useEffectEvent(onExpired);
   function changeOpen(next: boolean) {
@@ -71,39 +76,19 @@ export function CommandPalette({
     setOpen(next);
   }
 
-  const toggle = useEffectEvent(() => {
-    changeOpen(!open);
-  });
-
-  useEffect(() => {
-    function shortcut(event: KeyboardEvent) {
-      if (
-        event.defaultPrevented ||
-        event.isComposing ||
-        event.altKey ||
-        event.shiftKey ||
-        !(event.metaKey || event.ctrlKey) ||
-        event.key.toLowerCase() !== "k"
-      ) {
-        return;
-      }
-      if (
-        !open &&
-        event.target instanceof Element &&
-        event.target.closest(
-          '.xterm, [role="dialog"]:not([data-sidebar]), [role="alertdialog"], [role="menu"], [data-slot="dropdown-menu-content"]',
-        )
-      ) {
-        return;
-      }
-      event.preventDefault();
-      if (!event.repeat) toggle();
-    }
-    window.addEventListener("keydown", shortcut, true);
-    return () => {
-      window.removeEventListener("keydown", shortcut, true);
-    };
-  }, [open]);
+  useShortcuts(
+    [
+      {
+        id: "palette",
+        shortcut: shortcuts.palette,
+        run: () => {
+          changeOpen(!open);
+        },
+      },
+      ...commands.actions,
+    ],
+    open,
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -152,7 +137,7 @@ export function CommandPalette({
       }}
     >
       <DropdownMenuTrigger
-        aria-keyshortcuts="Meta+K Control+K"
+        aria-keyshortcuts={ariaShortcut(shortcuts.palette)}
         render={
           <SidebarMenuButton
             aria-label="Command palette"
@@ -160,7 +145,7 @@ export function CommandPalette({
           >
             <CommandIcon />
             Command palette
-            <Kbd className="ml-auto bg-transparent px-0">{modifier} K</Kbd>
+            <ShortcutHint binding={shortcuts.palette} compact />
           </SidebarMenuButton>
         }
       />
@@ -170,15 +155,13 @@ export function CommandPalette({
       >
         {open && (
           <PaletteResults
-            focusView={focusView}
+            commands={commands}
             now={now}
             chats={chats ?? []}
             projects={projects}
             automations={automations ?? []}
-            path={path}
             query={query}
             category={category}
-            modifier={modifier}
             onSelect={() => {
               previous.current = null;
               setOpen(false);
