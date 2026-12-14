@@ -100,6 +100,7 @@ function Result({
 
 export function PaletteResults({
   now,
+  focusView,
   category,
   query,
   path,
@@ -110,6 +111,7 @@ export function PaletteResults({
   onSelect,
 }: {
   now: number;
+  focusView: (selector: string) => void;
   category: string;
   query: string;
   path: string;
@@ -127,34 +129,27 @@ export function PaletteResults({
     .filter((chat) => chat.Archived !== true)
     .toSorted((a, b) => Date.parse(b.UpdatedAt) - Date.parse(a.UpdatedAt));
   const others = ordered.filter((chat) => chat !== current);
-  const waiting = others.find((chat) => chatStatus(chat).id === "waiting");
-  const unread = others.find((chat) => !isChatSeen(chat));
+  // Continue after the current chat so repeated jumps reach every waiting chat.
+  const index = current ? ordered.indexOf(current) : -1;
+  const next = index === -1 ? ordered : [...ordered.slice(index + 1), ...ordered.slice(0, index)];
+  const waiting = next.find((chat) => chatStatus(chat).id === "waiting");
+  const unread = next.find((chat) => !isChatSeen(chat));
   const search = query.trim().toLocaleLowerCase();
 
   const home = category === "All" && !search;
 
+  // Sort both groups and their items. Ties retain the original order, including chat recency.
+  function rank(entry: Entry) {
+    if (!search) return 0;
+    const title = entry.title.toLocaleLowerCase();
+    if (title === search) return 0;
+    if (title.startsWith(search)) return 1;
+    if (title.includes(search)) return 2;
+    return 3;
+  }
   function group(name: string, entries: Entry[], heading = name) {
-    if (category !== "All" && category !== name) return null;
-    if (entries.length === 0) return null;
-    // Keep recent items in feed order for ties. Exact page names beat partial action matches.
-    function rank(entry: Entry) {
-      const title = entry.title.toLocaleLowerCase();
-      if (title === search) return 0;
-      if (title.startsWith(search)) return 1;
-      return 2;
-    }
-    const visible = search ? entries.toSorted((a, b) => rank(a) - rank(b)) : entries;
-    return (
-      <DropdownMenuGroup label={heading} key={name}>
-        {visible.map((entry) =>
-          entry.pull ? (
-            <PullResult key={entry.id} entry={entry} onSelect={onSelect} />
-          ) : (
-            <Result key={entry.id} entry={entry} onSelect={onSelect} />
-          ),
-        )}
-      </DropdownMenuGroup>
-    );
+    const items = search ? entries.toSorted((a, b) => rank(a) - rank(b)) : entries;
+    return { name, heading, items, rank: items[0] ? rank(items[0]) : 4 };
   }
 
   function view(mainView: string) {
@@ -164,15 +159,23 @@ export function PaletteResults({
       filesOpen: panel.filesOpen || mainView === "files",
       open: panel.open && !window.matchMedia("(max-width: 900px)").matches,
     });
-    requestAnimationFrame(() => {
-      const target =
-        mainView === "chat" ? ".composer-textarea" : '[role="tab"][aria-selected="true"]';
-      document.querySelector<HTMLElement>(`.chat-main-pane ${target}`)?.focus();
-    });
+    const target =
+      mainView === "chat" ? ".composer-textarea" : '[role="tab"][aria-selected="true"]';
+    focusView(`.chat-main-pane ${target}`);
   }
 
   const actions: Entry[] = [
-    { id: "chats/new", title: "New chat", icon: <SquarePenIcon />, keywords: ["start create"] },
+    {
+      id: "chats/new",
+      title: "New chat",
+      icon: <SquarePenIcon />,
+      keywords: ["start create"],
+      ...(path === "chats/new" && {
+        run: () => {
+          focusView("#new-chat-message");
+        },
+      }),
+    },
     {
       id: "automations/new",
       title: "New automation",
@@ -271,100 +274,111 @@ export function PaletteResults({
     { id: "automations", title: "Automations", icon: <Repeat2Icon /> },
     { id: "usage", title: "Usage", icon: <ClockIcon />, keywords: ["cost tokens"] },
   );
-  const chatResults = group(
-    "Chats",
-    (home ? others.slice(0, 3) : ordered).map((chat) => {
-      const seen = isChatSeen(chat);
-      const status = chatStatus(chat, seen);
-      const project = names.get(chat.ProjectID) ?? "";
-      return {
-        id: `chats/${chat.PublicID}`,
-        title: chat.Title || "Chat",
-        label: [chat.Title || "Chat", project, chat.PublicID, status.label].join(", "),
-        keywords: [project, chat.PublicID, status.label, seen ? "" : "unread"],
-        icon: (
-          <span
-            className="sidebar-status size-3.5 shrink-0"
-            role="img"
-            aria-label={status.label}
-            data-tone={status.tone}
-            data-filled={status.filled || undefined}
-          >
-            <span />
-          </span>
-        ),
-        detail: (
-          <>
-            <span className="hidden truncate sm:block">{project}</span>
-            <span className="shrink-0">{chat.PublicID}</span>
-            <time className="hidden w-8 text-right sm:block" dateTime={chat.UpdatedAt}>
-              {chatAge(chat.UpdatedAt, now)}
-            </time>
-          </>
-        ),
-      };
-    }),
-    home ? "Recent chats" : "Chats",
-  );
-
-  const settings = group(
-    "Settings",
-    [
-      { title: "Settings", path: "settings" },
-      ...settingsPages.flatMap((section) => section.entries),
-    ].map((page) => ({
-      id: page.path,
-      title: page.title,
-      icon: <GearIcon />,
-      keywords: ["settings", page.path],
-    })),
-  );
-  return (
-    <>
-      {home && chatResults}
-      {!home && settings}
-      {group("Actions", actions)}
-      {!home && chatResults}
-      {group(
-        "Pull requests",
-        collectPullRequests(chats).map((row) => ({
-          id: row.pull.url,
-          title: row.pull.title ?? "Pull request",
-          label: `${row.repository} #${row.pull.number}: ${row.pull.title ?? "Pull request"}`,
-          icon: <PullStatusIcon pull={row.pull} />,
-          pull: row,
-          keywords: [
-            row.repository,
-            `#${row.pull.number}`,
-            row.pull.author ?? "",
-            ...row.chats.map((chat) => chat.PublicID),
-          ],
+  const groups = [
+    group(
+      "Chats",
+      (home ? others.slice(0, 3) : ordered).map((chat) => {
+        const seen = isChatSeen(chat);
+        const status = chatStatus(chat, seen);
+        const project = names.get(chat.ProjectID) ?? "";
+        return {
+          id: `chats/${chat.PublicID}`,
+          title: chat.Title || "Chat",
+          label: [chat.Title || "Chat", project, chat.PublicID, status.label].join(", "),
+          keywords: [project, chat.PublicID, status.label, seen ? "" : "unread"],
+          icon: (
+            <span
+              className="sidebar-status size-3.5 shrink-0"
+              role="img"
+              aria-label={status.label}
+              data-tone={status.tone}
+              data-filled={status.filled || undefined}
+            >
+              <span />
+            </span>
+          ),
           detail: (
             <>
-              <span className="truncate">{row.repository}</span>#{row.pull.number}
+              <span className="hidden truncate sm:block">{project}</span>
+              <span className="shrink-0">{chat.PublicID}</span>
+              <time className="hidden w-8 text-right sm:block" dateTime={chat.UpdatedAt}>
+                {chatAge(chat.UpdatedAt, now)}
+              </time>
             </>
           ),
-        })),
-      )}
-      {group(
-        "Automations",
-        automations.map((item) => ({
-          id: `automations/${item.id}`,
-          title: item.name,
-          icon: <Repeat2Icon />,
-          keywords: [names.get(item.projectID) ?? "", item.description ?? ""],
-          detail: <span className="truncate">{names.get(item.projectID)}</span>,
-        })),
-      )}
-      {group(
-        "Projects",
-        projects.map((project) => ({
-          id: `projects/${project.id}`,
-          title: project.name,
-          icon: <FolderIcon />,
-        })),
-      )}
-      {home && settings}
+        };
+      }),
+      home ? "Recent chats" : "Chats",
+    ),
+    group("Actions", actions),
+    group(
+      "Settings",
+      [
+        { title: "Settings", path: "settings" },
+        ...settingsPages.flatMap((section) => section.entries),
+      ].map((page) => ({
+        id: page.path,
+        title: page.title,
+        icon: <GearIcon />,
+        keywords: ["settings", page.path],
+      })),
+    ),
+    group(
+      "Pull requests",
+      collectPullRequests(chats).map((row) => ({
+        id: row.pull.url,
+        title: row.pull.title ?? "Pull request",
+        label: `${row.repository} #${row.pull.number}: ${row.pull.title ?? "Pull request"}`,
+        icon: <PullStatusIcon pull={row.pull} />,
+        pull: row,
+        keywords: [
+          row.repository,
+          `#${row.pull.number}`,
+          row.pull.author ?? "",
+          ...row.chats.map((chat) => chat.PublicID),
+        ],
+        detail: (
+          <>
+            <span className="truncate">{row.repository}</span>#{row.pull.number}
+          </>
+        ),
+      })),
+    ),
+    group(
+      "Automations",
+      automations.map((item) => ({
+        id: `automations/${item.id}`,
+        title: item.name,
+        icon: <Repeat2Icon />,
+        keywords: [names.get(item.projectID) ?? "", item.description ?? ""],
+        detail: <span className="truncate">{names.get(item.projectID)}</span>,
+      })),
+    ),
+    group(
+      "Projects",
+      projects.map((project) => ({
+        id: `projects/${project.id}`,
+        title: project.name,
+        icon: <FolderIcon />,
+      })),
+    ),
+  ];
+  return (
+    <>
+      {groups
+        .filter(({ name, items }) => items.length > 0 && (category === "All" || category === name))
+        .toSorted((a, b) => a.rank - b.rank)
+        .map(({ name, heading, items }) => (
+          <DropdownMenuGroup label={heading} key={name}>
+            {items.map((entry) =>
+              entry.pull ? (
+                <PullResult key={entry.id} entry={entry} onSelect={onSelect} />
+              ) : (
+                <Result key={entry.id} entry={entry} onSelect={onSelect} />
+              ),
+            )}
+          </DropdownMenuGroup>
+        ))}
     </>
   );
 }

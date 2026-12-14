@@ -38,11 +38,13 @@ function matches(text: string, query: string) {
 
 export function CommandPalette({
   path,
+  focusView,
   chats,
   projects,
   onExpired,
 }: {
   path: string;
+  focusView: (selector: string) => void;
   chats: Chat[] | undefined;
   projects: ProjectSummary[];
   onExpired: () => void;
@@ -168,6 +170,7 @@ export function CommandPalette({
       >
         {open && (
           <PaletteResults
+            focusView={focusView}
             now={now}
             chats={chats ?? []}
             projects={projects}

@@ -53,6 +53,7 @@ export function Sidebar({
   const mobileToggle = useRef<HTMLButtonElement>(null);
   const openedPath = useRef<string | undefined>(undefined);
   const skipToContent = useRef(false);
+  const paletteTarget = useRef<string | null>(null);
   useEffect(() => {
     if (openMobile && openedPath.current === undefined) openedPath.current = path;
   }, [openMobile, path]);
@@ -87,7 +88,21 @@ export function Sidebar({
 
   // The mobile sheet unmounts when closed. Keep the keyboard shortcut available on the canvas.
   const palette = (
-    <CommandPalette path={path} chats={chats} projects={projects} onExpired={onExpired} />
+    <CommandPalette
+      path={path}
+      chats={chats}
+      projects={projects}
+      onExpired={onExpired}
+      focusView={(selector) => {
+        if (openMobile) {
+          paletteTarget.current = selector;
+        } else {
+          requestAnimationFrame(() => {
+            document.querySelector<HTMLElement>(selector)?.focus();
+          });
+        }
+      }}
+    />
   );
   return (
     <>
@@ -114,6 +129,12 @@ export function Sidebar({
           const navigated = skipToContent.current || openedPath.current !== path;
           skipToContent.current = false;
           openedPath.current = undefined;
+          const selector = paletteTarget.current;
+          paletteTarget.current = null;
+          if (selector !== null) {
+            const target = document.querySelector<HTMLElement>(selector);
+            if (target) return target;
+          }
           const target = navigated
             ? document.querySelector<HTMLElement>('#main-content h1[tabindex="-1"]')
             : document.querySelector<HTMLElement>('[data-slot="sidebar-trigger"]');

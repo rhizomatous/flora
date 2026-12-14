@@ -80,6 +80,17 @@ test("switches views, returns to the composer, and opens pull requests and autom
   await choose("focus composer");
   await expect(editor).toBeFocused();
   await expect(editor).toHaveText("Keep my draft");
+  await choose("browse files");
+  await expect(page.getByRole("tab", { name: "Files", selected: true })).toBeFocused();
+  await page.setViewportSize({ width: 375, height: 744 });
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
+  await page.getByRole("button", { name: "Command palette", exact: true }).click();
+  await search.fill("Focus composer");
+  await search.press("Enter");
+  await expect(page.getByRole("dialog", { name: "Sidebar" })).toHaveCount(0);
+  await expect(editor).toBeFocused();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(page.getByRole("button", { name: "Command palette", exact: true })).toBeVisible();
   await choose("fieldnotes #19");
   await expect(page.locator('[role="tab"][data-pull-url$="/19"]')).toHaveAttribute(
     "aria-selected",
@@ -87,6 +98,8 @@ test("switches views, returns to the composer, and opens pull requests and autom
   );
   await choose("keyboard accessibility");
   await expect(page).toHaveURL(/#automations\/accessibility$/u);
+  await choose("new chat");
+  await expect(page.getByRole("combobox", { name: "Message", exact: true })).toBeFocused();
 });
 
 test("palette scrolls, keeps disabled choices inactive, and opens a link in another tab", async ({
@@ -117,7 +130,7 @@ test("palette scrolls, keeps disabled choices inactive, and opens a link in anot
     "",
   );
   await search.press("End");
-  await expect(results.getByRole("menuitem", { name: "System" })).toBeInViewport();
+  await expect(results.getByRole("menuitem").last()).toBeInViewport();
   await search.fill("automations");
   await expect(results.getByRole("menuitem", { name: "Automations", exact: true })).toHaveAttribute(
     "data-highlighted",
@@ -130,6 +143,7 @@ test("palette scrolls, keeps disabled choices inactive, and opens a link in anot
   await tab.close();
   await expect(page).toHaveURL(/#chats\/new$/u);
   await trigger.click();
+  await expect(search).toBeFocused();
   await page.mouse.click(10, 10);
   await expect(search).toHaveCount(0);
 });
