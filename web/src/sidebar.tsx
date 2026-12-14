@@ -132,7 +132,7 @@ export function Sidebar({
             >
               Skip to content
             </a>
-            <div className="sidebar-brand-row flex h-(--topbar-height) items-center px-2">
+            <div className="sidebar-brand-row flex h-(--topbar-height) items-center pl-2">
               <a
                 href="#chats/new"
                 aria-label="Flora home"
