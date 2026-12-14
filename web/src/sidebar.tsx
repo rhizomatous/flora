@@ -22,6 +22,7 @@ import {
 } from "@flora/florets";
 
 import type { Chat } from "./chat-schemas";
+import { CommandPalette } from "./command-palette";
 import { ConnectionIndicator } from "./connection-indicator";
 import { projectSummarySchema, type ProjectSummary } from "./project-schemas";
 import { errorMessage, isExpired, request } from "./request";
@@ -52,6 +53,7 @@ export function Sidebar({
   const mobileToggle = useRef<HTMLButtonElement>(null);
   const openedPath = useRef<string | undefined>(undefined);
   const skipToContent = useRef(false);
+  const paletteTarget = useRef<string | null>(null);
   useEffect(() => {
     if (openMobile && openedPath.current === undefined) openedPath.current = path;
   }, [openMobile, path]);
@@ -84,8 +86,27 @@ export function Sidebar({
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Reload after project edits and explicit retries.
   }, [path, retry]);
 
+  // The mobile sheet unmounts when closed. Keep the keyboard shortcut available on the canvas.
+  const palette = (
+    <CommandPalette
+      path={path}
+      chats={chats}
+      projects={projects}
+      onExpired={onExpired}
+      focusView={(selector) => {
+        if (openMobile) {
+          paletteTarget.current = selector;
+        } else {
+          requestAnimationFrame(() => {
+            document.querySelector<HTMLElement>(selector)?.focus();
+          });
+        }
+      }}
+    />
+  );
   return (
     <>
+      {isMobile && !openMobile && palette}
       {(!isMobile || !openMobile) && (
         <SidebarTrigger
           aria-label="Menu"
@@ -108,6 +129,12 @@ export function Sidebar({
           const navigated = skipToContent.current || openedPath.current !== path;
           skipToContent.current = false;
           openedPath.current = undefined;
+          const selector = paletteTarget.current;
+          paletteTarget.current = null;
+          if (selector !== null) {
+            const target = document.querySelector<HTMLElement>(selector);
+            if (target) return target;
+          }
           const target = navigated
             ? document.querySelector<HTMLElement>('#main-content h1[tabindex="-1"]')
             : document.querySelector<HTMLElement>('[data-slot="sidebar-trigger"]');
@@ -234,6 +261,7 @@ export function Sidebar({
                   <span>Automations</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
+              {(!isMobile || openMobile) && <SidebarMenuItem>{palette}</SidebarMenuItem>}
             </SidebarMenu>
           </SidebarHeader>
           <SidebarContent className="scroll-fade-y">

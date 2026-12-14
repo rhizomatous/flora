@@ -177,6 +177,19 @@ export function Chats({
   }, []);
 
   useEffect(() => {
+    if (!isNew || !projects || !window.matchMedia("(pointer: fine)").matches) return;
+    // Wait for the editor to mount, without taking focus back if the user moved on.
+    const frame = requestAnimationFrame(() => {
+      if (document.activeElement === heading.current) {
+        document.querySelector<HTMLElement>("#new-chat-message")?.focus();
+      }
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+    };
+  }, [isNew, projects]);
+
+  useEffect(() => {
     if (id === "" || isNew) return;
     if (invalidReference) return;
     let active = true;

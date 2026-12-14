@@ -87,6 +87,7 @@ export {
   CheckCircleIcon as CircleCheckIcon,
   CircleIcon,
   ProhibitIcon as CircleSlashIcon,
+  CommandIcon,
   CompassIcon,
   RepeatIcon as Repeat2Icon,
   CaretRightIcon as ChevronRightIcon,

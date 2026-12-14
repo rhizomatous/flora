@@ -30,3 +30,12 @@ export function chatStatus(chat: Pick<Chat, "Status" | "StatusReason">, seen = f
     pulse: id === "working",
   };
 }
+
+export function chatAge(updated: string, now: number) {
+  const age = Math.max(0, now - Date.parse(updated));
+  if (!Number.isFinite(age)) return "";
+  if (age < 60_000) return "now";
+  if (age < 3_600_000) return `${Math.floor(age / 60_000)}m`;
+  if (age < 86_400_000) return `${Math.floor(age / 3_600_000)}h`;
+  return `${Math.floor(age / 86_400_000)}d`;
+}

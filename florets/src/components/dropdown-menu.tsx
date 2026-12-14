@@ -2,11 +2,22 @@
 
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import { CheckIcon, CaretRightIcon } from "@phosphor-icons/react";
-import { createContext, useContext, type ComponentProps, type ReactNode } from "react";
+import { createContext, useContext, useRef, type ComponentProps, type ReactNode } from "react";
 
 import { cn } from "../lib/utils";
+import { useDirection } from "./direction";
+import { Kbd } from "./kbd";
+
+type PaletteOptions = {
+  categories: readonly string[];
+  current: string;
+  onChange: (category: string) => void;
+  mark?: ReactNode;
+  modifier: string;
+};
 
 type DropdownMenuSearch = {
+  palette?: PaletteOptions;
   label?: string;
   placeholder?: string;
   query?: string;
@@ -71,6 +82,43 @@ function DropdownMenuTrigger({ ...props }: MenuPrimitive.Trigger.Props) {
   return <MenuPrimitive.Trigger data-slot="dropdown-menu-trigger" {...props} />;
 }
 
+function PaletteCategories({ palette, focus }: { palette: PaletteOptions; focus: () => void }) {
+  return (
+    <div
+      role="group"
+      aria-label="Category"
+      className="no-scrollbar flex shrink-0 gap-0.5 overflow-x-auto p-1.5"
+    >
+      <span role="status" className="sr-only">
+        {palette.current} category selected
+      </span>
+      {palette.categories.map((name) => (
+        <button
+          type="button"
+          key={name}
+          tabIndex={-1}
+          aria-pressed={name === palette.current}
+          ref={(node) => {
+            if (name === palette.current) {
+              node?.scrollIntoView({ block: "nearest", inline: "nearest" });
+            }
+          }}
+          className="shrink-0 rounded-md px-2.5 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground aria-pressed:bg-muted aria-pressed:text-foreground"
+          onMouseDown={(event) => {
+            event.preventDefault();
+          }}
+          onClick={() => {
+            palette.onChange(name);
+            focus();
+          }}
+        >
+          {name}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function DropdownMenuContent({
   align = "start",
   alignOffset = 0,
@@ -82,10 +130,18 @@ function DropdownMenuContent({
 }: MenuPrimitive.Popup.Props &
   Pick<MenuPrimitive.Positioner.Props, "align" | "alignOffset" | "side" | "sideOffset">) {
   const search = useContext(SearchContext);
+  const palette = search?.palette;
+  const direction = useDirection();
+  const input = useRef<HTMLInputElement>(null);
   return (
     <MenuPrimitive.Portal>
+      {palette && <MenuPrimitive.Backdrop className="fixed inset-0 z-50 bg-black/35" />}
       <MenuPrimitive.Positioner
-        className="isolate z-50 outline-none"
+        className={cn(
+          "isolate z-50 outline-none",
+          palette &&
+            "fixed! top-[max(12px,calc(42dvh-218px))]! left-1/2! -translate-x-1/2 transform-none!",
+        )}
         align={align}
         alignOffset={alignOffset}
         side={side}
@@ -93,6 +149,7 @@ function DropdownMenuContent({
       >
         <MenuPrimitive.Popup
           data-slot="dropdown-menu-content"
+          data-palette={palette ? "" : undefined}
           className={cn(
             "florets-menu-surface florets-dropdown-content z-50 max-h-(--available-height) w-(--anchor-width) min-w-32 origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-lg bg-surface-overlay p-1 text-surface-overlay-foreground shadow-md ring-1 ring-border duration-100 outline-none data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:overflow-hidden data-closed:fade-out-0 data-closed:zoom-out-95",
             search !== null &&
@@ -110,11 +167,49 @@ function DropdownMenuContent({
                 className="shrink-0 border-b border-border px-2.5"
               >
                 <MenuPrimitive.Input
+                  ref={input}
+                  onKeyDownCapture={(event) => {
+                    if (
+                      !palette ||
+                      event.defaultPrevented ||
+                      event.altKey ||
+                      event.ctrlKey ||
+                      event.metaKey ||
+                      event.nativeEvent.isComposing
+                    ) {
+                      return;
+                    }
+                    // Leave caret movement and text selection to the search field, even at its edges.
+                    const tab = event.key === "Tab";
+                    const arrow = event.key === "ArrowLeft" || event.key === "ArrowRight";
+                    if (!tab && (!arrow || event.shiftKey || event.currentTarget.value !== "")) {
+                      return;
+                    }
+
+                    event.preventDefault();
+                    event.stopPropagation();
+                    const { categories, current, onChange } = palette;
+                    const backward = tab
+                      ? event.shiftKey
+                      : event.key === (direction === "rtl" ? "ArrowRight" : "ArrowLeft");
+                    const index = categories.indexOf(current) + (backward ? -1 : 1);
+                    const next = categories[(index + categories.length) % categories.length];
+                    if (next !== undefined) onChange(next);
+                  }}
                   aria-label={search.label ?? "Search"}
+                  aria-description={
+                    palette
+                      ? "Change category with Tab or, when search is empty, the left and right arrows."
+                      : undefined
+                  }
                   placeholder={search.placeholder ?? "Search"}
                   className="h-8 w-full rounded-none border-0 bg-transparent text-[13px] outline-none placeholder:text-muted-foreground"
                 />
+                {palette && <Kbd className="hidden sm:inline-flex">Esc</Kbd>}
               </div>
+              {palette && (
+                <PaletteCategories palette={palette} focus={() => input.current?.focus()} />
+              )}
               <MenuPrimitive.List
                 aria-label={search.listLabel ?? search.label ?? "Choices"}
                 className={cn(
@@ -129,6 +224,35 @@ function DropdownMenuContent({
                 )}
                 {children}
               </MenuPrimitive.List>
+              {palette && (
+                <div
+                  aria-hidden="true"
+                  className="flex h-10 shrink-0 items-center gap-4 border-t px-4 text-xs text-muted-foreground"
+                >
+                  <span className="mr-auto opacity-70">{palette.mark}</span>
+                  <span className="palette-new-tab hidden items-center gap-1">
+                    <Kbd>{palette.modifier} ↵</Kbd> Open in new tab
+                  </span>
+                  <span className="hidden items-center gap-1 sm:flex">
+                    <Kbd>↑</Kbd>
+                    <Kbd>↓</Kbd> Navigate
+                  </span>
+                  <span className="flex items-center gap-1">
+                    {search.query === "" ? (
+                      <>
+                        <Kbd>←</Kbd>
+                        <Kbd>→</Kbd>
+                      </>
+                    ) : (
+                      <Kbd>Tab</Kbd>
+                    )}
+                    Category
+                  </span>
+                  <span className="flex items-center gap-1">
+                    <Kbd>↵</Kbd> Select
+                  </span>
+                </div>
+              )}
             </>
           )}
         </MenuPrimitive.Popup>

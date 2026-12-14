@@ -20,7 +20,7 @@ import {
   type SystemNotifications,
 } from "./notification-settings";
 import { PageTitle, PageTopbar } from "./page-frame";
-import type { EditablePreferences } from "./preferences";
+import { settingsPages, type EditablePreferences } from "./preferences";
 import { errorMessage, isExpired, request } from "./request";
 import { PreferenceFields } from "./settings";
 import {
@@ -30,32 +30,11 @@ import {
   type Diagnostic,
 } from "./settings-schemas";
 
-const pages = [
-  {
-    label: "Preferences",
-    entries: [
-      { title: "Notifications", path: "settings/notifications" },
-      { title: "Security", path: "settings/security" },
-    ],
-  },
-  {
-    label: "Workspace",
-    entries: [
-      { title: "Chat defaults", path: "settings/chats" },
-      { title: "Connections", path: "connections" },
-      { title: "Models", path: "models" },
-      { title: "MCP servers", path: "mcps" },
-      { title: "Projects", path: "projects" },
-    ],
-  },
-  { label: "Administration", entries: [{ title: "System", path: "settings/system" }] },
-];
-
 function SettingsDirectory() {
   return (
     <nav aria-label="Settings pages">
       <SectionStack>
-        {pages.map((group) => (
+        {settingsPages.map((group) => (
           <Section key={group.label}>
             <SectionHeader inset>
               <Heading level={2}>{group.label}</Heading>
@@ -160,7 +139,7 @@ export function Installation({
   onSaved: (settings: Settings) => void;
   onExpired: () => void;
 }) {
-  const entry = pages.flatMap((group) => group.entries).find((item) => item.path === path);
+  const entry = settingsPages.flatMap((group) => group.entries).find((item) => item.path === path);
   const title = entry?.title ?? "Settings";
   const heading = useRef<HTMLHeadingElement>(null);
   const [draft, setDraft] = useState<{
