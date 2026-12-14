@@ -108,12 +108,11 @@ function AutomationSource({ run }: { run: ChatAutomationRun }) {
         href={`#automations/${run.automationID}`}
         aria-label={`Open automation: ${run.automationName}`}
         title={run.automationName}
-        className="flex h-6 max-w-xs min-w-0 items-center gap-1.5 rounded-sm no-underline hover:text-foreground hover:underline"
+        className="flex h-6 max-w-xs min-w-0 items-center gap-1.5 rounded-sm font-medium text-foreground/80 no-underline hover:text-foreground hover:underline"
       >
         <Repeat2Icon className="size-3.5 shrink-0" aria-hidden="true" />
         <span className="truncate">{run.automationName}</span>
       </Link>
-      <span aria-hidden="true">·</span>
       <time dateTime={run.scheduledAt} title={scheduled.toLocaleString()} className="shrink-0">
         {scheduled.toLocaleString(undefined, {
           month: "short",
@@ -226,7 +225,7 @@ export function ConversationMessage({
             </Alert>
           )}
           {automationRun ? (
-            <MessageFooter className="gap-2 px-0 font-normal">
+            <MessageFooter className="gap-3 px-0 font-normal">
               <AutomationSource run={automationRun} />
               {copyButton}
             </MessageFooter>
