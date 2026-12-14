@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 
 import {
+  EmptyStatus,
+  GitForkIcon,
   MessageScrollerProvider,
   MessageScroller,
   MessageScrollerViewport,
@@ -71,8 +73,8 @@ export function SubagentConversation({
             </div>
             {error && <p role="alert">{error}</p>}
             {!loaded && !error && <p role="status">Loading chat…</p>}
-            {loaded && messages.length === 0 && (
-              <p className="text-sm text-muted-foreground">No messages captured yet.</p>
+            {loaded && !error && messages.length === 0 && (
+              <EmptyStatus icon={<GitForkIcon />}>No saved messages</EmptyStatus>
             )}
             {rows.map((row) => (
               <MessageScrollerItem

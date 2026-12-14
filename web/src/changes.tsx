@@ -4,6 +4,9 @@ import {
   ChevronRightIcon,
   ChevronsDownUpIcon,
   ChevronsUpDownIcon,
+  Empty,
+  EmptyStatus,
+  GitBranchIcon,
   Heading,
   Link,
   Text,
@@ -51,7 +54,7 @@ export function Changes({ chatID, onExpired }: { chatID: string; onExpired: () =
         }
       } catch (e) {
         if (active) {
-          setError("Changes unavailable. Any review shown below is saved and may be out of date.");
+          setError("Couldn’t load the latest diff.");
           if (isExpired(e)) expire();
         }
       } finally {
@@ -68,6 +71,9 @@ export function Changes({ chatID, onExpired }: { chatID: string; onExpired: () =
     };
   }, [chatID]);
   const snapshot = review?.snapshot;
+  const failure = error || (review?.error ?? "");
+  const staleMessage =
+    review?.stale === true || error !== "" ? "Saved changes may be out of date." : undefined;
   const multipleRepositories = new Set(snapshot?.files.map((file) => file.repository)).size > 1;
   const countsKnown =
     snapshot?.files.every((file) => file.additions !== undefined && file.deletions !== undefined) ??
@@ -82,23 +88,30 @@ export function Changes({ chatID, onExpired }: { chatID: string; onExpired: () =
       <Heading level={2} className="sr-only">
         Chat changes
       </Heading>
-      {error !== "" && (
-        <Text role="alert" className="mt-3">
-          {error}
-        </Text>
+      {failure &&
+        (snapshot ? (
+          <Text role="alert" className="px-3 py-2 wrap-anywhere">
+            {failure}
+          </Text>
+        ) : (
+          <Empty role="alert">
+            <Text className="max-w-sm wrap-anywhere">{failure}</Text>
+          </Empty>
+        ))}
+      {review === undefined && !failure && (
+        <Empty role="status">
+          <Text tone="muted">Loading changes…</Text>
+        </Empty>
       )}
-      {review !== undefined && review.error !== "" && (
-        <Text role="alert" className="mt-3">
-          {review.error}
-        </Text>
+      {snapshot === null && !failure && (
+        <EmptyStatus icon={<GitBranchIcon />}>No diff available yet</EmptyStatus>
       )}
-      {review === undefined && error === "" && (
-        <Text role="status" className="mt-3">
-          Loading changes…
-        </Text>
+      {snapshot && snapshot.files.length === 0 && (
+        <EmptyStatus icon={<GitBranchIcon />} description={staleMessage}>
+          No changes from the starting commit
+        </EmptyStatus>
       )}
-      {snapshot === null && <Text className="mt-3">No successful review saved yet.</Text>}
-      {snapshot && (
+      {snapshot && snapshot.files.length > 0 && (
         <>
           <div className="diff-toolbar flex min-h-9 shrink-0 items-center gap-1 border-b border-border px-3 py-1">
             <div
@@ -131,7 +144,6 @@ export function Changes({ chatID, onExpired }: { chatID: string; onExpired: () =
               size="icon-sm"
               aria-label={anyExpanded ? "Collapse all" : "Expand all"}
               title={anyExpanded ? "Collapse all" : "Expand all"}
-              disabled={snapshot.files.length === 0}
               onClick={() => {
                 const files =
                   container.current?.querySelectorAll<HTMLDetailsElement>("details") ?? [];
@@ -144,13 +156,10 @@ export function Changes({ chatID, onExpired }: { chatID: string; onExpired: () =
             </Button>
           </div>
           <div className="diff-scroll min-h-0 flex-1 overflow-auto px-3 pt-2.5 pb-4">
-            {(review.stale || error !== "") && (
+            {staleMessage !== undefined && (
               <Text role="status" size="xs" tone="muted" className="my-2">
-                Saved changes may be out of date.
+                {staleMessage}
               </Text>
-            )}
-            {snapshot.files.length === 0 && (
-              <Text className="mt-3">No changes from the starting commit.</Text>
             )}
             <ul className="space-y-2">
               {snapshot.files.map((f, i) => (

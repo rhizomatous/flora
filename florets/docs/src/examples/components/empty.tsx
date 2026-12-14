@@ -9,6 +9,7 @@ import {
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
+  EmptyStatus,
   EmptyTitle,
 } from "@flora/florets/components/empty";
 import {
@@ -23,6 +24,9 @@ import { Example, ExampleWrapper } from "../example";
 export function Preview() {
   return (
     <ExampleWrapper className="grid-cols-1!">
+      <Example title="Status">
+        <EmptyStatus icon={<FolderIcon />}>This folder is empty</EmptyStatus>
+      </Example>
       <EmptyBasic />
       <EmptyWithMutedBackground />
       <EmptyWithBorder />
