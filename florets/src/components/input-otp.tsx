@@ -1,8 +1,8 @@
 // oxlint-disable typescript/strict-boolean-expressions -- The upstream component uses truthiness for optional props and React children.
 "use client";
 
+import { MinusIcon } from "@phosphor-icons/react";
 import { OTPInput, OTPInputContext } from "input-otp";
-import { MinusIcon } from "lucide-react";
 import { type ComponentProps, useContext } from "react";
 
 import { cn } from "../lib/utils";

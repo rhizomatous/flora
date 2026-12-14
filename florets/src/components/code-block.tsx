@@ -1,6 +1,6 @@
 "use client";
+import { CheckIcon, CopySimpleIcon } from "@phosphor-icons/react";
 import { cva, type VariantProps } from "class-variance-authority";
-import { CheckIcon, CopyIcon } from "lucide-react";
 import { type ComponentProps, useEffect, useState } from "react";
 
 import { cn } from "../lib/utils";
@@ -126,7 +126,7 @@ function CodeBlockCopyButton({
         }}
         {...props}
       >
-        {copied ? <CheckIcon /> : <CopyIcon />}
+        {copied ? <CheckIcon /> : <CopySimpleIcon />}
       </Button>
       <span aria-live="polite" className="sr-only">
         {copied ? "Copied" : ""}

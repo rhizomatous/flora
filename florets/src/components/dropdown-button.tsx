@@ -1,4 +1,4 @@
-import { ChevronDownIcon } from "lucide-react";
+import { CaretDownIcon } from "@phosphor-icons/react";
 import type { ComponentProps } from "react";
 
 import { cn } from "../lib/utils";
@@ -22,7 +22,7 @@ function DropdownButton({
       {...props}
     >
       {children}
-      <ChevronDownIcon data-slot="dropdown-chevron" aria-hidden="true" />
+      <CaretDownIcon data-slot="dropdown-chevron" aria-hidden="true" />
     </Button>
   );
 }

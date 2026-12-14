@@ -20,7 +20,7 @@ import {
   ArchiveIcon,
   TerminalIcon,
   FileTypeIcon,
-  PanelLeftIcon,
+  SidebarSimpleIcon,
   useSidebar,
 } from "@flora/florets";
 
@@ -258,7 +258,7 @@ export function PaletteResults({
     actions.push({
       id: "sidebar",
       title: "Toggle sidebar",
-      icon: <PanelLeftIcon />,
+      icon: <SidebarSimpleIcon />,
       run: toggleSidebar,
       detail: (
         <DropdownMenuShortcut>
