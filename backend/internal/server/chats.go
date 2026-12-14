@@ -71,18 +71,27 @@ type chatView struct {
 }
 
 type subagentSummary struct {
-	ID     string `json:"id"`
-	Number int    `json:"number"`
-	Title  string `json:"title"`
+	ID         string                 `json:"id"`
+	Number     int                    `json:"number"`
+	Title      string                 `json:"title"`
+	Model      *storage.ReportedModel `json:"model,omitempty"`
+	DurationMS *int64                 `json:"durationMs,omitempty"`
 }
 
 func (a *api) chatView(ctx context.Context, c storage.Chat) chatView {
 	agents, _ := a.settings.Store.Subagents(ctx, c.ID)
+	model, usage, err := a.settings.Store.ChatPreviewUsage(ctx, c.ID, agents)
 	summaries := make([]subagentSummary, 0, len(agents))
 	for _, agent := range agents {
-		summaries = append(summaries, subagentSummary{ID: agent.ID, Number: agent.Number, Title: agent.Title})
+		summary := subagentSummary{ID: agent.ID, Number: agent.Number, Title: agent.Title}
+		if saved := usage[agent.ID]; saved != nil {
+			if saved.Model != nil && saved.Model.Model != "" {
+				summary.Model = saved.Model
+			}
+			summary.DurationMS = saved.DurationMS
+		}
+		summaries = append(summaries, summary)
 	}
-	model, err := a.settings.Store.ChatModel(ctx, c.ID)
 	var reported *storage.ModelSummary
 	if err == nil {
 		reported = &model

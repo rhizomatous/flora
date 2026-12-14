@@ -86,6 +86,17 @@ func TestReportedModelAPIsWithoutRuntime(t *testing.T) {
 	if err = store.SaveUsageMessage(ctx, c.ID, "main", "", "", raw); err != nil {
 		t.Fatal(err)
 	}
+	if err := store.SaveSubagent(ctx, c.ID, storage.Subagent{ID: "child", ParentID: "main", Title: "Inspect code"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	task := json.RawMessage(`{"info":{"id":"task","role":"assistant"},"parts":[{"type":"tool","tool":"task","state":{"metadata":{"sessionId":"child"},"time":{"start":1000,"end":4000}}}]}`)
+	if err := store.SaveUsageMessage(ctx, c.ID, "main", "", "", task); err != nil {
+		t.Fatal(err)
+	}
+	reply := json.RawMessage(`{"info":{"id":"reply","role":"assistant","providerID":"other","modelID":"child-model","time":{"created":1001,"completed":3999}}}`)
+	if err := store.SaveUsageMessage(ctx, c.ID, "child", "", "", reply); err != nil {
+		t.Fatal(err)
+	}
 	server := httptest.NewUnstartedServer(nil)
 	server.Config.Handler = New(webassets.FS(), authentication, settings.New(store), "http://"+server.Listener.Addr().String())
 	server.Start()
@@ -122,6 +133,10 @@ func TestReportedModelAPIsWithoutRuntime(t *testing.T) {
 		}
 		if err != nil || len(chats) != 1 || chats[0].ReportedModel == nil || chats[0].ReportedModel.Latest == nil || *chats[0].ReportedModel.Latest != (storage.ReportedModel{Provider: "reported-provider", Model: "reported-model"}) {
 			t.Fatalf("%s did not expose the saved identity: %s (%v)", path, body, err)
+		}
+		agents := chats[0].Subagents
+		if len(agents) != 1 || agents[0].Model == nil || *agents[0].Model != (storage.ReportedModel{Provider: "other", Model: "child-model"}) || agents[0].DurationMS == nil || *agents[0].DurationMS != 3000 {
+			t.Fatalf("%s missing saved subagent model or duration: %s", path, body)
 		}
 	}
 }
