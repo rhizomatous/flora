@@ -212,7 +212,7 @@ export function WorkspaceFiles({
         <SearchIcon className="size-3.5 shrink-0 text-muted-foreground" />
         <Input
           id="workspace-file-search"
-          aria-keyshortcuts={ariaShortcut(shortcuts.searchFiles)}
+          aria-keyshortcuts={ariaShortcut(shortcuts.searchFiles.binding)}
           ref={input}
           value={query}
           aria-label="Search workspace files"
@@ -244,7 +244,7 @@ export function WorkspaceFiles({
           </Button>
         )}
         <span className="hidden sm:inline">
-          <ShortcutHint binding={shortcuts.searchFiles} compact />
+          <ShortcutHint binding={shortcuts.searchFiles.binding} compact />
         </span>
         <Button
           variant="ghost"

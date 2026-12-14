@@ -240,7 +240,7 @@ export function ChatViewMenu({
                     )}
                   </span>
                   {pane === "main" && view.id === "diffs" && !view.current && (
-                    <ShortcutHint binding={shortcuts.diffs} />
+                    <ShortcutHint binding={shortcuts.diffs.binding} />
                   )}
                   {(view.current || "status" in view) && (
                     <span className="shrink-0 text-xs text-muted-foreground">

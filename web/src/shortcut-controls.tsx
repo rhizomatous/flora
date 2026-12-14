@@ -1,19 +1,22 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
-import { DropdownMenuShortcut, Kbd, KbdGroup } from "@flora/florets";
+import { DropdownMenuShortcut, Kbd, KbdShortcut, TooltipContent } from "@flora/florets";
 
 import {
-  LetterShortcuts,
-  useLetterShortcuts,
+  ShortcutSettings,
+  useShortcutSettings,
   type Shortcut,
-  modifier,
+  type ReferenceTarget,
+  type Binding,
+  displayBinding,
   letterShortcut,
 } from "./shortcuts";
 
 const preferenceKey = "flora:letter-shortcuts";
 
 export function ShortcutProvider({ children }: { children: ReactNode }) {
+  const [reference, setReference] = useState<ReferenceTarget | null>(null);
   const [enabled, setEnabled] = useState(() => {
     try {
       return localStorage.getItem(preferenceKey) !== "off";
@@ -30,35 +33,40 @@ export function ShortcutProvider({ children }: { children: ReactNode }) {
         toast.error("Could not save keyboard preferences in this browser.");
       }
     }
-    return { enabled, change };
-  }, [enabled]);
-  return <LetterShortcuts value={value}>{children}</LetterShortcuts>;
+    return { enabled, change, reference, setReference };
+  }, [enabled, reference]);
+  return <ShortcutSettings value={value}>{children}</ShortcutSettings>;
 }
 
 export function ShortcutHint({
   binding,
   compact = false,
 }: {
-  binding: Shortcut;
+  binding: Binding;
   compact?: boolean;
 }) {
-  const { enabled } = useLetterShortcuts();
+  const { enabled } = useShortcutSettings();
   if (!enabled && letterShortcut(binding)) return null;
-  const keys = binding.replace("Mod", modifier).replace("Escape", "Esc").split(/[+ ]/u);
+  const value = displayBinding(binding);
   if (compact) {
     return (
       <Kbd aria-hidden="true" className="ml-auto shrink-0 bg-transparent px-0">
-        {keys.join(" ")}
+        {value.replaceAll("+", " ")}
       </Kbd>
     );
   }
   return (
     <DropdownMenuShortcut aria-hidden="true" className="shrink-0 tracking-normal">
-      <KbdGroup>
-        {keys.map((key) => (
-          <Kbd key={key}>{key}</Kbd>
-        ))}
-      </KbdGroup>
+      <KbdShortcut value={value} />
     </DropdownMenuShortcut>
+  );
+}
+
+export function ShortcutTooltip({ shortcut }: { shortcut: Shortcut }) {
+  return (
+    <TooltipContent side="bottom">
+      {shortcut.title}
+      <KbdShortcut value={displayBinding(shortcut.binding)} />
+    </TooltipContent>
   );
 }

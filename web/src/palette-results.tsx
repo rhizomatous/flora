@@ -17,13 +17,13 @@ import { PullStatusIcon } from "./pull-links";
 import { usePullNavigation } from "./pull-navigation";
 import { collectPullRequests, type TrackedPull } from "./pull-requests";
 import { ShortcutHint } from "./shortcut-controls";
-import { ariaShortcut, letterShortcut, useLetterShortcuts } from "./shortcuts";
+import { ariaShortcut, letterShortcut, useShortcutSettings } from "./shortcuts";
 import { isChatSeen } from "./sidebar-status";
 import type { Action, useWorkspaceCommands } from "./workspace-commands";
 
 type Entry = Action & { label?: string; pull?: TrackedPull };
 
-type ResultProps = { entry: Entry; onSelect: () => void };
+type ResultProps = { entry: Entry; onSelect: (entry: Entry) => void };
 
 function PullResult({ entry, onSelect }: ResultProps) {
   const navigation = usePullNavigation(entry.pull?.chats[0]);
@@ -37,9 +37,9 @@ function Result({
 }: ResultProps & { navigation?: ReturnType<typeof usePullNavigation> }) {
   const { id, title, icon, detail, keywords, pull, disabled, run } = entry;
 
-  const { enabled } = useLetterShortcuts();
+  const { enabled } = useShortcutSettings();
   const binding =
-    entry.shortcut && (enabled || !letterShortcut(entry.shortcut)) ? entry.shortcut : undefined;
+    entry.binding && (enabled || !letterShortcut(entry.binding)) ? entry.binding : undefined;
   const href = pull?.pull.url ?? (run || disabled === true ? undefined : `#${entry.path ?? id}`);
   return (
     <DropdownMenuItem
@@ -56,7 +56,7 @@ function Result({
         ? {}
         : { render: <a href={href} aria-label={entry.label ?? title} /> })}
       onClick={(event) => {
-        onSelect();
+        onSelect(entry);
         if (
           href !== undefined &&
           (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
@@ -98,7 +98,7 @@ export function PaletteResults({
   chats: Chat[];
   projects: ProjectSummary[];
   automations: Automation[];
-  onSelect: () => void;
+  onSelect: (entry: Entry) => void;
 }) {
   const { actions, ordered, current } = commands;
   const names = new Map(projects.map((project) => [project.id, project.name]));

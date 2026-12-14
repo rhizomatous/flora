@@ -28,6 +28,8 @@ import { ListPage, ListFilters, ListEmpty } from "./list-page";
 import { MarkChatsRead, UnreadDot } from "./mark-chats-read";
 import type { ProjectSummary } from "./project-schemas";
 import { PullCount } from "./pull-links";
+import { ShortcutTooltip } from "./shortcut-controls";
+import { ariaShortcut, shortcuts } from "./shortcuts";
 import { isChatSeen } from "./sidebar-status";
 
 const filters = [{ id: "all", label: "All chats" }, ...chatStatuses] as const;
@@ -106,15 +108,23 @@ export function ChatList({
         <>
           <NewFolderButton />
           <MarkChatsRead chats={list === undefined ? undefined : visible} />
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            nativeButton={false}
-            render={<a href="#chats/new" aria-label="New chat" />}
-            aria-label="New chat"
-          >
-            <PlusIcon />
-          </Button>
+          <Tooltip>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              nativeButton={false}
+              render={
+                <TooltipTrigger
+                  render={<a href="#chats/new" aria-label={shortcuts.newChat.title} />}
+                />
+              }
+              aria-label={shortcuts.newChat.title}
+              aria-keyshortcuts={ariaShortcut(shortcuts.newChat.binding)}
+            >
+              <PlusIcon />
+            </Button>
+            <ShortcutTooltip shortcut={shortcuts.newChat} />
+          </Tooltip>
         </>
       }
       filters={

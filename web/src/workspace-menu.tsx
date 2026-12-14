@@ -7,8 +7,7 @@ import {
   DropdownMenuTrigger,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuCheckboxItem,
-  CommandIcon,
+  KeyboardIcon,
   DropdownMenuSeparator,
   Link2Icon,
   GearIcon,
@@ -19,14 +18,17 @@ import {
   SparklesIcon,
 } from "@flora/florets";
 
-import { useLetterShortcuts } from "./shortcuts";
+import { ShortcutHint } from "./shortcut-controls";
+import { ariaShortcut, shortcuts, useShortcutSettings } from "./shortcuts";
 
 export function WorkspaceMenu({ busy, onLogout }: { busy: boolean; onLogout: () => void }) {
-  const { enabled, change } = useLetterShortcuts();
+  const { enabled, setReference } = useShortcutSettings();
+  const trigger = useRef<HTMLButtonElement>(null);
   const navigated = useRef(false);
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger
+        ref={trigger}
         render={
           <SidebarMenuButton aria-label="Workspace menu">
             <span className="flex size-6 shrink-0 items-center justify-center">
@@ -124,10 +126,17 @@ export function WorkspaceMenu({ busy, onLogout }: { busy: boolean; onLogout: () 
             navigated.current = window.location.hash !== "#usage";
           }}
         />
-        <DropdownMenuCheckboxItem checked={enabled} onCheckedChange={change}>
-          <CommandIcon />
-          Letter shortcuts
-        </DropdownMenuCheckboxItem>
+        <DropdownMenuItem
+          aria-keyshortcuts={enabled ? ariaShortcut(shortcuts.help.binding) : undefined}
+          onClick={() => {
+            navigated.current = true;
+            setReference({ returnTo: trigger.current });
+          }}
+        >
+          <KeyboardIcon />
+          {shortcuts.help.title}
+          <ShortcutHint binding={shortcuts.help.binding} />
+        </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" disabled={busy} onClick={onLogout}>
           <ExitIcon aria-hidden="true" />

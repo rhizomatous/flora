@@ -1,6 +1,7 @@
 import { useMemo, type ReactNode } from "react";
 
 import {
+  KeyboardIcon,
   ArrowDownIcon,
   ArrowUpIcon,
   SearchIcon,
@@ -24,7 +25,7 @@ import {
 import { useChatPanelState, workspaceFileView } from "./chat-panel-state";
 import type { Chat } from "./chat-schemas";
 import { chatStatus } from "./chat-status";
-import { shortcuts, type Command } from "./shortcuts";
+import { shortcuts, type Command, type ShortcutGroup } from "./shortcuts";
 import { isChatSeen } from "./sidebar-status";
 
 export type Action = Command & {
@@ -39,11 +40,13 @@ export function useWorkspaceCommands({
   chats,
   visibleChats,
   focusView,
+  showShortcuts,
 }: {
   path: string;
   chats: Chat[];
   visibleChats: Chat[];
   focusView: (selector: string) => void;
+  showShortcuts: () => void;
 }) {
   const { toggleSidebar, isMobile, openMobile, setOpenMobile } = useSidebar();
   const route = path.split("?")[0];
@@ -76,10 +79,8 @@ export function useWorkspaceCommands({
   const actions: Action[] = [
     {
       id: "chats/new",
-      shortcut: shortcuts.newChat,
-      title: "New chat",
+      ...shortcuts.newChat,
       icon: <SquarePenIcon />,
-      keywords: ["start create"],
       ...(route === "chats/new" && {
         run: () => {
           focusView("#new-chat-message");
@@ -100,17 +101,14 @@ export function useWorkspaceCommands({
     },
     {
       id: "waiting",
-      shortcut: shortcuts.waiting,
-      title: "Next chat that needs you",
+      ...shortcuts.waiting,
       icon: <InboxIcon />,
-      keywords: ["waiting attention question"],
       disabled: !waiting,
       path: `chats/${waiting?.PublicID ?? ""}`,
     },
     {
       id: "unread",
-      shortcut: shortcuts.unread,
-      title: "Next unread chat",
+      ...shortcuts.unread,
       icon: <MessageSquareIcon />,
       disabled: !unread,
       path: `chats/${unread?.PublicID ?? ""}`,
@@ -120,20 +118,16 @@ export function useWorkspaceCommands({
     actions.push(
       {
         id: "chat",
-        shortcut: shortcuts.reply,
-        title: "Focus composer",
+        ...shortcuts.reply,
         icon: <MessageSquareIcon />,
-        keywords: ["reply message follow up"],
         run: () => {
           view("chat");
         },
       },
       {
         id: "diffs",
-        shortcut: shortcuts.diffs,
-        title: "Review changes",
+        ...shortcuts.diffs,
         icon: <GitBranchIcon />,
-        keywords: ["diffs"],
         run: () => {
           view("diffs");
         },
@@ -168,11 +162,13 @@ export function useWorkspaceCommands({
       })),
     );
   }
+  const inChats = route === "chats" || route === "chats/new" || current !== undefined;
+  let activeGroup: ShortcutGroup = inChats ? shortcuts.next.group : shortcuts.palette.group;
   if (current && panel.mainView === "files") {
+    activeGroup = shortcuts.searchFiles.group;
     actions.push({
       id: "search-files",
-      title: "Search workspace files",
-      shortcut: shortcuts.searchFiles,
+      ...shortcuts.searchFiles,
       icon: <SearchIcon />,
       run: () => {
         focusView("#workspace-file-search");
@@ -181,31 +177,28 @@ export function useWorkspaceCommands({
   }
   actions.push({
     id: "sidebar",
-    shortcut: shortcuts.sidebar,
-    title: "Toggle sidebar",
+    ...shortcuts.sidebar,
     icon: <SidebarSimpleIcon />,
     run: () => {
       if (isMobile) setOpenMobile(!openMobile);
       else toggleSidebar();
     },
   });
-  if (route === "chats" || route === "chats/new" || current) {
+  if (inChats) {
     const position = current ? visibleChats.indexOf(current) : -1;
     const nextChat = visibleChats[position + 1] ?? visibleChats[0];
     const previousChat = visibleChats.at(position < 0 ? -1 : position - 1);
     actions.push(
       {
         id: "next",
-        title: "Next chat",
-        shortcut: shortcuts.next,
+        ...shortcuts.next,
         icon: <ArrowDownIcon />,
         disabled: !nextChat || nextChat === current,
         path: `chats/${nextChat?.PublicID ?? ""}`,
       },
       {
         id: "previous",
-        title: "Previous chat",
-        shortcut: shortcuts.previous,
+        ...shortcuts.previous,
         icon: <ArrowUpIcon />,
         disabled: !previousChat || previousChat === current,
         path: `chats/${previousChat?.PublicID ?? ""}`,
@@ -215,8 +208,7 @@ export function useWorkspaceCommands({
   if (current || route === "chats/new") {
     actions.push({
       id: "navigation",
-      title: "Return to chat navigation",
-      shortcut: shortcuts.navigation,
+      ...shortcuts.navigation,
       icon: <ListIcon />,
       run: () => {
         focusView("#chats-heading");
@@ -224,11 +216,12 @@ export function useWorkspaceCommands({
     });
   }
   actions.push(
+    { id: "shortcuts", ...shortcuts.help, icon: <KeyboardIcon />, run: showShortcuts },
     { id: "chats", title: "All chats", icon: <ListIcon /> },
     { id: "chats?view=archived", title: "Archived chats", icon: <ArchiveIcon /> },
     { id: "pulls", title: "Pull requests", icon: <GitPullRequestIcon />, keywords: ["PRs"] },
     { id: "automations", title: "Automations", icon: <Repeat2Icon /> },
     { id: "usage", title: "Usage", icon: <ClockIcon />, keywords: ["cost tokens"] },
   );
-  return { actions, ordered, current };
+  return { actions, ordered, current, activeGroup };
 }
