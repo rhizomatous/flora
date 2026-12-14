@@ -91,4 +91,28 @@ function EmptyContent({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
-export { Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyContent, EmptyMedia };
+function EmptyStatus({
+  icon,
+  children,
+  description,
+}: {
+  icon: React.ReactNode;
+  children: React.ReactNode;
+  description?: React.ReactNode;
+}) {
+  return (
+    <Empty role="status">
+      <EmptyHeader>
+        <EmptyMedia aria-hidden="true" className="mb-1 text-muted-foreground [&_svg]:size-7">
+          {icon}
+        </EmptyMedia>
+        <EmptyTitle>{children}</EmptyTitle>
+        {description !== undefined && description !== null && (
+          <EmptyDescription>{description}</EmptyDescription>
+        )}
+      </EmptyHeader>
+    </Empty>
+  );
+}
+
+export { EmptyStatus, Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyContent, EmptyMedia };

@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 
 import {
   Button,
+  EmptyStatus,
+  FilesIcon,
   Input,
   ServerIcon,
   FolderIcon,
@@ -265,7 +267,7 @@ export function WorkspaceFiles({
           <RefreshCwIcon />
         </Button>
       </div>
-      <div className="min-h-0 flex-1 overflow-auto px-3 py-2 sm:px-4">
+      <div className="flex min-h-0 flex-1 flex-col overflow-auto px-3 py-2 sm:px-4">
         <div className="mb-1.5 flex min-h-7 items-center gap-2 text-[13px]">
           <ServerIcon className="size-3.5 text-muted-foreground" />
           <span className="min-w-0 flex-1 truncate">Workspace</span>
@@ -282,7 +284,7 @@ export function WorkspaceFiles({
           </p>
         )}
         {data?.repositories.length === 0 && (
-          <p className="p-3 text-sm text-muted-foreground">No repositories in this workspace.</p>
+          <EmptyStatus icon={<FilesIcon />}>No repositories in this workspace</EmptyStatus>
         )}
         {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Delegates arrow keys from the nested native disclosure buttons. */}
         <nav hidden={query.trim() !== ""} aria-label="Workspace file tree" onKeyDown={treeKeys}>
