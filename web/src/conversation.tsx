@@ -20,6 +20,9 @@ import {
   GlobeIcon,
   Message as ChatMessage,
   MessageContent,
+  MessageFooter,
+  Link,
+  Repeat2Icon,
   Bubble,
   BubbleContent,
   PencilIcon,
@@ -37,7 +40,12 @@ import {
 } from "@flora/florets";
 
 import { AttachmentPreview } from "./attachment-preview";
-import { type Message, type Part, toolDisplayInputSchema } from "./chat-schemas";
+import {
+  type ChatAutomationRun,
+  type Message,
+  type Part,
+  toolDisplayInputSchema,
+} from "./chat-schemas";
 import { SentContextReferences } from "./context-reference";
 import { splitMessage } from "./context-schema";
 import { ChangeCounts } from "./diff-files";
@@ -92,12 +100,40 @@ function ReplyText({ children }: { children: string }) {
   );
 }
 
+function AutomationSource({ run }: { run: ChatAutomationRun }) {
+  const scheduled = new Date(run.scheduledAt);
+  return (
+    <>
+      <Link
+        href={`#automations/${run.automationID}`}
+        aria-label={`Open automation: ${run.automationName}`}
+        title={run.automationName}
+        className="flex h-6 max-w-xs min-w-0 items-center gap-1.5 rounded-sm no-underline hover:text-foreground hover:underline"
+      >
+        <Repeat2Icon className="size-3.5 shrink-0" aria-hidden="true" />
+        <span className="truncate">{run.automationName}</span>
+      </Link>
+      <span aria-hidden="true">·</span>
+      <time dateTime={run.scheduledAt} title={scheduled.toLocaleString()} className="shrink-0">
+        {scheduled.toLocaleString(undefined, {
+          month: "short",
+          day: "numeric",
+          hour: "numeric",
+          minute: "2-digit",
+        })}
+      </time>
+    </>
+  );
+}
+
 export function ConversationMessage({
   message: m,
+  automationRun,
   delegated = false,
   pullEvents,
 }: {
   message: Message;
+  automationRun?: ChatAutomationRun | undefined;
   delegated?: boolean;
   pullEvents?: { pull: Pull; opened: boolean }[] | undefined;
 }) {
@@ -121,12 +157,32 @@ export function ConversationMessage({
     }
   }
 
+  const sender = delegated ? "Parent agent" : "You";
+  const copyButton = copyText !== "" && (
+    <Button
+      type="button"
+      variant="ghost"
+      size="xs"
+      className="w-fit text-xs text-muted-foreground focus-visible:ring-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring md:pointer-events-none md:opacity-0 md:group-focus-within:pointer-events-auto md:group-focus-within:opacity-100 md:group-hover:pointer-events-auto md:group-hover:opacity-100"
+      onClick={() => {
+        void copy();
+      }}
+      aria-label="Copy message"
+      title={copyStatus}
+    >
+      <CopyIcon className="size-3" aria-hidden="true" />
+      <span role="status" className={copyStatus === "Copy" ? "sr-only" : ""}>
+        {copyStatus}
+      </span>
+    </Button>
+  );
+
   return (
     <div className="group relative min-w-0">
       <ChatMessage align={m.Role === "user" ? "end" : "start"}>
         <MessageContent>
           <span className="sr-only">
-            {m.Role === "user" ? (delegated ? "Parent agent" : "You") : "Flora"}
+            {m.Role === "user" ? (automationRun ? "Automation" : sender) : "Flora"}
           </span>
           {(parts.length > 0 || m.Text !== "") && (
             <Bubble variant={m.Role === "user" ? "muted" : "ghost"}>
@@ -169,23 +225,13 @@ export function ConversationMessage({
               </pre>
             </Alert>
           )}
-          {copyText !== "" && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="xs"
-              className="w-fit text-xs text-muted-foreground focus-visible:ring-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring md:pointer-events-none md:opacity-0 md:group-focus-within:pointer-events-auto md:group-focus-within:opacity-100 md:group-hover:pointer-events-auto md:group-hover:opacity-100"
-              onClick={() => {
-                void copy();
-              }}
-              aria-label="Copy message"
-              title={copyStatus}
-            >
-              <CopyIcon className="size-3" aria-hidden="true" />
-              <span role="status" className={copyStatus === "Copy" ? "sr-only" : ""}>
-                {copyStatus}
-              </span>
-            </Button>
+          {automationRun ? (
+            <MessageFooter className="gap-2 px-0 font-normal">
+              <AutomationSource run={automationRun} />
+              {copyButton}
+            </MessageFooter>
+          ) : (
+            copyButton
           )}
         </MessageContent>
       </ChatMessage>
