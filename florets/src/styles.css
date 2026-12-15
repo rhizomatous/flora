@@ -112,7 +112,7 @@
   --action-hover: #4565f6;
   --action-foreground: #fff;
   --action-border: #819aff;
-  --control-background: var(--surface-panel);
+  --control-background: oklch(1 0 0 / 50%);
   --control-muted: #737373;
   --control-hover: #ededed;
   --madlib-background: #e8e8e8;
@@ -159,7 +159,7 @@
 }
 
 .dark {
-  --control-background: var(--surface-panel);
+  --control-background: oklch(1 0 0 / 2.5%);
   --control-muted: #999;
   --control-hover: #292929;
   --madlib-background: #292929;
