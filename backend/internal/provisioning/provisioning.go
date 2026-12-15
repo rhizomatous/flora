@@ -423,14 +423,7 @@ func (m *Manager) start(ctx context.Context, chatID string, existingOnly bool) (
 				spec.Env = append(spec.Env, keyName+"="+credentials.ProviderKey)
 				runtimeConfig["model"] = credentials.Provider + "/" + credentials.Model
 				runtimeConfig["small_model"] = credentials.Provider + "/" + credentials.Model
-				// Limit the model override to OpenCode's title agent so other
-				// background tasks keep their existing model.
-				titleModel := map[string]string{
-					"anthropic": "anthropic/claude-haiku-4-5",
-					"openai":    "openai/gpt-5-nano",
-					"google":    "google/gemini-2.5-flash-lite",
-				}[credentials.Provider]
-				runtimeConfig["agent"] = map[string]any{"title": map[string]string{"model": titleModel}}
+				configureTitleModel(runtimeConfig, credentials.Provider)
 				runtimeConfig["enabled_providers"] = []string{credentials.Provider}
 			} else if !errors.Is(credentialsErr, storage.ErrNotFound) {
 				return Endpoint{}, credentialsErr

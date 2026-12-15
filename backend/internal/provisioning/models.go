@@ -13,6 +13,28 @@ import (
 	"github.com/rhizomatous/flora/backend/internal/storage"
 )
 
+// The bundled OpenCode catalog predates these models. Register a title-only
+// alias so a fresh machine can use them before its first catalog refresh.
+// Disabling tool calls keeps the alias out of Flora's coding model choices.
+func configureTitleModel(config map[string]any, provider string) {
+	model := map[string]any{"tool_call": false, "temperature": false}
+	switch provider {
+	case "anthropic":
+		model["id"] = "claude-haiku-5-5"
+	case "openai":
+		model["id"] = "gpt-6-luna"
+		model["options"] = map[string]string{"reasoningEffort": "none"}
+	case "google":
+		model["id"] = "gemini-3.5-flash-lite"
+	default:
+		return
+	}
+	config["provider"] = map[string]any{
+		provider: map[string]any{"models": map[string]any{"flora-title": model}},
+	}
+	config["agent"] = map[string]any{"title": map[string]string{"model": provider + "/flora-title"}}
+}
+
 // ModelMetadata boots only OpenCode's server from the specified pinned image. It has no
 // host mounts, checkout, setup command, GitHub credentials, or saved sessions.
 // The process deadline and AutoRemove also bound its lifetime if Flora exits.

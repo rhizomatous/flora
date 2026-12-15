@@ -96,14 +96,29 @@ func TestInstalledProviderEnvironmentAndEndpointRecovery(t *testing.T) {
 						Model string `json:"model"`
 					} `json:"title"`
 				} `json:"agent"`
+				Provider map[string]struct {
+					Models map[string]struct {
+						ID          string            `json:"id"`
+						ToolCall    *bool             `json:"tool_call"`
+						Temperature *bool             `json:"temperature"`
+						Options     map[string]string `json:"options"`
+					} `json:"models"`
+				} `json:"provider"`
 				Enabled []string `json:"enabled_providers"`
 			}
 			if json.Unmarshal([]byte(info.EnvValue("OPENCODE_CONFIG_CONTENT")), &config) != nil || config.Model != provider+"/installed-model" || config.SmallModel != config.Model || len(config.Enabled) != 1 || config.Enabled[0] != provider {
 				t.Fatal("installation model config missing")
 			}
-			titleModel := map[string]string{"anthropic": "claude-haiku-4-5", "openai": "gpt-5-nano", "google": "gemini-2.5-flash-lite"}
-			if config.Agent.Title.Model != provider+"/"+titleModel[provider] {
-				t.Fatalf("unexpected title model %q", config.Agent.Title.Model)
+			want := map[string]string{"anthropic": "claude-haiku-5-5", "openai": "gpt-6-luna", "google": "gemini-3.5-flash-lite"}
+			model := config.Provider[provider].Models["flora-title"]
+			if config.Agent.Title.Model != provider+"/flora-title" || model.ID != want[provider] {
+				t.Fatalf("unexpected title model %q -> %q", config.Agent.Title.Model, model.ID)
+			}
+			if model.ToolCall == nil || *model.ToolCall || model.Temperature == nil || *model.Temperature {
+				t.Fatal("title model must disable tools and temperature")
+			}
+			if provider == "openai" && model.Options["reasoningEffort"] != "none" {
+				t.Fatal("title generation should skip reasoning")
 			}
 			recovered, err := manager.Endpoint(ctx, chat.ID)
 			if err != nil || recovered != endpoint || len(engine.created) != 1 {
