@@ -374,12 +374,8 @@ func (s *Service) run(ctx context.Context, chatID string, message storage.Messag
 		var session struct {
 			ID string `json:"id"`
 		}
-		// OpenCode only generates a title for sessions created without one.
-		input := map[string]string{"title": c.Title}
-		if pending, _ := s.Store.ChatTitlePending(setupCtx, chatID, message.ID); pending {
-			delete(input, "title")
-		}
-		err = rt.call(setupCtx, "POST", "/session", input, &session)
+		// Supplying the preview prevents OpenCode from naming the session before the reply.
+		err = rt.call(setupCtx, "POST", "/session", map[string]string{"title": c.Title}, &session)
 		if err == nil && session.ID == "" {
 			err = errors.New("missing session identity")
 		}

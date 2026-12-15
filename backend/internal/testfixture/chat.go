@@ -108,7 +108,6 @@ func New(ctx context.Context, directory string, interactive bool, compaction ...
 	history := []json.RawMessage{}
 	var reserved *int64
 	turn := 0
-	var sessionTitle string
 	pending := false
 	answer := make(chan struct{})
 	events := make(chan string, 10)
@@ -148,10 +147,6 @@ func New(ctx context.Context, directory string, interactive bool, compaction ...
 			fmt.Fprint(w, `{}`)
 		case "/session":
 			fmt.Fprint(w, `{"id":"ses_browser"}`)
-		case "/session/ses_browser":
-			mu.Lock()
-			defer mu.Unlock()
-			json.NewEncoder(w).Encode(map[string]string{"id": "ses_browser", "title": sessionTitle})
 		case "/session/status":
 			fmt.Fprint(w, `{}`)
 		case "/instance/dispose":
@@ -230,9 +225,6 @@ func New(ctx context.Context, directory string, interactive bool, compaction ...
 				}{Type: "text", Text: "Runtime expanded " + input.Command + ": " + input.Arguments})
 			}
 			mu.Lock()
-			if len(input.Parts) > 0 && input.Parts[0].Text == "First browser prompt 🌸" {
-				sessionTitle = "Inspect the workspace"
-			}
 			turn++
 			n := turn
 			if input.MessageID == "" {

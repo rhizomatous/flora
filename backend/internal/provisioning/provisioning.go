@@ -423,8 +423,6 @@ func (m *Manager) start(ctx context.Context, chatID string, existingOnly bool) (
 				}
 				spec.Env = append(spec.Env, keyName+"="+credentials.ProviderKey)
 				runtimeConfig["model"] = credentials.Provider + "/" + credentials.Model
-				runtimeConfig["small_model"] = credentials.Provider + "/" + credentials.Model
-				configureTitleModel(runtimeConfig, credentials.Provider)
 				runtimeConfig["enabled_providers"] = []string{credentials.Provider}
 			} else if !errors.Is(credentialsErr, storage.ErrNotFound) {
 				return Endpoint{}, credentialsErr

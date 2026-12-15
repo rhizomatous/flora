@@ -38,10 +38,22 @@ func TestSavedImageUpgradeDocker(t *testing.T) {
 		t.Fatal(err)
 	}
 	var retained atomic.Bool
+	var titles atomic.Int32
 	provider := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
 		if strings.Contains(string(body), "original message") && strings.Contains(string(body), "second message") {
 			retained.Store(true)
+		}
+		var request struct{ Model string }
+		if err := json.Unmarshal(body, &request); err != nil {
+			t.Error(err)
+			return
+		}
+		if strings.HasPrefix(request.Model, "claude-haiku-") {
+			titles.Add(1)
+			if !strings.Contains(string(body), "fresh message") || !strings.Contains(string(body), "Assistant: Done") {
+				t.Error("title request missing the first exchange")
+			}
 		}
 		w.Header().Set("Content-Type", "text/event-stream")
 		for _, data := range []string{
@@ -97,15 +109,15 @@ func TestSavedImageUpgradeDocker(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	create := func(s *Service, key string) storage.Chat {
-		c, err := s.Create(ctx, project.ID, key, key, key+" message")
+	create := func(s *Service, key, title string) storage.Chat {
+		c, err := s.Create(ctx, project.ID, title, key, key+" message")
 		if err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { _ = engine.ContainerRemove(ctx, "flora-chat-"+c.ID, true) })
 		return waitStatus(t, s, c.ID, storage.Idle)
 	}
-	first := create(original, "original")
+	first := create(original, "original", "original")
 	if err := original.Stop(ctx, first.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -127,8 +139,18 @@ func TestSavedImageUpgradeDocker(t *testing.T) {
 	if !retained.Load() || second.ImageDigest != first.ImageDigest || second.HarnessVersion != "1.2.27" || second.SessionID != first.SessionID || second.ContainerID != first.ContainerID {
 		t.Fatal("lost original context or changed saved machine")
 	}
-	fresh := create(upgraded, "fresh")
+	fresh := create(upgraded, "fresh", "")
 	if fresh.ImageDigest == first.ImageDigest || fresh.HarnessVersion != "2.5.1" {
 		t.Fatal("new chat used previous image")
+	}
+	for deadline := time.Now().Add(5 * time.Second); fresh.Title == "fresh message" && time.Now().Before(deadline); {
+		time.Sleep(20 * time.Millisecond)
+		fresh, err = upgraded.Store.Chat(ctx, fresh.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if fresh.Title != "Done" || titles.Load() != 1 {
+		t.Fatalf("title %q after %d Haiku requests", fresh.Title, titles.Load())
 	}
 }

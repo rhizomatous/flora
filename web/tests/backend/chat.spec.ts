@@ -50,9 +50,6 @@ test("chat creation, recovery, controls, and logout", async ({ page, context }) 
   await page.getByRole("radio", { name: /^Yes/ }).check();
   await page.getByRole("button", { name: "Answer and continue", exact: true }).click();
   await page.getByText("Saved response 1", { exact: true }).waitFor();
-  await expect(
-    page.getByRole("heading", { name: "Inspect the workspace", exact: true }),
-  ).toBeVisible();
   await expect(page.locator('[data-slot="message"]').first()).toBeVisible();
   await expect(page.locator('[data-slot="trace"]').first()).toBeVisible();
   await expect(page.locator('[data-slot="markdown"]').first()).toBeVisible();
@@ -76,7 +73,7 @@ test("chat creation, recovery, controls, and logout", async ({ page, context }) 
   const chats = page.locator("#main-content").getByRole("list", { name: "Browser project chats", exact: true });
   await expect(chats).toBeVisible();
   await chats
-    .getByRole("link", { name: "Open chat: Inspect the workspace", exact: true })
+    .getByRole("link", { name: "Open chat: First browser prompt 🌸", exact: true })
     .click();
   await page.getByText("Saved response 2", { exact: true }).waitFor();
   // Exercise a genuine EventSource reconnect without replacing app API routes.

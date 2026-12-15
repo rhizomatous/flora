@@ -211,8 +211,20 @@ func TestOnlyPendingTitlesCanChange(t *testing.T) {
 		{"same", "Preview", "Generated", "Preview"},
 		{"unavailable", "", "", "Preview"},
 	} {
-		c, err := s.CreateChatRequest(ctx, p.ID, "", image, "1.2.27", tc.request, "Preview")
+		c, err := s.CreateChatRequest(ctx, p.ID, "", image, "2.5.1", tc.request, "Preview")
 		must(t, err)
+		first, err := s.AcceptMessage(ctx, c.ID, tc.request, "Preview")
+		must(t, err)
+		must(t, s.CompleteTurn(ctx, c.ID, first.Message.ID, "Done"))
+		next, err := s.AcceptMessage(ctx, c.ID, "follow-up", "Continue")
+		must(t, err)
+		for id, want := range map[string]bool{first.Message.ID: true, next.Message.ID: false} {
+			pending, err := s.ChatTitlePending(ctx, c.ID, id)
+			must(t, err)
+			if pending != want {
+				t.Fatalf("message %s pending=%t, want %t", id, pending, want)
+			}
+		}
 		change := ChatOrganization{Revision: &c.OrganizationRevision, Pinned: new(true)}
 		if tc.rename != "" {
 			change.Title = &tc.rename
@@ -221,9 +233,9 @@ func TestOnlyPendingTitlesCanChange(t *testing.T) {
 		must(t, err)
 		must(t, s.FinishChatTitle(ctx, c.ID, tc.generated))
 		must(t, s.FinishChatTitle(ctx, c.ID, "Too late"))
-		after, err := s.Chat(ctx, c.ID)
+		after, err := s.CreateChatRequest(ctx, p.ID, "", image, "2.5.1", tc.request, "Preview")
 		must(t, err)
-		if after.Title != tc.want || after.PinnedAt != before.PinnedAt || after.ActivityRevision != before.ActivityRevision {
+		if after.ID != c.ID || after.Title != tc.want || after.PinnedAt != before.PinnedAt || after.ActivityRevision != before.ActivityRevision {
 			t.Fatalf("%s: title=%q pin=%q activity=%d", tc.request, after.Title, after.PinnedAt, after.ActivityRevision)
 		}
 	}

@@ -110,3 +110,49 @@ func TestV2QuestionForm(t *testing.T) {
 		t.Fatalf("incorrect question: %s", payload)
 	}
 }
+
+func TestV2RegenerateTitle(t *testing.T) {
+	for _, tc := range []struct {
+		name, result, want string
+	}{
+		{"success", "  Improve\n navigation provider_SECRET  ", "Improve navigation [redacted]"},
+		{"long", strings.Repeat("界", 90), strings.Repeat("界", 65) + "…"},
+		{"unchanged", "Preview", ""},
+		{"unavailable", "", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var calls atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path != "/api/session/root" {
+					t.Errorf("unexpected path %s", r.URL.Path)
+				}
+				switch calls.Add(1) {
+				case 1:
+					body, _ := io.ReadAll(r.Body)
+					if r.Method != "PATCH" || string(body) != `{"title":""}` {
+						t.Errorf("unexpected regeneration request: %s %s", r.Method, body)
+					}
+					if tc.result == "" {
+						w.WriteHeader(http.StatusServiceUnavailable)
+						return
+					}
+					w.WriteHeader(http.StatusNoContent)
+				case 2:
+					if r.Method != "GET" || tc.result == "" {
+						t.Errorf("unexpected title read: %s", r.Method)
+					}
+					json.NewEncoder(w).Encode(object{"data": object{"id": "root", "title": tc.result}})
+				default:
+					t.Error("repeated title request")
+				}
+			}))
+			defer server.Close()
+			rt := newRuntime(provisioning.Endpoint{URL: server.URL, V2: true})
+			defer rt.client.CloseIdleConnections()
+			got := rt.generatedTitle(t.Context(), "root", "Preview", []string{"provider_SECRET"})
+			if got != tc.want || calls.Load() == 0 {
+				t.Fatalf("got %q after %d calls, want %q", got, calls.Load(), tc.want)
+			}
+		})
+	}
+}

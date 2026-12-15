@@ -82,7 +82,6 @@ const configDir = join(root, "config", "opencode");
 await mkdir(configDir, { recursive: true });
 const config = {
   model: "anthropic/claude-sonnet-4-6",
-  small_model: "anthropic/claude-sonnet-4-6",
   enabled_providers: ["anthropic"],
   permission: "allow",
   share: "disabled",
