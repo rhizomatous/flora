@@ -39,6 +39,50 @@ try {
     assert.deepEqual(errors, [], name);
   };
 
+  await openExample("scroll-area");
+  for (const direction of ["Vertical", "Horizontal"]) {
+    const area = page.getByRole("region", { name: direction, exact: true });
+    const viewport = area.locator('[data-slot="scroll-area-viewport"]');
+    const track = area.locator('[data-slot="scroll-area-scrollbar"]');
+    const thumb = track.locator('[data-slot="scroll-area-thumb"]');
+    const vertical = direction === "Vertical";
+
+    await viewport.hover();
+    await expect(track).toHaveCSS("opacity", "0");
+    assert.equal(
+      await track.evaluate((element) => {
+        const { x, y, width, height } = element.getBoundingClientRect();
+        return element.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+      }),
+      false,
+    );
+
+    await viewport.press(vertical ? "ArrowDown" : "ArrowRight");
+    await expect(track).toBeVisible();
+    await expect(track).toBeHidden();
+
+    await page.mouse.wheel(vertical ? 0 : 60, vertical ? 60 : 0);
+    await thumb.hover();
+    await expect(track).not.toHaveAttribute("data-scrolling");
+    await expect(track).toHaveCSS("opacity", "1");
+
+    const offset = () =>
+      viewport.evaluate((el, isVertical) => (isVertical ? el.scrollTop : el.scrollLeft), vertical);
+    const before = await offset();
+    const start = await thumb.boundingBox();
+    assert.ok(start);
+    await page.mouse.down();
+    await page.mouse.move(
+      start.x + start.width / 2 + (vertical ? -40 : 40),
+      start.y + start.height / 2 + (vertical ? 40 : -40),
+    );
+    await expect.poll(offset).toBeGreaterThan(before);
+    await expect(track).not.toHaveAttribute("data-scrolling");
+    await expect(track).toHaveCSS("opacity", "1");
+    await page.mouse.up();
+    await expect(track).toBeHidden();
+  }
+
   await openExample("combobox");
   const frameworkForm = page.getByRole("region", { name: "Form with Combobox", exact: true });
   await frameworkForm.getByRole("combobox", { name: "Framework", exact: true }).fill("Astro");

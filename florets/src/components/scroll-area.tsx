@@ -18,7 +18,7 @@ function ScrollArea({ className, children, ...props }: ScrollAreaPrimitive.Root.
         {children}
       </ScrollAreaPrimitive.Viewport>
       <ScrollBar />
-      <ScrollAreaPrimitive.Corner />
+      <ScrollAreaPrimitive.Corner className="pointer-events-none" />
     </ScrollAreaPrimitive.Root>
   );
 }
@@ -34,14 +34,16 @@ function ScrollBar({
       data-orientation={orientation}
       orientation={orientation}
       className={cn(
-        "flex touch-none p-px transition-colors select-none data-horizontal:h-2.5 data-horizontal:flex-col data-horizontal:border-t data-horizontal:border-t-transparent data-vertical:h-full data-vertical:w-2.5 data-vertical:border-l data-vertical:border-l-transparent",
+        "flex touch-none p-0.5 select-none data-horizontal:h-3 data-horizontal:flex-col data-vertical:w-3",
+        "invisible opacity-0 motion-safe:transition-[opacity,visibility]",
+        "data-scrolling:visible data-scrolling:opacity-100 hover:visible hover:opacity-100 active:visible active:opacity-100",
         className,
       )}
       {...props}
     >
       <ScrollAreaPrimitive.Thumb
         data-slot="scroll-area-thumb"
-        className="relative flex-1 rounded-full bg-border"
+        className="relative flex-1 rounded-full bg-muted-foreground"
       />
     </ScrollAreaPrimitive.Scrollbar>
   );
