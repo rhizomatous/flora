@@ -87,6 +87,15 @@
     top: 9px;
     left: var(--topbar-height);
   }
+  .chat-header .sidebar-toggle-space {
+    width: var(--topbar-height);
+    transition: none;
+  }
+  [data-slot="sidebar-wrapper"]:has(.sidebar-floating-connection)
+    .chat-header
+    .sidebar-toggle-space {
+    width: calc(var(--topbar-height) + 26px);
+  }
   .sidebar-floating-toggle {
     top: 0;
     transform: none;

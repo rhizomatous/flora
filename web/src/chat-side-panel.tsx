@@ -52,7 +52,7 @@ export function ChatSidePanel({
           }}
           className="min-h-0 flex-1 gap-0"
         >
-          <div className="florets-topbar flex shrink-0 items-center gap-1 px-3">
+          <div className="florets-topbar chat-header flex shrink-0 items-center md:gap-1 md:px-3">
             <span className="sidebar-toggle-space min-[901px]:hidden" aria-hidden="true" />
             <TabsList
               aria-label="Side panel tabs"

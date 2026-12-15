@@ -21,11 +21,17 @@ for (const width of [1440, 390]) {
     ] as const) {
       await page.goto(`/#${from}`);
       const breadcrumb = page.getByRole("navigation", { name: "Page breadcrumb", exact: true });
-      const link = breadcrumb.getByRole("link", { name: parent, exact: true });
+      const inSummary = width === 390 && from === `chats/${chat}`;
+      const separator = breadcrumb.locator('[data-slot="breadcrumb-separator"]');
+      if (inSummary) {
+        await breadcrumb.getByRole("button", { name: "Fix duplicate notes between pages" }).focus();
+        await expect(separator).toHaveCount(0);
+      } else {
+        await expect(separator.first()).toHaveText("/");
+      }
+      const container = inSummary ? page.getByLabel("Chat summary", { exact: true }) : breadcrumb;
+      const link = container.getByRole("link", { name: parent, exact: true });
       await expect(link).toBeVisible();
-      await expect(breadcrumb.locator('[data-slot="breadcrumb-separator"]').first()).toHaveText(
-        "/",
-      );
       await link.focus();
       await expect(link).toBeFocused();
       await page.keyboard.press("Enter");
@@ -83,10 +89,10 @@ for (const width of [1440, 560]) {
           ?.getBoundingClientRect();
         const button = nav.querySelector(".chat-title");
         const text = button?.firstElementChild?.getBoundingClientRect();
-        if (!slash || !button || !text) throw new Error("Missing chat breadcrumb");
+        if (!button || !text) throw new Error("Missing chat title");
         const box = button.getBoundingClientRect();
         return {
-          gap: text.left - slash.right,
+          gap: text.left - (slash?.right ?? nav.getBoundingClientRect().left),
           left: text.left - box.left,
           right: box.right - text.right,
           height: box.height,
