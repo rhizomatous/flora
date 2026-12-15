@@ -51,12 +51,14 @@ Use four semantic surfaces across Flora and Florets. In dark mode, each level is
 | --- | --- | --- |
 | `--surface-shell` | Darkest background | Sidebar and surrounding app chrome |
 | `--surface-canvas` | Main working surface | Page content and its header |
-| `--surface-panel` | Contained content | Cards, grouped settings, text fields, textareas, and the composer |
+| `--surface-panel` | Contained content | Cards, grouped settings, TextareaPanel, and the composer |
 | `--surface-overlay` | Floating content | Menus, popovers, dialogs, sheets, and the command palette |
 
 Use the matching Tailwind utilities, such as `bg-surface-panel`. Surface names describe their role rather than a particular component. Both themes use these roles, with colors defined in the shared stylesheet.
 
-Ordinary controls use `--control-background`, which maps to the panel surface, and the shared `--border` for their outline. Madlib pickers use `--madlib-background` and `--madlib-hover` to distinguish inline choices within a panel. Standalone inputs and inputs inside panels share the same fill. Input groups own the fill; their inner inputs remain transparent.
+Ordinary controls use `--control-background` on every surface. This fill blends white into the surface beneath the control at 50% opacity in light mode and 2.5% in dark mode. Controls stay white on white surfaces and appear slightly lighter on darker surfaces.
+
+Input groups apply the fill once to the group and keep their inner fields transparent. Madlib pickers use `--madlib-background` and `--madlib-hover` to distinguish inline choices within a panel.
 
 Containment does not automatically add elevation. Use Card for contained content and `variant="flush"` for groups of divided settings rows. Keep ordinary list rows transparent at rest. Use `--border` for canvas outlines, cards, dividers, controls, and overlays. Both themes define one shared neutral border color.
 
@@ -111,7 +113,7 @@ See the [composed settings example](../florets/docs/src/examples/components/sett
 
 ## Interaction and copy
 
-EditableText uses a native input or textarea with transparent fill and border at rest and during focus; its caret indicates text editing. Textarea keeps its panel treatment during focus. Other form controls and picker triggers retain their visible keyboard focus indicators. Preserve disabled states, invalid-field indicators, and accessible labels when composing controls.
+EditableText uses a native input or textarea with transparent fill and border at rest and during focus. Its caret indicates text editing. Textarea keeps its control fill when focused. Other form controls and picker triggers retain their visible keyboard focus indicators. Preserve disabled states, invalid-field indicators, and accessible labels when composing controls.
 
 Use short descriptions when they explain the setting or help the user choose. Helper phrases omit trailing periods. Keep validation errors specific to the action that needs correction.
 

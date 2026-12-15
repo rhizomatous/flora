@@ -305,6 +305,10 @@ func (s *Service) observeRecovery(ctx context.Context, c storage.Chat) {
 						s.recoveryStatus(ctx, c, storage.Waiting, "Flora needs your answer")
 					}
 					status := statuses[c.SessionID].Type
+					if rt.endpoint.V2 && len(statuses) > 0 {
+						// A background subagent can outlive its parent.
+						status = "busy"
+					}
 					if err == nil && !waiting && (status == "" || status == "idle") && completed && runtimeID != "" {
 						target, reason := storage.Idle, "Reconnected and recovered the saved terminal response; ready for new input. Transient activity may be missing."
 						if failure || runtimeFailure.Load() {

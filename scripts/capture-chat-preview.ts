@@ -7,15 +7,15 @@ import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { promisify } from "node:util";
 
-import type { Config, Session, Message, Part, QuestionRequest } from "@opencode-ai/sdk/v2";
+import type { Session } from "@opencode/sdk";
 
 import { keyboardReview, keyboardWalkthrough } from "./preview/keyboard-review.ts";
 
 const binary = process.env.OPENCODE_BIN ?? "opencode";
 // oxlint-disable-next-line typescript/strict-void-return -- Node promisify accepts the callback-based execFile overload.
 const { stdout: versionOutput } = await promisify(execFile)(binary, ["--version"]);
-const version = versionOutput.trim();
-assert.equal(version, "1.2.27", "Use the OpenCode version pinned in agent/image/Dockerfile");
+const version = versionOutput.trim().replace(/^opencode v/, "");
+assert.equal(version, "2.5.1", "Use the OpenCode version pinned in agent/image/Dockerfile");
 const root = await mkdtemp(join(tmpdir(), "flora-preview-capture-"));
 const workspace = join(root, "workspace");
 await mkdir(workspace);
@@ -70,18 +70,17 @@ const provider = createServer((req, res) => {
               { label: "Sidebar", description: "Keep settings visible at all times." },
             ],
             multiple: false,
-            custom: true,
           },
         ],
       };
     } else if (n === 1 && scenario === "recovery") {
       tool = "read";
-      input = { filePath: join(workspace, "missing.ts") };
+      input = { path: join(workspace, "missing.ts") };
     } else if (n === 1 || (n === 2 && scenario === "recovery")) {
-      tool = "bash";
+      tool = "shell";
       input = {
         command: String.raw`printf 'Checking workspace\n'; sleep 2; printf 'Checks passed\n'`,
-        description: "Check workspace",
+
         timeout: 10_000,
       };
     }
@@ -126,9 +125,10 @@ await new Promise<void>((resolve) => {
 const address = provider.address();
 assert.ok(address !== null && typeof address !== "string");
 // oxlint-disable-next-line typescript/no-unsafe-assignment -- This reads the committed OpenCode configuration.
-const config: Config = JSON.parse(
+const config: Record<string, unknown> = JSON.parse(
   await readFile(new URL("../agent/image/opencode.json", import.meta.url), "utf8"),
 );
+config.enabled_providers = ["anthropic"];
 config.provider = {
   anthropic: {
     options: { baseURL: `http://127.0.0.1:${address.port}/v1`, apiKey: "offline-fixture" },
@@ -146,8 +146,7 @@ const child = spawn(binary, ["serve", "--hostname", "127.0.0.1", "--port", "0"],
     OPENCODE_CONFIG_CONTENT: JSON.stringify(config),
     OPENCODE_DISABLE_PROJECT_CONFIG: "true",
     OPENCODE_DISABLE_MODELS_FETCH: "true",
-    OPENCODE_DISABLE_DEFAULT_PLUGINS: "true",
-    OPENCODE_ENABLE_QUESTION_TOOL: "true",
+    OPENCODE_SERVER_PASSWORD: "fixture",
   },
   stdio: ["ignore", "pipe", "pipe"],
 });
@@ -175,17 +174,18 @@ try {
     });
   });
   console.log(`OpenCode ready at ${base}`);
+  const auth = `Basic ${Buffer.from("opencode:fixture").toString("base64")}`;
   const api = async <T>(path: string, body?: object) => {
     const response = await fetch(
-      base + path,
+      `${base}/api${path}`,
       body
         ? {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: { "Content-Type": "application/json", Authorization: auth },
             body: JSON.stringify(body),
             signal: AbortSignal.timeout(60_000),
           }
-        : { signal: AbortSignal.timeout(10_000) },
+        : { headers: { Authorization: auth }, signal: AbortSignal.timeout(10_000) },
     );
     assert.ok(response.ok, `${path}: ${response.status}`);
     const text = await response.text();
@@ -196,64 +196,49 @@ try {
   for (const [name, prompt] of Object.entries(scenarioPrompts)) {
     activeScenario = name;
     console.log(`Capturing ${name}`);
-    const session = await api<Session>("/session", { title: `Preview ${name}` });
-    const pending = api(`/session/${session.id}/message`, {
-      model: { providerID: "anthropic", modelID: "claude-sonnet-4-6" },
-      parts: [{ type: "text", text: prompt }],
+    const { data: session } = await api<{ data: typeof Session.Info.Encoded }>("/session", {
+      title: `Preview ${name}`,
     });
-    const progress = { done: false };
-    // oxlint-disable-next-line promise/prefer-await-to-then, unicorn/prefer-top-level-await -- Poll snapshots while the prompt is in flight.
-    const completion = pending.then(() => {
-      progress.done = true;
-      return true;
-    });
+    const path = `/session/${session.id}`;
+    await api(`${path}/prompt`, { text: prompt });
     const frames = [];
     for (let tick = 0; tick < 200; tick++) {
       await delay(100);
-      const history = await api<{ info: Message; parts: Part[] }[]>(
-        `/session/${session.id}/message`,
+      const { data: history } = await api<{ data: { type: string }[] }>(
+        `${path}/message?order=asc`,
       );
-      const pendingQuestions = await api<QuestionRequest[]>("/question");
-      const questions = pendingQuestions.filter(
-        (q: { sessionID: string }) => q.sessionID === session.id,
-      );
-      const frame = { history, questions };
+      const { data: forms } = await api<{ data: { id: string }[] }>(`${path}/form`);
+      const frame = { sessionID: session.id, history, forms };
       if (JSON.stringify(frame) !== JSON.stringify(frames.at(-1))) frames.push(frame);
-      if (questions.length > 0 || progress.done) break;
+      if (forms.length > 0 || history.at(-1)?.type === "idle") break;
     }
-    assert.ok(frames.length > 0 && (progress.done || name === "waiting"), `${name} did not finish`);
+    const final = frames.at(-1);
+    assert.ok(
+      final && (final.forms.length > 0 || final.history.at(-1)?.type === "idle"),
+      `${name} did not finish`,
+    );
+    for (const form of final.forms) {
+      await api(`${path}/form/${form.id}/reply`, { answer: { q0: "Workspace menu" } });
+      await api(`/experimental${path}/wait`, {});
+    }
     if (name === "long") {
-      await completion;
-      await api(`/session/${session.id}/message`, {
-        model: { providerID: "anthropic", modelID: "claude-sonnet-4-6" },
-        parts: [
-          {
-            type: "text",
-            text: "Can you walk through the keyboard behavior and show another example?",
-          },
-        ],
+      await api(`${path}/prompt`, {
+        text: "Can you walk through the keyboard behavior and show another example?",
       });
-      const history = await api<{ info: Message; parts: Part[] }[]>(
-        `/session/${session.id}/message`,
+      await api(`/experimental${path}/wait`, {});
+      const { data: history } = await api<{ data: { type: string }[] }>(
+        `${path}/message?order=asc`,
       );
-      frames.push({ history, questions: [] });
+      frames.push({ sessionID: session.id, history, forms: [] });
     }
-    console.log(`Captured ${name}: ${frames.length} frames`);
     scenarios.push({ name, frames });
-    if (name === "waiting") {
-      const questions = await api<QuestionRequest[]>("/question");
-      for (const q of questions) {
-        await api(`/question/${q.id}/reply`, { answers: [["Workspace menu"]] });
-      }
-    }
-    await completion;
     activeScenario = undefined;
   }
   // Only the isolated temporary workspace path is normalized; message/part payloads come from OpenCode.
   const serialized = JSON.stringify(scenarios, null, 2).replaceAll(workspace, "/workspace");
   await writeFile(
     new URL("preview/captured.ts", import.meta.url),
-    `/* oxlint-disable unicorn/numeric-separators-style, unicorn/prefer-string-raw -- Preserve serialized OpenCode payloads. */\n// Generated by npm run preview:capture using OpenCode ${version} and a local deterministic provider.\nimport type { Message, Part, QuestionRequest } from "@opencode-ai/sdk/v2";\n\nexport const captured = ${serialized} satisfies { name: string; frames: { history: { info: Message; parts: Part[] }[]; questions: QuestionRequest[] }[] }[];\n`,
+    `/* oxlint-disable unicorn/numeric-separators-style, unicorn/prefer-string-raw -- Preserve serialized OpenCode payloads. */\n// Generated by npm run preview:capture using OpenCode ${version} and a local deterministic provider.\nimport {project, type Capture} from "./project.ts";\n\nconst scenarios = ${serialized} satisfies Capture[];\nexport const captured=project(scenarios);\n`,
   );
   console.log(`Captured ${scenarios.length} scenarios from OpenCode ${version}.`);
 } finally {

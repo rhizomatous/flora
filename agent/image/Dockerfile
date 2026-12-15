@@ -1,6 +1,6 @@
 # Release builds use the pinned multi-architecture Alpine image. A trusted
 # development image can supply the project tools beneath the same runtime.
-ARG BASE_IMAGE=ghcr.io/anomalyco/opencode:1.2.27@sha256:f2bbfa29335cade41bf6928673582b42c56acbaaa75c0020dba34650adb7ce0a
+ARG BASE_IMAGE=ghcr.io/anomalyco/opencode:2.5.1@sha256:74533198ef795e10c1c9ba5379cf3df6c4ca7368574560c5cddfb0d926803f7e
 FROM ${BASE_IMAGE}
 USER root
 RUN --mount=type=bind,source=flora,target=/tmp/flora-tools sh /tmp/flora-tools/install.sh
@@ -22,11 +22,9 @@ COPY entrypoint.sh /usr/local/bin/flora-entrypoint
 COPY opencode.json /etc/flora/opencode.json
 COPY instructions.txt /etc/flora/instructions.txt
 # Project config is disabled so repository files cannot override installation
-# settings or Flora's saved runtime preferences. The question tool flag is a safeguard; the pinned
-# cli client identity already registers it in headless serve mode.
-ENV HOME=/home/flora XDG_DATA_HOME=/home/flora/.local/share \
+# settings or Flora's saved runtime preferences.
+ENV FLORA_OPENCODE_VERSION=2.5.1 HOME=/home/flora XDG_DATA_HOME=/home/flora/.local/share \
     XDG_STATE_HOME=/home/flora/.local/state XDG_CONFIG_HOME=/home/flora/.config \
-    OPENCODE_CONFIG=/etc/flora/opencode.json OPENCODE_DISABLE_PROJECT_CONFIG=true \
-    OPENCODE_DISABLE_DEFAULT_PLUGINS=true OPENCODE_ENABLE_QUESTION_TOOL=true
+    OPENCODE_CONFIG=/etc/flora/opencode.json OPENCODE_DISABLE_PROJECT_CONFIG=true
 WORKDIR /workspace
 ENTRYPOINT ["sh", "/usr/local/bin/flora-entrypoint"]

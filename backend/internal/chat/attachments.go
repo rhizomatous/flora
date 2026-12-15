@@ -136,7 +136,7 @@ func (s *Service) runtimeParts(ctx context.Context, rt *runtime, message storage
 		if err != nil {
 			return nil, err
 		}
-		if a.MIME == "text/plain" && storage.MessageCommand(message) == nil {
+		if a.MIME == "text/plain" && (rt.endpoint.V2 || storage.MessageCommand(message) == nil) {
 			parts = append(parts, map[string]string{"type": "text", "text": "Attached document: " + a.Name + "\n\n" + string(data)})
 			continue
 		}

@@ -22,7 +22,7 @@ test("context displays the reported snapshot and handles an unknown limit", asyn
     "40",
   );
   await expect(page.getByText("System prompt", { exact: true })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Compact at", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Compact at", exact: true })).toBeEnabled();
   await page.keyboard.press("Escape");
   usage.tokens = 10_000;
   await page.reload();

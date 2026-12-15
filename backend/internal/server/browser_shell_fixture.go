@@ -66,7 +66,7 @@ func newShellBrowserInstance() (_ *BrowserInstance, err error) {
 	if err != nil {
 		return nil, err
 	}
-	manager, err := provisioning.New(engine, store, provisioning.Config{NetworkID: network.ID, BrokerGateway: network.Gateways[0], ImageRef: image, ImageDigest: "preview/agent@" + img.ID, ImageID: img.ID, HarnessVersion: "1.2.27", ReadyTimeout: time.Minute}, nil)
+	manager, err := provisioning.New(engine, store, provisioning.Config{NetworkID: network.ID, BrokerGateway: network.Gateways[0], ImageRef: image, ImageDigest: "preview/agent@" + img.ID, ImageID: img.ID, HarnessVersion: "2.5.1", ReadyTimeout: time.Minute}, nil)
 	if err != nil {
 		return nil, err
 	}

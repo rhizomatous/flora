@@ -198,7 +198,7 @@ chat list and run history, and reset when the preview server restarts. Schedules
 do not execute automatically. Other mutations return a read-only error. Changed-file review data is illustrative. The preview
 plugin and fixtures are not included in production builds.
 
-Message and question fixtures were captured from Flora's pinned OpenCode 1.2.27
+Message and question fixtures were captured from Flora's pinned OpenCode 2.5.1
 server using a local deterministic Anthropic-compatible provider. OpenCode executes
 the tools and produces the payloads; only the temporary workspace path is replaced
 with `/workspace`. The committed captures are checked against that exact SDK version.
@@ -206,10 +206,10 @@ Flora's saved-message and activity envelopes are constructed separately, since t
 browser does not consume OpenCode's API directly. This is a UI fixture, not a claim
 that the sample prose came from a live model.
 
-To recapture, install OpenCode **1.2.27** separately, then run
+To recapture, install OpenCode **2.5.1** separately, then run
 `OPENCODE_BIN=/absolute/path/to/opencode npm run preview:capture` followed by
 `npm run format` and `npm run check`. The capture command rejects other versions,
-uses temporary HOME/XDG directories, disables project config and default plugins,
+uses temporary HOME/XDG directories, disables project config,
 and supplies only a local provider with a fake key. It runs a bounded shell check
 and a missing-file read in its temporary workspace. No existing OpenCode sessions
 or credentials are used. Update the image, SDK pin, and captures together when
@@ -220,8 +220,8 @@ changing the runtime version.
 Build the pinned image as described in `agent/README.md`, then supply
 `-agent-image` with its digest-pinned reference. For a local build, also supply
 `-agent-image-digest` with its recorded `name@sha256:...` identity and
-`-agent-image-id` with the expected Docker content ID. The harness version is
-fixed to the image's OpenCode 1.2.27. Docker must run on the same host as Flora's
+`-agent-image-id` with the expected Docker content ID. New machines use OpenCode 2.5.1.
+Existing chats keep their saved image and OpenCode version. Docker must run on the same host as Flora's
 storage. `-docker-socket` defaults to `/var/run/docker.sock`.
 
 Every app startup manages an owned private Docker bridge and broker CA, independent
@@ -245,10 +245,10 @@ does not prove runtime liveness after an application restart. Before delivering 
 follow-up, Flora checks that the existing runtime session is idle. An uncertain
 or busy runtime remains blocked until an explicit interrupt or container stop.
 
-**Interrupt current work** keeps the machine running. Flora waits for terminal
-OpenCode parts, closes OpenCode's workspace resources including language-server
-clients, and verifies that tool processes have exited before allowing new work.
-Language servers start again on demand in later work. Background jobs or custom
+**Interrupt current work** keeps the machine running. Flora interrupts the main
+session and active subagents, waits for work to end, reloads the workspace, and
+checks that tool processes have exited. OpenCode 2.5.1 no longer runs built-in
+language servers. Background jobs or custom
 services that survive resource shutdown can prevent confirmation. A service still
 starting during disposal may also survive and require a machine stop. The chat
 remains blocked until teardown is confirmed. Question replies are also blocked
@@ -269,21 +269,20 @@ The active turn checks pending questions independently of the browser and SSE.
 Failed checks preserve known waits, and stale checks cannot undo newer questions
 or confirmed answers.
 
-The pinned runtime may buffer prompt response headers until a turn ends. Flora
-bounds the wait for acceptance evidence and for a response after saved completion,
-rather than imposing a short header deadline on valid work or question waits.
-An unresponsive history/capture path also ends the HTTP worker with delivery
-marked uncertain. These bounds never authorize resending an accepted message.
+OpenCode 2.5.1 acknowledges prompts and commands before execution finishes.
+Flora tracks live events and reads paginated history while it waits for the agent
+and its subagents. A failed completion check leaves delivery uncertain. Flora
+never resends the message automatically.
 
 For a no-paid-provider runtime integration check, build a uniquely named local
 agent image and run `FLORA_CHAT_TEST_IMAGE=<local-tag> go -C backend test -v
 -run TestChatDocker ./internal/chat` inside the Nix shell. It uses a local
 Anthropic-compatible fixture with the real pinned runtime, setup, Git workspace,
-bash tool, questions, and follow-ups. On native Linux, set
-`FLORA_CHAT_PROVIDER_HOST` to a host address reachable from the container.
-Set `FLORA_CHAT_TEST_LSP=1` to install Go and gopls during the fixture's setup and
-verify interruption with a real connected language server, followed by lazy LSP
-restart in the same saved session. CI enables this coverage.
+shell commands, questions, subagents, usage, interruptions, and follow-ups.
+On native Linux, set `FLORA_CHAT_PROVIDER_HOST` to a host address reachable from
+the container. To check a stopped chat across the upgrade, also set
+`FLORA_CHAT_V1_IMAGE` to a local Flora image with OpenCode 1.2.27 and run
+`TestSavedImageUpgradeDocker` in the same package.
 
 For the Chromium app check, run `npx playwright install chromium` and
 `make browser` in the Nix shell. This launches the compiled UI against the real
@@ -470,18 +469,15 @@ choice or its agent default. Active work keeps its accepted setting. Subagents
 share the agent's token reserve, so their threshold depends on their own
 model's input limit.
 
-The pinned OpenCode 1.2.27 applies custom reserves only to models reporting an
-explicit input limit. Flora offers thresholds from 1 token through the runtime
-default, preserving its default output reserve. Models with only a context limit
-ignore custom reserves; Flora displays their default threshold without an edit
-control. Models without a context limit show an unknown threshold. Reported
-context usage remains the latest main-session call, separate from the selected
-model and its compaction preference. Unknown context limits have no percentage.
-Supporting custom thresholds for context-only models requires a runtime change
-to apply the reserve in that branch of the overflow calculation.
+OpenCode 2.5.1 uses the smaller of the model's positive input and context limits,
+or the only limit available. It reserves 15% of that window, rounded down, with
+a minimum reserve of 16,000 tokens for windows of at least 32,000 tokens.
+Flora offers thresholds from 1 token through the remaining window. Older chats
+using OpenCode 1.2.27 still need an explicit input limit for custom thresholds.
+Reported context usage reflects the latest main-session call. Unknown context
+limits have no percentage.
 
-Run `OPENCODE_BIN=/path/to/opencode-1.2.27 node scripts/check-compaction.ts` to
-verify behavior with the exact pinned binary, an isolated temporary model catalog,
-and a deterministic local provider. The fixture checks default versus custom
-compaction, ignored reserves without input limits, restart persistence, retained
-history, and summary-based continuation. It uses no real provider credentials.
+Run `OPENCODE_BIN=/path/to/opencode-2.5.1 node scripts/check-compaction.ts` to
+verify the pinned binary with a temporary home and a local provider. The fixture
+compares default and custom compaction, restarts the server, and checks that
+history survives and the agent receives the summary on continuation.

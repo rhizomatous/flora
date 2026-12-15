@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"time"
 
+	"github.com/rhizomatous/flora/backend/internal/provisioning"
 	"github.com/rhizomatous/flora/backend/internal/storage"
 )
 
@@ -47,6 +49,28 @@ func compactionBounds(m ModelOption) Compaction {
 	return result
 }
 
+// V2 uses the smaller positive input/context limit. Its default buffer is
+// 15% with a 16,000 token floor on windows of at least 32,000 tokens.
+func v2Bounds(m ModelOption) (Compaction, int64) {
+	window := m.ContextLimit
+	if m.InputLimit > 0 && (window <= 0 || m.InputLimit < window) {
+		window = m.InputLimit
+	}
+	result := Compaction{Provider: m.Provider, Model: m.ID}
+	if window <= 0 || window > 1e12 {
+		result.Reason = "This model does not report a usable input limit."
+		return result, 0
+	}
+	buffer := window * 15 / 100
+	if window >= 32000 {
+		buffer = max(buffer, 16000)
+	}
+	threshold := window - buffer
+	result.Default = &threshold
+	result.Maximum = &threshold
+	return result, window
+}
+
 func (s *Service) Compaction(ctx context.Context, id string) (Compaction, error) {
 	c, err := s.Store.Chat(ctx, id)
 	if err != nil {
@@ -58,12 +82,16 @@ func (s *Service) Compaction(ctx context.Context, id string) (Compaction, error)
 		e = options.Default
 	}
 	result := Compaction{Provider: e.Provider, Model: e.Model, Reason: options.Error}
-	if strings.TrimPrefix(c.HarnessVersion, "opencode/") != "1.2.27" {
+	if version := strings.TrimPrefix(c.HarnessVersion, "opencode/"); version != "1.2.27" && version != "2.5.1" {
 		result.Reason = "Custom compaction is not verified for this chat's OpenCode version."
 	} else if options.Error == "" {
 		for _, m := range options.Models {
 			if m.Provider == e.Provider && m.ID == e.Model {
-				result = compactionBounds(m)
+				if version == "2.5.1" {
+					result, _ = v2Bounds(m)
+				} else {
+					result = compactionBounds(m)
+				}
 				break
 			}
 		}
@@ -118,7 +146,7 @@ func (s *Service) applyCompaction(ctx context.Context, rt *runtime, c storage.Ch
 	if threshold == nil && config.Compaction.Reserved == nil {
 		return nil
 	}
-	if strings.TrimPrefix(c.HarnessVersion, "opencode/") != "1.2.27" {
+	if version := strings.TrimPrefix(c.HarnessVersion, "opencode/"); version != "1.2.27" && version != "2.5.1" {
 		return errors.New("compaction runtime version is unsupported")
 	}
 	var providers runtimeProviders
@@ -134,6 +162,50 @@ func (s *Service) applyCompaction(ctx context.Context, rt *runtime, c storage.Ch
 			break
 		}
 		option := ModelOption{Provider: e.Provider, ID: e.Model, ContextLimit: m.Limit.Context, InputLimit: m.Limit.Input, OutputLimit: m.Limit.Output}
+		if rt.endpoint.V2 {
+			var buffer *int64
+			if threshold != nil {
+				bounds, window := v2Bounds(option)
+				if bounds.Maximum == nil || *threshold < 1 || *threshold > *bounds.Maximum || config.Compaction.Auto != nil && !*config.Compaction.Auto {
+					return errors.New("invalid compaction threshold")
+				}
+				n := window - *threshold
+				buffer = &n
+				if current := config.Compaction.Reserved; current != nil && *current == n {
+					return nil
+				}
+			}
+			paths, err := s.Store.Paths(ctx, c.ID)
+			if err != nil {
+				return err
+			}
+			if err = provisioning.SetBuffer(paths, buffer); err != nil {
+				return err
+			}
+			// A bind mount can still expose the preceding file on the first
+			// reload. Retry only the idle configuration read, never the prompt.
+			for attempt := 0; attempt < 4; attempt++ {
+				if attempt > 0 {
+					select {
+					case <-ctx.Done():
+						return ctx.Err()
+					case <-time.After(time.Duration(attempt) * 100 * time.Millisecond):
+					}
+				}
+				if err = rt.call(ctx, "POST", "/location/reload", nil, nil); err != nil {
+					return err
+				}
+				config.Compaction.Reserved = nil
+				if err = rt.call(ctx, "GET", "/config", nil, &config); err != nil {
+					return err
+				}
+				got := config.Compaction.Reserved
+				if got == nil && buffer == nil || got != nil && buffer != nil && *got == *buffer {
+					return nil
+				}
+			}
+			return errors.New("runtime did not apply compaction buffer")
+		}
 		bounds := compactionBounds(option)
 		output := min(m.Limit.Output, int64(32000))
 		if output <= 0 {

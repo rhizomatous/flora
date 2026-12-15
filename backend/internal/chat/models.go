@@ -131,9 +131,7 @@ func (s *Service) modelsForProvider(ctx context.Context, credentials storage.Cre
 			return providerOptions(providers, fallback)
 		}
 		image = c.ImageDigest
-		if c.HarnessVersion != version {
-			return fallback
-		}
+		version = c.HarnessVersion
 	}
 	// A changed credential or pinned runtime must not reuse an older discovery.
 	identity := sha256.Sum256([]byte(credentials.Provider + "\x00" + credentials.Model + "\x00" + credentials.ProviderKey + "\x00" + image + "\x00" + version))

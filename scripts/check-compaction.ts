@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { promisify } from "node:util";
 
-import type { Config, Session, Message, Part } from "@opencode-ai/sdk/v2";
+import type { Session, SessionMessage } from "@opencode/sdk";
 
 const binary = process.env.OPENCODE_BIN ?? "opencode";
 const root = await mkdtemp(join(tmpdir(), "flora-compaction-"));
@@ -15,7 +15,18 @@ const workspace = join(root, "workspace");
 await mkdir(workspace);
 let requests: string[] = [];
 let first = true;
-const summary = "Remember the project password is marigold. Continue the same task.";
+const summary = `## Objective
+- Continue the same task.
+
+## Work State
+### Completed
+- Recorded the password.
+
+## Next Move
+1. Continue the project.
+
+## Important Context
+- The project password is marigold.`;
 const provider = createServer((req, res) => {
   // oxlint-disable-next-line promise/prefer-await-to-then -- HTTP handlers do not await a returned promise.
   void respond().catch(() => {
@@ -27,7 +38,7 @@ const provider = createServer((req, res) => {
     for await (const chunk of req) chunks.push(Buffer.from(chunk));
     const body = Buffer.concat(chunks).toString();
     requests.push(body);
-    const compacting = body.includes("Provide a detailed prompt for continuing");
+    const compacting = body.includes("structured summary");
     const input = first ? 30_000 : 100;
     first = false;
     res.writeHead(200, { "Content-Type": "text/event-stream" });
@@ -39,7 +50,7 @@ const provider = createServer((req, res) => {
         type: "message",
         role: "assistant",
         content: [],
-        model: "fixture",
+        model: "claude-sonnet-4-6",
         stop_reason: null,
         stop_sequence: null,
         usage: { input_tokens: input, output_tokens: 0 },
@@ -67,40 +78,11 @@ await new Promise<void>((resolve) => {
 });
 const address = provider.address();
 assert.ok(address !== null && typeof address !== "string");
-const catalog = join(root, "models.json");
-const catalogModel = {
-  id: "fixture",
-  name: "Fixture",
-  release_date: "2026-01-01",
-  attachment: false,
-  reasoning: false,
-  temperature: false,
-  tool_call: true,
-  options: {},
-  limit: { context: 100_000, input: 90_000, output: 8000 },
-};
-await writeFile(
-  catalog,
-  JSON.stringify({
-    anthropic: {
-      id: "anthropic",
-      name: "Fixture provider",
-      env: ["ANTHROPIC_API_KEY"],
-      npm: "@ai-sdk/anthropic",
-      models: {
-        fixture: catalogModel,
-        contextonly: {
-          ...catalogModel,
-          id: "contextonly",
-          limit: { context: 100_000, output: 8000 },
-        },
-      },
-    },
-  }),
-);
+const configDir = join(root, "config", "opencode");
+await mkdir(configDir, { recursive: true });
 const config = {
-  model: "anthropic/fixture",
-  small_model: "anthropic/fixture",
+  model: "anthropic/claude-sonnet-4-6",
+  small_model: "anthropic/claude-sonnet-4-6",
   enabled_providers: ["anthropic"],
   permission: "allow",
   share: "disabled",
@@ -112,7 +94,7 @@ const config = {
   },
 };
 const env = {
-  OPENCODE_MODELS_PATH: catalog,
+  OPENCODE_SERVER_PASSWORD: "fixture",
   PATH: process.env.PATH,
   HOME: root,
   XDG_CONFIG_HOME: join(root, "config"),
@@ -122,7 +104,6 @@ const env = {
   OPENCODE_CONFIG_CONTENT: JSON.stringify(config),
   OPENCODE_DISABLE_PROJECT_CONFIG: "true",
   OPENCODE_DISABLE_MODELS_FETCH: "true",
-  OPENCODE_DISABLE_DEFAULT_PLUGINS: "true",
 };
 let child: ReturnType<typeof spawn> | undefined;
 function start() {
@@ -168,86 +149,77 @@ async function stop() {
 }
 let base = "";
 async function api<T>(path: string, method = "GET", body?: object) {
-  const response = await fetch(base + path, {
+  const response = await fetch(`${base}/api${path}`, {
     method,
-    ...(body
-      ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
-      : {}),
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Basic ${Buffer.from("opencode:fixture").toString("base64")}`,
+    },
+    ...(body ? { body: JSON.stringify(body) } : {}),
     signal: AbortSignal.timeout(30_000),
   });
   assert.ok(response.ok, `${path}: ${response.status} ${await response.clone().text()}`);
-  const value: unknown = await response.json();
+  const value: unknown = response.status === 204 ? undefined : await response.json();
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- The fixture checks returned values at each call site.
   return value as T;
 }
-async function reserve(value: number) {
-  await api("/global/config", "PATCH", { compaction: { reserved: value } });
-  // Global updates dispose instances asynchronously. Confirm the next instance reads the setting.
-  await api("/instance/dispose", "POST");
-  const actual = await api<Config>("/config");
-  assert.equal(actual.compaction?.reserved, value);
+async function reserve(buffer?: number) {
+  await writeFile(
+    join(configDir, "opencode.json"),
+    JSON.stringify({ compaction: { buffer, background: false } }),
+  );
+  await api("/location/reload", "POST");
 }
-function turn(id: string, model: string, text: string) {
-  return api(`/session/${id}/message`, "POST", {
-    model: { providerID: "anthropic", modelID: model },
-    parts: [{ type: "text", text }],
-  });
+async function turn(id: string, text: string) {
+  await api(`/session/${id}/prompt`, "POST", { text });
+  await api(`/experimental/session/${id}/wait`, "POST");
 }
 try {
   // oxlint-disable-next-line typescript/strict-void-return -- Node promisify accepts execFile callback overloads.
   const { stdout: version } = await promisify(execFile)(binary, ["--version"], { env });
-  assert.equal(version.trim(), "1.2.27");
+  assert.equal(version.trim(), "opencode v2.5.1");
   base = await start();
-
-  for (const [name, model, reserved, expected] of [
-    ["default", "fixture", 8000, false],
-    ["custom", "fixture", 65_000, true],
-    ["unsupported", "contextonly", 65_000, false],
-  ] as const) {
-    await reserve(8000);
+  for (const custom of [false, true]) {
+    await reserve();
     requests = [];
     first = true;
-    const session = await api<Session>("/session", "POST", { title: name });
-    await turn(session.id, model, "Remember the project password is marigold.");
-    await reserve(reserved);
-    if (name === "custom") {
+    const { data: session } = await api<{ data: typeof Session.Info.Encoded }>("/session", "POST", {
+      title: "Compaction check",
+    });
+    await turn(session.id, "Remember the project password is marigold.");
+    if (custom) {
+      const { data } = await api<{ data: { id: string; limit: { context: number } }[] }>("/model");
+      const model = data.find((m) => m.id === "claude-sonnet-4-6");
+      assert.ok(model);
+      await reserve(model.limit.context - 25_000);
       await stop();
       base = await start();
-      const actual = await api<Config>("/config");
-      assert.equal(actual.compaction?.reserved, reserved, "global reserve survives restart");
     }
-    await turn(session.id, model, "Continue our project and keep its password.");
-    const history = await api<{ info: Message; parts: Part[] }[]>(`/session/${session.id}/message`);
-
-    assert.equal(
-      history.some((m) => m.info.role === "assistant" && m.info.summary === true),
-      expected,
-      name,
+    await turn(session.id, "Continue our project and keep its password.");
+    const { data: history } = await api<{ data: (typeof SessionMessage.Info.Encoded)[] }>(
+      `/session/${session.id}/message`,
     );
-    if (expected) {
-      assert.ok(requests.some((body) => body.includes("Provide a detailed prompt for continuing")));
+    assert.equal(history[0]?.type, "idle");
+    assert.ok(history.some((m) => m.type === "assistant" && m.finish === "stop"));
+    console.log(
+      custom ? "Custom buffer after restart" : "Default buffer",
+      history.map((m) => m.type),
+    );
+    assert.equal(
+      history.some((m) => m.type === "compaction" && m.status === "completed"),
+      custom,
+    );
+    assert.ok(
+      history.some(
+        (m) => m.type === "user" && m.text === "Remember the project password is marigold.",
+      ),
+    );
+    if (custom) {
       assert.ok(
-        requests.at(-1)?.includes(summary) === true,
+        requests.at(-1)?.includes("Recorded the password.") === true,
         "continuation receives the saved summary",
       );
-      assert.ok(
-        requests.some(
-          (body) =>
-            body.includes("Provide a detailed prompt for continuing") &&
-            body.includes("Continue our project"),
-        ),
-        "summary request includes the pending user turn",
-      );
-      assert.ok(
-        history.some((m) =>
-          m.parts.some(
-            (p) => p.type === "text" && p.text === "Remember the project password is marigold.",
-          ),
-        ),
-        "original history remains saved",
-      );
     }
-    console.log(`${name}: compaction=${expected}; session history retained`);
     await delay(100);
   }
 } finally {

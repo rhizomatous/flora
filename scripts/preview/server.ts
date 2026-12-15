@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
-import type { Message, Part, QuestionRequest } from "@opencode-ai/sdk/v2";
 import type { Plugin } from "vite";
 
 import { PreviewAutomations } from "./automations.ts";
 import { publicID } from "./chat-identity.ts";
 import { previewPullChecks } from "./check-fixtures.ts";
 import { paginationDiffFiles } from "./diff-fixtures.ts";
+import type { Frame } from "./project.ts";
 import {
   projects,
   stories,
@@ -17,7 +17,7 @@ import {
 } from "./scenarios.ts";
 import { previewUsage } from "./usage.ts";
 
-export type Frame = { history: { info: Message; parts: Part[] }[]; questions: QuestionRequest[] };
+export type { Frame } from "./project.ts";
 function present<T>(value: T | undefined): T {
   assert.ok(value !== undefined);
   return value;
@@ -33,13 +33,10 @@ export function rebaseFrame(frame: Frame, offset: number): Frame {
       info.time.completed += offset;
     }
     for (const part of parts) {
-      let time = "time" in part ? part.time : undefined;
-      if (part.type === "tool" && part.state.status !== "pending") time = part.state.time;
-      if (time === undefined) continue;
-      if ("created" in time) time.created += offset;
-      if ("start" in time) time.start += offset;
-      if ("end" in time && typeof time.end === "number") time.end += offset;
-      if ("compacted" in time && typeof time.compacted === "number") time.compacted += offset;
+      if (part.type !== "tool") continue;
+      const { time } = part.state;
+      time.start += offset;
+      if (time.end !== undefined) time.end += offset;
     }
   }
   return rebased;
@@ -154,7 +151,7 @@ export function chatAt(scenario: (typeof demoScenarios)[number], frame: Frame, f
     Title: scenario.title,
     Configuration: project.configuration,
     ImageDigest: `flora-preview@sha256:${"0".repeat(64)}`,
-    HarnessVersion: "1.2.27",
+    HarnessVersion: "2.5.1",
     ContainerID: "preview",
     SessionID: frame.history[0]?.info.sessionID ?? "",
     Status: status,
@@ -497,10 +494,9 @@ export function chatPreview(): Plugin {
         provider: "anthropic",
         model: "claude-sonnet-4-6",
         threshold: null,
-        default: 168_000,
-        maximum: null,
-        reason:
-          "This model has no explicit input limit. OpenCode 1.2.27 ignores custom compaction reserves for it.",
+        default: 170_000,
+        maximum: 170_000,
+        reason: "",
       });
       return;
     }

@@ -75,7 +75,7 @@ test("preview navigation and pauseable chat replay", async ({ page }) => {
   await expect(page.getByLabel("Current activity")).toBeVisible();
   await page.getByRole("button", { name: "Preview", exact: true }).click();
   await page.getByRole("menuitem", { name: "Play", exact: true }).click();
-  await expect(page.getByLabel("Current activity")).toContainText("Check workspace", {
+  await expect(page.getByLabel("Current activity")).toContainText("Running command", {
     timeout: 10_000,
   });
   await expect(page.getByLabel("Current activity")).toContainText("running");
