@@ -19,7 +19,7 @@ import {
 
 import { openWorkspaceFile, useChatPanelState, workspaceFileView } from "./chat-panel-state";
 
-const menuClass = "w-52 max-w-[calc(100vw-24px)] pointer-coarse:[&_[role=menuitem]]:min-h-9";
+const menuClass = "w-52 max-w-[calc(100vw-24px)] pointer-coarse:[&_[role=menuitem]]:min-h-9!";
 
 async function copyPath(path: string) {
   try {
