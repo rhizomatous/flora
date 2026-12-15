@@ -14,7 +14,7 @@ import {
   XIcon,
 } from "@flora/florets";
 
-import { openWorkspaceFile, useChatPanelState, workspaceFileView } from "./chat-panel-state";
+import { useChatPanelState, workspaceFileView } from "./chat-panel-state";
 import { RuntimeMenu } from "./runtime-controls";
 import { ShortcutHint } from "./shortcut-controls";
 import { shortcuts, ariaShortcut } from "./shortcuts";
@@ -24,6 +24,7 @@ import {
   useWorkspaceResource,
   workspaceURL,
 } from "./workspace-data";
+import { WorkspaceFileRow } from "./workspace-file-row";
 import { WorkspaceSearch } from "./workspace-search";
 
 type TreeProps = {
@@ -65,29 +66,35 @@ function DirectoryEntries({
       )}
       {visible?.map((entry) => {
         const path = directory === "." ? entry.name : `${directory}/${entry.name}`;
-        const file = { repository, path };
-        const key = workspaceFileView(file);
+        if (entry.kind === "file") {
+          return (
+            <li key={entry.name} data-workspace-node>
+              <WorkspaceFileRow
+                chatID={chatID}
+                repository={repository}
+                path={path}
+                name={entry.name}
+              />
+            </li>
+          );
+        }
+        const key = workspaceFileView({ repository, path });
         const expanded = state.workspaceExpanded.includes(key);
         const folder = entry.kind === "directory";
-        const unsupported = entry.kind === "unsupported" || entry.kind === "symlink";
         return (
           <li key={entry.name} data-workspace-node>
             <button
               type="button"
               className="workspace-tree-row"
               aria-expanded={folder ? expanded : undefined}
-              disabled={unsupported}
+              disabled={!folder}
               title={path}
               onClick={() => {
-                if (folder) {
-                  update({
-                    workspaceExpanded: expanded
-                      ? state.workspaceExpanded.filter((value) => value !== key)
-                      : [...state.workspaceExpanded, key],
-                  });
-                } else {
-                  update(openWorkspaceFile(state, file));
-                }
+                update({
+                  workspaceExpanded: expanded
+                    ? state.workspaceExpanded.filter((value) => value !== key)
+                    : [...state.workspaceExpanded, key],
+                });
               }}
             >
               <span className="workspace-tree-caret">
@@ -99,7 +106,7 @@ function DirectoryEntries({
                 <FileTypeIcon path={entry.name} />
               )}
               <span className="min-w-0 truncate">{entry.name}</span>
-              {unsupported && (
+              {!folder && (
                 <span className="ml-auto pl-2 text-xs text-muted-foreground">
                   {entry.kind === "symlink" ? "Symlink" : "Unsupported"}
                 </span>
@@ -155,10 +162,10 @@ function DirectoryEntries({
 function treeKeys(event: KeyboardEvent<HTMLElement>) {
   const { target } = event;
   if (!(target instanceof HTMLButtonElement)) return;
-  const buttons = [
-    ...event.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"),
-  ];
+  const row = "button:not(:disabled):not([aria-haspopup])";
+  const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>(row)];
   const index = buttons.indexOf(target);
+  if (index === -1) return;
   let next: HTMLButtonElement | undefined;
   if (event.key === "ArrowDown") next = buttons[index + 1];
   if (event.key === "ArrowUp") next = buttons[index - 1];
@@ -170,8 +177,7 @@ function treeKeys(event: KeyboardEvent<HTMLElement>) {
   }
   if (event.key === "ArrowRight" && target.getAttribute("aria-expanded") === "true") {
     next =
-      target.parentElement?.querySelector<HTMLButtonElement>(":scope > ul button:not(:disabled)") ??
-      undefined;
+      target.parentElement?.querySelector<HTMLButtonElement>(`:scope > ul ${row}`) ?? undefined;
   }
   if (event.key === "ArrowLeft") {
     event.preventDefault();

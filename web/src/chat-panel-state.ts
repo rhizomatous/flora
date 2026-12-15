@@ -46,13 +46,14 @@ export function workspaceFileView(file: { repository: string; path: string }) {
 export function openWorkspaceFile(
   state: ChatPanelState,
   { repository, path }: ChatPanelState["workspaceTabs"][number],
+  mode: "foreground" | "background" = "foreground",
 ) {
   const file = { repository, path };
-  const mainView = workspaceFileView(file);
+  const view = workspaceFileView(file);
   const { workspaceTabs } = state;
   return {
-    mainView,
-    workspaceTabs: workspaceTabs.some((tab) => workspaceFileView(tab) === mainView)
+    mainView: mode === "background" ? state.mainView : view,
+    workspaceTabs: workspaceTabs.some((tab) => workspaceFileView(tab) === view)
       ? workspaceTabs
       : [...workspaceTabs, file],
   };
