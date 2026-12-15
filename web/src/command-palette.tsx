@@ -32,14 +32,6 @@ const categories = [
   "Settings",
 ];
 
-function matches(text: string, query: string) {
-  const label = text.toLocaleLowerCase();
-  return query
-    .toLocaleLowerCase()
-    .split(/\s+/u)
-    .every((word) => label.includes(word));
-}
-
 export function CommandPalette({
   path,
   focusView,
@@ -137,7 +129,6 @@ export function CommandPalette({
             category === "Automations" && automations === undefined
               ? "Loading…"
               : "No matching results",
-          listClassName: "flex-1 min-h-0 max-h-none p-1.5 pt-0",
           palette: {
             categories,
             current: category,
@@ -147,7 +138,6 @@ export function CommandPalette({
           },
           query,
           onQueryChange: setQuery,
-          filter: matches,
         }}
       >
         <DropdownMenuTrigger

@@ -15,8 +15,6 @@ const componentDescriptions: Record<string, string> = {
   "code-block": "Display formatted source code with file labels and copy controls.",
   collapsible: "Expand and collapse a section of content.",
   combobox: "Search a list of options and select a value.",
-  command:
-    "Build command palettes and keyboard-selectable lists. Enable search on DropdownMenu for searchable popup menus.",
   "dropdown-menu-search":
     "Enable search on DropdownMenu for a plain search row, keyboard selection, scrolling choices, and empty results.",
   "context-menu": "Offer contextual actions when a user right-clicks an element.",
