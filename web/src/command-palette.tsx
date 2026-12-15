@@ -18,7 +18,8 @@ import { PaletteResults } from "./palette-results";
 import type { ProjectSummary } from "./project-schemas";
 import { isExpired, request } from "./request";
 import { ShortcutHint } from "./shortcut-controls";
-import { ariaShortcut, modifier, shortcuts, useShortcuts } from "./shortcuts";
+import { ShortcutReference } from "./shortcut-reference";
+import { ariaShortcut, modifier, shortcuts, useShortcuts, useShortcutSettings } from "./shortcuts";
 import { useWorkspaceCommands } from "./workspace-commands";
 
 const categories = [
@@ -61,7 +62,18 @@ export function CommandPalette({
   const [automations, setAutomations] = useState<Automation[]>();
   const previous = useRef<HTMLElement | null>(null);
   const { isMobile, openMobile, setOpenMobile } = useSidebar();
-  const commands = useWorkspaceCommands({ path, chats: chats ?? [], visibleChats, focusView });
+  const { setReference } = useShortcutSettings();
+  const commands = useWorkspaceCommands({
+    path,
+    chats: chats ?? [],
+    visibleChats,
+    focusView,
+    showShortcuts: () => {
+      const origin = open ? previous.current : document.activeElement;
+      previous.current = null;
+      setReference({ returnTo: origin instanceof HTMLElement ? origin : null });
+    },
+  });
 
   const expire = useEffectEvent(onExpired);
   function changeOpen(next: boolean) {
@@ -80,7 +92,7 @@ export function CommandPalette({
     [
       {
         id: "palette",
-        shortcut: shortcuts.palette,
+        ...shortcuts.palette,
         run: () => {
           changeOpen(!open);
         },
@@ -112,64 +124,69 @@ export function CommandPalette({
   }, [open]);
 
   return (
-    <DropdownMenu
-      open={open}
-      onOpenChange={changeOpen}
-      search={{
-        label: "Search commands",
-        placeholder: "Search chats, actions, settings…",
-        listLabel: "Command palette",
-        emptyText:
-          category === "Automations" && automations === undefined
-            ? "Loading…"
-            : "No matching results",
-        listClassName: "flex-1 min-h-0 max-h-none p-1.5 pt-0",
-        palette: {
-          categories,
-          current: category,
-          onChange: setCategory,
-          mark: <FlowerMark className="text-base" />,
-          modifier,
-        },
-        query,
-        onQueryChange: setQuery,
-        filter: matches,
-      }}
-    >
-      <DropdownMenuTrigger
-        aria-keyshortcuts={ariaShortcut(shortcuts.palette)}
-        render={
-          <SidebarMenuButton
-            aria-label="Command palette"
-            className={isMobile && !openMobile ? "hidden" : ""}
-          >
-            <CommandIcon />
-            Command palette
-            <ShortcutHint binding={shortcuts.palette} compact />
-          </SidebarMenuButton>
-        }
-      />
-      <DropdownMenuContent
-        finalFocus={() => previous.current ?? false}
-        aria-label="Command palette"
+    <>
+      <ShortcutReference activeGroup={commands.activeGroup} />
+      <DropdownMenu
+        open={open}
+        onOpenChange={changeOpen}
+        search={{
+          label: "Search commands",
+          placeholder: "Search chats, actions, settings…",
+          listLabel: "Command palette",
+          emptyText:
+            category === "Automations" && automations === undefined
+              ? "Loading…"
+              : "No matching results",
+          listClassName: "flex-1 min-h-0 max-h-none p-1.5 pt-0",
+          palette: {
+            categories,
+            current: category,
+            onChange: setCategory,
+            mark: <FlowerMark className="text-base" />,
+            modifier,
+          },
+          query,
+          onQueryChange: setQuery,
+          filter: matches,
+        }}
       >
-        {open && (
-          <PaletteResults
-            commands={commands}
-            now={now}
-            chats={chats ?? []}
-            projects={projects}
-            automations={automations ?? []}
-            query={query}
-            category={category}
-            onSelect={() => {
-              previous.current = null;
-              setOpen(false);
-              setOpenMobile(false);
-            }}
-          />
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+        <DropdownMenuTrigger
+          aria-keyshortcuts={ariaShortcut(shortcuts.palette.binding)}
+          render={
+            <SidebarMenuButton
+              aria-label="Command palette"
+              className={isMobile && !openMobile ? "hidden" : ""}
+            >
+              <CommandIcon />
+              {shortcuts.palette.title}
+              <ShortcutHint binding={shortcuts.palette.binding} compact />
+            </SidebarMenuButton>
+          }
+        />
+        <DropdownMenuContent
+          finalFocus={() => previous.current ?? false}
+          aria-label="Command palette"
+        >
+          {open && (
+            <PaletteResults
+              commands={commands}
+              now={now}
+              chats={chats ?? []}
+              projects={projects}
+              automations={automations ?? []}
+              query={query}
+              category={category}
+              onSelect={(entry) => {
+                setOpen(false);
+                // The reference inherits the focus target and any open mobile sheet.
+                if (entry.binding === shortcuts.help.binding) return;
+                previous.current = null;
+                setOpenMobile(false);
+              }}
+            />
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </>
   );
 }

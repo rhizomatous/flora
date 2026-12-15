@@ -88,6 +88,7 @@ export {
   CircleIcon,
   ProhibitIcon as CircleSlashIcon,
   CommandIcon,
+  KeyboardIcon,
   CompassIcon,
   RepeatIcon as Repeat2Icon,
   CaretRightIcon as ChevronRightIcon,

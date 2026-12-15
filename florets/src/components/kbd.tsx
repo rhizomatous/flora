@@ -1,3 +1,5 @@
+import { Fragment } from "react";
+
 import { cn } from "../lib/utils";
 
 function Kbd({ className, ...props }: React.ComponentProps<"kbd">) {
@@ -23,4 +25,25 @@ function KbdGroup({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
-export { Kbd, KbdGroup };
+/** Plus joins simultaneous keys. Spaces separate consecutive keystrokes. */
+function KbdShortcut({ value }: { value: string }) {
+  return (
+    <KbdGroup>
+      {value.split(" ").map((stroke, index) => (
+        <Fragment key={stroke}>
+          {index > 0 && (
+            <span aria-hidden="true" className="text-xs text-muted-foreground">
+              →
+            </span>
+          )}
+          {index > 0 && <span className="sr-only"> then </span>}
+          {stroke.split("+").map((key) => (
+            <Kbd key={key}>{key}</Kbd>
+          ))}
+        </Fragment>
+      ))}
+    </KbdGroup>
+  );
+}
+
+export { Kbd, KbdGroup, KbdShortcut };

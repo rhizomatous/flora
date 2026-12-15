@@ -14,6 +14,10 @@ test("view search supports keyboard selection, empty results, escape, and saved 
   const search = page.getByRole("searchbox", { name: "Search views", exact: true });
   await expect(search).toBeFocused();
   await search.fill("  DIFFS  ");
+  await expect(page.getByRole("menuitem", { name: "Diffs", exact: true })).toHaveAttribute(
+    "aria-keyshortcuts",
+    "D",
+  );
   await page.keyboard.press("ArrowDown");
   await expect(page.getByRole("menuitem", { name: "Diffs", exact: true })).toHaveAttribute(
     "data-highlighted",

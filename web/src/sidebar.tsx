@@ -11,6 +11,8 @@ import {
   SidebarFooter,
   SidebarGroup,
   SidebarTrigger,
+  Tooltip,
+  TooltipTrigger,
   SearchIcon,
   SquarePenIcon,
   ListIcon,
@@ -27,7 +29,7 @@ import { CommandPalette } from "./command-palette";
 import { ConnectionIndicator } from "./connection-indicator";
 import { projectSummarySchema, type ProjectSummary } from "./project-schemas";
 import { errorMessage, isExpired, request } from "./request";
-import { ShortcutHint } from "./shortcut-controls";
+import { ShortcutHint, ShortcutTooltip } from "./shortcut-controls";
 import { shortcuts, ariaShortcut } from "./shortcuts";
 import { useSidebarChatGroups } from "./sidebar-chat-groups";
 import { SidebarChats } from "./sidebar-chats";
@@ -122,12 +124,17 @@ export function Sidebar({
     <>
       {isMobile && !openMobile && palette}
       {(!isMobile || !openMobile) && (
-        <SidebarTrigger
-          aria-label="Menu"
-          aria-expanded={isMobile ? openMobile : open}
-          data-expanded={!isMobile && open}
-          className="sidebar-floating-toggle"
-        />
+        <Tooltip>
+          <SidebarTrigger
+            render={<TooltipTrigger />}
+            aria-keyshortcuts={ariaShortcut(shortcuts.sidebar.binding)}
+            aria-label="Menu"
+            aria-expanded={isMobile ? openMobile : open}
+            data-expanded={!isMobile && open}
+            className="sidebar-floating-toggle"
+          />
+          <ShortcutTooltip shortcut={shortcuts.sidebar} />
+        </Tooltip>
       )}
       {!sidebarVisible && (
         <div className="sidebar-floating-connection">
@@ -199,7 +206,15 @@ export function Sidebar({
                   <SearchIcon />
                 </Button>
                 {isMobile ? (
-                  <SidebarTrigger ref={mobileToggle} aria-label="Toggle Sidebar" />
+                  <Tooltip>
+                    <SidebarTrigger
+                      ref={mobileToggle}
+                      render={<TooltipTrigger />}
+                      aria-keyshortcuts={ariaShortcut(shortcuts.sidebar.binding)}
+                      aria-label="Toggle Sidebar"
+                    />
+                    <ShortcutTooltip shortcut={shortcuts.sidebar} />
+                  </Tooltip>
                 ) : (
                   <span className="w-[26px]" aria-hidden="true" />
                 )}
@@ -211,15 +226,15 @@ export function Sidebar({
                   render={
                     <a
                       href="#chats/new"
-                      aria-keyshortcuts={ariaShortcut(shortcuts.newChat)}
+                      aria-keyshortcuts={ariaShortcut(shortcuts.newChat.binding)}
                       aria-current={path.startsWith("chats/new") ? "page" : undefined}
                       onClick={() => {
                         setOpenMobile(false);
                       }}
                     >
                       <SquarePenIcon />
-                      New chat
-                      <ShortcutHint binding={shortcuts.newChat} compact />
+                      {shortcuts.newChat.title}
+                      <ShortcutHint binding={shortcuts.newChat.binding} compact />
                     </a>
                   }
                   isActive={path.startsWith("chats/new")}
