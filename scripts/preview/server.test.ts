@@ -85,6 +85,10 @@ test("preview serves isolated fixtures and replays saved events with resumable I
     const subagentReview = detailSchema.parse(await subagentResponse.json());
     assert.equal(subagentReview.subagents.length, 2);
     assert.equal(subagentReview.chat.subagents?.length, 2);
+    for (const summary of subagentReview.chat.subagents ?? []) {
+      assert.deepEqual(summary.model, { provider: "anthropic", model: "claude-sonnet-4-6" });
+      assert.equal(summary.durationMs, 3000);
+    }
     for (const agent of subagentReview.subagents) {
       const childResponse = await fetch(`${base}/api/chats/subagents/subagents/${agent.id}`);
       assert.equal(childResponse.status, 200);
@@ -247,7 +251,11 @@ test("subagent replay discovers children as tasks start and finishes their statu
     chatAt(scenario, frame, index === scenario.frames.length - 1),
   );
   assert.equal(chats[0]?.subagents.length, 0);
-  assert.ok(chats.some((chat) => chat.subagents.some((agent) => agent.status === "working")));
+  assert.ok(
+    chats.some((chat) =>
+      chat.subagents.some((agent) => agent.status === "working" && agent.durationMs === undefined),
+    ),
+  );
   assert.deepEqual(
     chats.at(-1)?.subagents.map((agent) => [agent.number, agent.status]),
     [

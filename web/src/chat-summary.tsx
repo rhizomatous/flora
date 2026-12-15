@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState, type ReactElement } from "react";
 
-import { Popover, PopoverContent, PopoverTrigger } from "@flora/florets";
+import { Popover, PopoverContent, PopoverTrigger, TreeStructureIcon } from "@flora/florets";
 
 import { ChatModelSummary } from "./chat-model-summary";
 import type { Chat } from "./chat-schemas";
 import { chatStatus } from "./chat-status";
+import { ModelIcon } from "./model-icon";
+import { modelDisplayName } from "./model-label";
 import { PullCount, PullList } from "./pull-links";
 import type { PullSummary } from "./pull-schemas";
+import { formatDuration } from "./transcript";
 
 type SummaryProps = {
   chat: Chat | undefined;
@@ -123,35 +126,56 @@ function SummaryContent({ chat, title, pulls, now: suppliedNow, sidebar = false 
       {chat?.subagents && chat.subagents.length > 0 && (
         <section aria-label="Subagents" className="chat-summary-section">
           <p className="chat-summary-section-label">Subagents</p>
-          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-[13px]">
+          <ul className="space-y-1">
             {chat.subagents.map((agent) => (
-              <div key={agent.id} className="contents">
-                <dt className="text-muted-foreground">Subagent {agent.number}</dt>
-                <dd className="min-w-0 wrap-anywhere">
-                  <a
-                    href={`#chats/${chat.PublicID}?subagent=${encodeURIComponent(agent.id)}`}
-                    onClick={(event) => {
-                      // Switching tabs within this chat should not add another Back step.
-                      if (
-                        window.location.hash.split("?")[0] === `#chats/${chat.PublicID}` &&
-                        event.button === 0 &&
-                        !event.ctrlKey &&
-                        !event.metaKey &&
-                        !event.shiftKey &&
-                        !event.altKey
-                      ) {
-                        event.preventDefault();
-                        window.location.replace(event.currentTarget.href);
-                      }
-                    }}
-                    className="rounded-sm underline decoration-muted-foreground/50 underline-offset-2 hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                  >
-                    {agent.title || "Delegated task"}
-                  </a>
-                </dd>
-              </div>
+              <li key={agent.id}>
+                <a
+                  href={`#chats/${chat.PublicID}?subagent=${encodeURIComponent(agent.id)}`}
+                  onClick={(event) => {
+                    // Switching tabs within this chat should not add another Back step.
+                    if (
+                      window.location.hash.split("?")[0] === `#chats/${chat.PublicID}` &&
+                      event.button === 0 &&
+                      !event.ctrlKey &&
+                      !event.metaKey &&
+                      !event.shiftKey &&
+                      !event.altKey
+                    ) {
+                      event.preventDefault();
+                      window.location.replace(event.currentTarget.href);
+                    }
+                  }}
+                  className="flex min-w-0 items-start gap-2 rounded-md px-2 py-1.5 hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+                >
+                  <TreeStructureIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block wrap-anywhere">{agent.title || "Delegated task"}</span>
+                    <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+                      {agent.model && agent.model.model !== "" && (
+                        <span
+                          className="inline-flex min-w-0 items-center gap-1"
+                          title={agent.model.model}
+                        >
+                          <ModelIcon
+                            provider={agent.model.provider}
+                            model={agent.model.model}
+                            className="size-3"
+                          />
+                          <span className="truncate">{modelDisplayName(agent.model.model)}</span>
+                        </span>
+                      )}
+                      <span>Subagent {agent.number}</span>
+                      {agent.durationMs !== undefined && (
+                        <span className="whitespace-nowrap" title="Latest task duration">
+                          {formatDuration(agent.durationMs)}
+                        </span>
+                      )}
+                    </span>
+                  </span>
+                </a>
+              </li>
             ))}
-          </dl>
+          </ul>
         </section>
       )}
     </div>

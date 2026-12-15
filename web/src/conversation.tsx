@@ -16,7 +16,7 @@ import {
   FileTypeIcon,
   FolderIcon,
   GitBranchIcon,
-  GitForkIcon,
+  TreeStructureIcon,
   GlobeIcon,
   Message as ChatMessage,
   MessageContent,
@@ -505,7 +505,7 @@ function MessagePart({
             <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] leading-5">
               <span className="inline-flex shrink-0 items-center gap-1.5 text-muted-foreground">
                 <TraceIcon>
-                  <GitForkIcon />
+                  <TreeStructureIcon />
                 </TraceIcon>
                 <SubagentLink part={p} />
               </span>
@@ -790,7 +790,7 @@ function ToolStepIcon({ part }: { part: Part }) {
   if (part.tool === "task") {
     return (
       <TraceIcon>
-        <GitForkIcon />
+        <TreeStructureIcon />
       </TraceIcon>
     );
   }
