@@ -11,7 +11,6 @@ const componentDescriptions: Record<string, string> = {
   "button-group": "Arrange related buttons into a connected group.",
   calendar: "Browse dates and select a day or a date range.",
   card: "Group related content and actions in a bordered container.",
-  carousel: "Browse a sequence of items with previous and next controls.",
   chart: "Visualize data with charts, tooltips, and legends built on Recharts.",
   checkbox: "Select an option independently or as part of a set.",
   "code-block": "Display formatted source code with file labels and copy controls.",
