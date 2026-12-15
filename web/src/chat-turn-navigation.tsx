@@ -66,6 +66,8 @@ export function ChatTurnNavigation({ rows }: { rows: TranscriptRow[] }) {
         >
           <HoverCardTrigger
             delay={100}
+            // A delayed pointer exit can dismiss this turn after Tab reopens it.
+            closeDelay={0}
             render={
               <button
                 type="button"

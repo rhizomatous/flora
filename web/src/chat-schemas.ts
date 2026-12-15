@@ -42,6 +42,7 @@ export const chatSchema = z.object({
   UpdatedAt: z.string(),
   ImageDigest: z.string(),
   HarnessVersion: z.string(),
+  canRegenerateTitle: z.boolean().optional(),
   StartingCommits: z.record(z.string(), z.string()),
 });
 export type Chat = z.infer<typeof chatSchema>;

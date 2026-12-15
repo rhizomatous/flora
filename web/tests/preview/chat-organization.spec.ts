@@ -16,14 +16,14 @@ const changeSchema = z.object({
 });
 
 /** Exercises real controls against mutable responses while captured runtime activity keeps polling. */
-async function organizationAPI(page: Page) {
+async function organizationAPI(page: Page, canRegenerateTitle = false) {
   const saved = new Map<string, Chat>();
   const state = { fail: false, conflict: false, staleFeed: false };
   await page.route("**/api/notifications*", async (route) => {
     const response = await route.fetch();
     const feed = feedSchema.parse(await response.json());
     feed.chats = feed.chats.map((chat) =>
-      state.staleFeed ? chat : { ...chat, ...saved.get(chat.ID) },
+      state.staleFeed ? chat : { ...chat, canRegenerateTitle, ...saved.get(chat.ID) },
     );
     await route.fulfill({ response, json: feed });
   });
@@ -32,7 +32,7 @@ async function organizationAPI(page: Page) {
     if (route.request().method() !== "PATCH") {
       const response = await route.fetch();
       const detail = detailSchema.parse(await response.json());
-      detail.chat = { ...detail.chat, ...saved.get(id) };
+      detail.chat = { ...detail.chat, canRegenerateTitle, ...saved.get(id) };
       await route.fulfill({ response, json: detail });
       return;
     }
@@ -145,6 +145,51 @@ test("organize chats across header, sidebar, search, archive, reload, and restor
   await expect(
     page.getByRole("link", { name: "Open chat: Release checklist", exact: true }),
   ).toBeVisible();
+});
+
+test("regenerate title updates the chat and reports a failed retry outside the menu", async ({
+  page,
+}) => {
+  await organizationAPI(page, true);
+  const id = await publicChatID(page, "completed");
+  const response = await page.request.get(`/api/chats/${id}`);
+  const detail = detailSchema.parse(await response.json());
+  const revision = detail.chat.OrganizationRevision ?? 0;
+  const title = "Improve keyboard navigation in the chat list and restore focus after editing";
+  let calls = 0;
+  await page.route("**/api/chats/*/regenerate-title", async (route) => {
+    expect(route.request().method()).toBe("POST");
+    expect(route.request().postDataJSON()).toEqual({ revision: revision + calls });
+    if (++calls === 1) {
+      await route.fulfill({
+        json: {
+          ...detail.chat,
+          Title: title,
+          OrganizationRevision: revision + 1,
+          canRegenerateTitle: true,
+        },
+      });
+      return;
+    }
+    await route.fulfill({ status: 409, json: { error: "Could not regenerate the chat title." } });
+  });
+  await page.goto(`/#chats/${id}`);
+  await page.getByRole("button", { name: "Hide controls", exact: true }).click();
+  const actions = page.getByRole("button", { name: "More chat actions", exact: true });
+  const regenerate = page.getByRole("menuitem", { name: "Regenerate title", exact: true });
+  await actions.click();
+  await regenerate.press("Enter");
+  const heading = page.getByRole("heading", { name: title, exact: true });
+  await expect(heading).toBeVisible();
+  await expect(actions).toBeFocused();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await actions.click();
+  await expect(regenerate).toBeInViewport();
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await regenerate.click();
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(page.getByText("Could not regenerate the chat title.")).toBeVisible();
+  await expect(heading).toBeVisible();
 });
 
 test("rename keeps drafts on errors and conflicts and supports keyboard cancellation", async ({

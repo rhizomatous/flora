@@ -93,7 +93,7 @@ func TestInstalledProviderEnvironmentAndEndpointRecovery(t *testing.T) {
 				SmallModel string   `json:"small_model"`
 				Enabled    []string `json:"enabled_providers"`
 			}
-			if json.Unmarshal([]byte(info.EnvValue("OPENCODE_CONFIG_CONTENT")), &config) != nil || config.Model != provider+"/installed-model" || config.SmallModel != config.Model || len(config.Enabled) != 1 || config.Enabled[0] != provider {
+			if json.Unmarshal([]byte(info.EnvValue("OPENCODE_CONFIG_CONTENT")), &config) != nil || config.Model != provider+"/installed-model" || config.SmallModel != "" || len(config.Enabled) != 1 || config.Enabled[0] != provider {
 				t.Fatal("installation model config missing")
 			}
 			recovered, err := manager.Endpoint(ctx, chat.ID)

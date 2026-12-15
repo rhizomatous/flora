@@ -44,7 +44,7 @@ func chatError(w http.ResponseWriter, err error) {
 	case errors.Is(err, storage.ErrStale):
 		failure(w, 409, "This chat or question has changed. Refresh the chat before continuing.")
 	case errors.Is(err, storage.ErrInvalid):
-		failure(w, 400, "Provide a request identity and nonempty UTF-8 message within the message size limit. Titles must be 1 to 200 bytes.")
+		failure(w, 400, "Provide a request identity and nonempty UTF-8 message within the message size limit. If provided, titles must be 1 to 200 bytes.")
 	default:
 		failure(w, 503, "Agent service or storage unavailable. Check agent configuration, Docker and saved activity.")
 	}
@@ -65,9 +65,10 @@ func decodeChat(w http.ResponseWriter, r *http.Request, v any) bool {
 
 type chatView struct {
 	storage.Chat
-	ReportedModel *storage.ModelSummary `json:"reportedModel,omitempty"`
-	Pulls         changes.PullSummary   `json:"pulls"`
-	Subagents     []subagentSummary     `json:"subagents"`
+	CanRegenerateTitle bool                  `json:"canRegenerateTitle"`
+	ReportedModel      *storage.ModelSummary `json:"reportedModel,omitempty"`
+	Pulls              changes.PullSummary   `json:"pulls"`
+	Subagents          []subagentSummary     `json:"subagents"`
 }
 
 type subagentSummary struct {
@@ -96,7 +97,7 @@ func (a *api) chatView(ctx context.Context, c storage.Chat) chatView {
 	if err == nil {
 		reported = &model
 	}
-	return chatView{Chat: c, ReportedModel: reported, Pulls: changes.New(a.settings.Store, nil).ReadPulls(ctx, c.ID), Subagents: summaries}
+	return chatView{Chat: c, CanRegenerateTitle: a.chats != nil && chat.CanRegenerateTitle(c), ReportedModel: reported, Pulls: changes.New(a.settings.Store, nil).ReadPulls(ctx, c.ID), Subagents: summaries}
 }
 
 func (a *api) chatViews(ctx context.Context, chats []storage.Chat) []chatView {
@@ -196,6 +197,28 @@ func (a *api) chatRoutes(mux *http.ServeMux) {
 			return
 		}
 		jsonResponse(w, 200, result)
+	})
+	mux.HandleFunc("POST /api/chats/{id}/regenerate-title", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Revision *int64 `json:"revision"`
+		}
+		if !decodeChat(w, r, &in) {
+			return
+		}
+		if in.Revision == nil || *in.Revision < 0 {
+			failure(w, 400, "Provide the saved chat revision.")
+			return
+		}
+		if a.chats == nil {
+			failure(w, 503, chatServiceUnavailable)
+			return
+		}
+		c, err := a.chats.RegenerateTitle(r.Context(), r.PathValue("id"), *in.Revision)
+		if err != nil {
+			chatError(w, err)
+			return
+		}
+		jsonResponse(w, 200, a.chatView(r.Context(), c))
 	})
 	mux.HandleFunc("PATCH /api/chats/{id}/model", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {

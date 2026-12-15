@@ -309,19 +309,12 @@ export function Chats({
     setBusy(true);
     setError("");
     const project = text(fields, "project");
-    const titleInput =
-      message.trim().replaceAll(/\s+/gu, " ") ||
-      (references.length > 0 ? "Referenced context" : "Attached files");
-    // Forty-five Unicode code points fit within the server's 200-byte title limit.
-    // oxlint-disable-next-line typescript/no-misused-spread -- Bound code points to stay below the UTF-8 byte limit without splitting surrogate pairs.
-    const chatTitle = [...titleInput].slice(0, 45).join("");
     const rawExecution = text(fields, "execution");
     const execution = rawExecution ? (JSON.parse(rawExecution) as unknown) : undefined;
     const agentImage = text(fields, "agentImage");
     const environment: unknown = JSON.parse(text(fields, "environment") || "[]");
     const input = isNew
       ? {
-          title: chatTitle,
           text: message,
           attachments,
           references,

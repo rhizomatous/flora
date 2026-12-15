@@ -1,0 +1,3 @@
+CREATE TABLE IF NOT EXISTS chat_title_previews (
+ chat_id TEXT PRIMARY KEY REFERENCES chats(id) ON DELETE CASCADE
+);

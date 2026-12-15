@@ -48,6 +48,7 @@ type Service struct {
 	questionPollInterval    time.Duration
 	questionPollTimeout     time.Duration
 	operations              sync.Map
+	regenerating            sync.Map
 	wakes                   sync.Map
 	jobs                    map[string]*turnJob
 }
@@ -77,7 +78,7 @@ func (s *Service) CreateWithEnvironment(ctx context.Context, project, title, req
 	if s.provisioner == nil {
 		return storage.Chat{}, errors.New("chat runtime is not configured")
 	}
-	if strings.TrimSpace(title) == "" || len(title) > 200 {
+	if (title != "" && strings.TrimSpace(title) == "") || len(title) > 200 {
 		return storage.Chat{}, storage.ErrInvalid
 	}
 	digest, harness := s.provisioner.Identity()
@@ -374,7 +375,14 @@ func (s *Service) run(ctx context.Context, chatID string, message storage.Messag
 		var session struct {
 			ID string `json:"id"`
 		}
-		err = rt.call(setupCtx, "POST", "/session", map[string]string{"title": c.Title}, &session)
+		// OpenCode names untitled sessions from the first user message.
+		input := map[string]string{"title": c.Title}
+		if endpoint.V2 {
+			if pending, _ := s.Store.ChatTitlePending(setupCtx, chatID, message.ID); pending {
+				delete(input, "title")
+			}
+		}
+		err = rt.call(setupCtx, "POST", "/session", input, &session)
 		if err == nil && session.ID == "" {
 			err = errors.New("missing session identity")
 		}
@@ -464,6 +472,10 @@ func (s *Service) run(ctx context.Context, chatID string, message storage.Messag
 	priorUsers := maps.Clone(knownUsers)
 	secrets := redaction.Values(ctx, s.Store, chatID, endpoint.Password, endpoint.ProviderKey)
 	captureEvent := func(kind string, payload json.RawMessage) error {
+		if endpoint.V2 && kind == "session.renamed" {
+			s.captureTitle(turnCtx, chatID, message.ID, payload, secrets)
+			return nil
+		}
 		// Persist complete part snapshots rather than text fragments. Separate
 		// deltas could expose a credential split across multiple observations.
 		if kind == "message.part.delta" {
@@ -694,7 +706,7 @@ func (s *Service) run(ctx context.Context, chatID string, message storage.Messag
 			} else if providerFailure || runtimeFailure.Load() {
 				fail("The model provider or agent reported an error. Check the saved response, provider key, model access, account quota and billing on the Models page. A rotated provider key applies only to new machines.")
 			} else {
-				_ = s.Store.CompleteTurn(s.ctx, chatID, message.ID, "Turn completed; ready for a follow-up")
+				_ = s.completeTurn(s.ctx, c, message.ID, "Turn completed; ready for a follow-up", endpoint, secrets)
 			}
 			return
 		case <-ticker.C:
