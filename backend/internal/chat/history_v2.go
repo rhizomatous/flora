@@ -159,10 +159,10 @@ func eventV2(raw []byte) ([]byte, error) {
 	var e struct {
 		Type string
 		Data struct {
-			SessionID, ID, InboxID string
-			Form                   v2Form
-			Error                  json.RawMessage
-			Attempt, At            int64
+			SessionID, ID, InboxID, Title string
+			Form                          v2Form
+			Error                         json.RawMessage
+			Attempt, At                   int64
 		}
 	}
 	if err := json.Unmarshal(raw, &e); err != nil {
@@ -172,6 +172,9 @@ func eventV2(raw []byte) ([]byte, error) {
 	props := object{"sessionID": d.SessionID}
 	kind := "session.status"
 	switch e.Type {
+	case "session.renamed":
+		kind = e.Type
+		props["title"] = d.Title
 	case "session.inbox.delivered":
 		kind = "message.updated"
 		props["info"] = object{"sessionID": d.SessionID, "role": "user", "id": d.InboxID}

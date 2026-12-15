@@ -272,6 +272,10 @@ func (s *Service) observeRecovery(ctx context.Context, c storage.Chat) {
 				done := streamDone
 				go func() {
 					done <- rt.stream(streamCtx, c.SessionID, ready, func(kind string, raw json.RawMessage) error {
+						if endpoint.V2 && kind == "session.renamed" {
+							s.captureTitle(streamCtx, c.ID, c.ActiveMessageID, raw, secrets)
+							return nil
+						}
 						if kind == "message.part.delta" {
 							return nil
 						}

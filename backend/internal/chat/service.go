@@ -48,6 +48,7 @@ type Service struct {
 	questionPollInterval    time.Duration
 	questionPollTimeout     time.Duration
 	operations              sync.Map
+	regenerating            sync.Map
 	wakes                   sync.Map
 	jobs                    map[string]*turnJob
 }
@@ -374,8 +375,14 @@ func (s *Service) run(ctx context.Context, chatID string, message storage.Messag
 		var session struct {
 			ID string `json:"id"`
 		}
-		// Supplying the preview prevents OpenCode from naming the session before the reply.
-		err = rt.call(setupCtx, "POST", "/session", map[string]string{"title": c.Title}, &session)
+		// OpenCode names untitled sessions from the first user message.
+		input := map[string]string{"title": c.Title}
+		if endpoint.V2 {
+			if pending, _ := s.Store.ChatTitlePending(setupCtx, chatID, message.ID); pending {
+				delete(input, "title")
+			}
+		}
+		err = rt.call(setupCtx, "POST", "/session", input, &session)
 		if err == nil && session.ID == "" {
 			err = errors.New("missing session identity")
 		}
@@ -465,6 +472,10 @@ func (s *Service) run(ctx context.Context, chatID string, message storage.Messag
 	priorUsers := maps.Clone(knownUsers)
 	secrets := redaction.Values(ctx, s.Store, chatID, endpoint.Password, endpoint.ProviderKey)
 	captureEvent := func(kind string, payload json.RawMessage) error {
+		if endpoint.V2 && kind == "session.renamed" {
+			s.captureTitle(turnCtx, chatID, message.ID, payload, secrets)
+			return nil
+		}
 		// Persist complete part snapshots rather than text fragments. Separate
 		// deltas could expose a credential split across multiple observations.
 		if kind == "message.part.delta" {

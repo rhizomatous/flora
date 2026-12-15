@@ -66,6 +66,7 @@ func TestChatAPIAuthenticationValidationAndReplay(t *testing.T) {
 		{"GET", "/api/notifications"}, {"POST", "/api/chats/read"},
 		{"GET", "/api/chats/missing/runtime"}, {"POST", "/api/chats/missing/wake"},
 		{"POST", "/api/chats/missing/interrupt"}, {"POST", "/api/chats/missing/stop"},
+		{"POST", "/api/chats/missing/regenerate-title"},
 		{"PATCH", "/api/chats/missing"}, {"GET", "/api/chats"}, {"GET", "/api/chats/missing/setup-log"}, {"HEAD", "/api/chats/missing/setup-log"}, {"GET", "/api/chats/missing"}, {"GET", "/api/chats/missing/events"}, {"GET", "/api/chats/missing/questions"}, {"POST", "/api/projects/" + project.ID + "/chats"}, {"POST", "/api/chats/missing/messages"}, {"POST", "/api/chats/missing/questions/question/reply"},
 	} {
 		call(route.method, route.path, "{}", "", origin, 401)
@@ -110,6 +111,10 @@ func TestChatAPIAuthenticationValidationAndReplay(t *testing.T) {
 		t.Fatal("feed omitted durable read position")
 	}
 	organizationPath := "/api/chats/" + c.ID
+	for _, bad := range []string{`{}`, `{"revision":-1}`, `{"revision":0,"title":"Ignored"}`} {
+		call("POST", organizationPath+"/regenerate-title", bad, token, origin, 400)
+	}
+	call("POST", organizationPath+"/regenerate-title", `{"revision":0}`, token, origin, 409)
 	for _, bad := range []string{`{}`, `{"revision":0}`, `{"revision":0,"title":" "}`, `{"revision":0,"title":"Valid","unknown":true}`, `{"revision":-1,"pinned":true}`} {
 		call("PATCH", organizationPath, bad, token, origin, 400)
 	}

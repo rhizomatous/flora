@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -9,6 +10,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/rhizomatous/flora/backend/internal/provisioning"
 	"github.com/rhizomatous/flora/backend/internal/storage"
@@ -154,5 +156,100 @@ func TestV2RegenerateTitle(t *testing.T) {
 				t.Fatalf("got %q after %d calls, want %q", got, calls.Load(), tc.want)
 			}
 		})
+	}
+}
+
+type titleProvisioner struct{ *testProvisioner }
+
+func (p titleProvisioner) Endpoint(ctx context.Context, id string) (provisioning.Endpoint, error) {
+	ep, err := p.testProvisioner.Endpoint(ctx, id)
+	ep.V2 = true
+	return ep, err
+}
+
+func titleChat(t *testing.T, handler http.HandlerFunc) (*Service, storage.Chat) {
+	t.Helper()
+	ctx := t.Context()
+	server := httptest.NewServer(handler)
+	t.Cleanup(server.Close)
+	s, p, project := testService(t, &runtimeFixture{server: server})
+	s.provisioner = titleProvisioner{p}
+	c, err := s.Store.CreateChatRequest(ctx, project.ID, "", testImage, "2.5.1", "initial", "Preview")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Store.AcceptMessage(ctx, c.ID, "initial", "Preview"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Store.BindRuntime(ctx, c.ID, "container", "root"); err != nil {
+		t.Fatal(err)
+	}
+	c, err = s.Store.Chat(ctx, c.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s, c
+}
+
+func TestLateTitleAfterFastReply(t *testing.T) {
+	var reads atomic.Int32
+	s, c := titleChat(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "GET" || r.URL.Path != "/api/session/root" {
+			t.Errorf("unexpected call %s %s", r.Method, r.URL)
+		}
+		title := "New session - 2026-01-01T00:00:00.000Z"
+		if reads.Add(1) > 1 {
+			title = "Fix provider_SECRET"
+		}
+		json.NewEncoder(w).Encode(object{"data": object{"id": "root", "title": title}})
+	})
+	ctx := t.Context()
+	ep, err := s.provisioner.Endpoint(ctx, c.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.completeTurn(ctx, c, c.ActiveMessageID, "Done", ep, []string{"provider_SECRET"}); err != nil {
+		t.Fatal(err)
+	}
+	for deadline := time.Now().Add(3 * time.Second); time.Now().Before(deadline); {
+		got, err := s.Store.Chat(ctx, c.ID)
+		if err != nil || got.Status != storage.Idle {
+			t.Fatalf("completion blocked: %v, %s", err, got.Status)
+		}
+		if got.Title != c.Title {
+			if got.Title != "Fix [redacted]" || reads.Load() != 2 {
+				t.Fatalf("saved %q after %d reads", got.Title, reads.Load())
+			}
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("late title was lost")
+}
+
+func TestRegenerateTitlePreservesConcurrentRename(t *testing.T) {
+	ctx := t.Context()
+	var s *Service
+	var c storage.Chat
+	s, c = titleChat(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == "GET" {
+			json.NewEncoder(w).Encode(object{"data": object{"id": "root", "title": "Generated"}})
+			return
+		}
+		body, _ := io.ReadAll(r.Body)
+		if string(body) == `{"title":""}` {
+			name := "Mine"
+			if _, err := s.Store.OrganizeChat(ctx, c.ID, storage.ChatOrganization{Revision: &c.OrganizationRevision, Title: &name}); err != nil {
+				t.Error(err)
+			}
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	if _, err := s.RegenerateTitle(ctx, c.PublicID, c.OrganizationRevision); !errors.Is(err, storage.ErrStale) {
+		t.Fatalf("expected a stale revision, got %v", err)
+	}
+	got, err := s.Store.Chat(ctx, c.ID)
+	if err != nil || got.Title != "Mine" {
+		t.Fatalf("concurrent rename lost: %q, %v", got.Title, err)
 	}
 }
