@@ -236,8 +236,8 @@ function chatTitle(title: string) {
           <Section id="surfaces" title="Surface roles">
             <p>
               Shell frames the app, canvas holds the page, panel contains related content, and
-              overlay floats above it. Use these roles in both themes. Nesting a control inside a
-              panel does not add another elevation level.
+              overlay floats above it. Controls use <code>--control-background</code> to add a
+              translucent white fill over each surface.
             </p>
             <div className="grid gap-3 sm:grid-cols-4">
               {[
@@ -246,9 +246,10 @@ function chatTitle(title: string) {
                 ["Panel", "bg-surface-panel text-surface-panel-foreground"],
                 ["Overlay", "bg-surface-overlay text-surface-overlay-foreground"],
               ].map(([name, classes]) => (
-                <div key={name} className={`rounded-lg border p-4 ${classes}`}>
+                <label key={name} className={`grid gap-2 rounded-lg border p-4 ${classes}`}>
                   {name}
-                </div>
+                  <Input placeholder="Search" />
+                </label>
               ))}
             </div>
             <div className="space-y-4 rounded-xl border bg-surface-canvas p-6">
@@ -277,7 +278,6 @@ function chatTitle(title: string) {
               </Card>
             </div>
             <p>
-              Control fills use <code>--control-background</code>, mapped to the panel surface.
               Canvas outlines, cards, dividers, controls, and overlays share <code>--border</code>.
               Hover and focus are separate interaction states. Use{" "}
               <code>Card variant=&quot;flush&quot;</code> for divided settings rows without the
