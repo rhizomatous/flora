@@ -191,6 +191,7 @@ type WorkspaceAccess interface {
 // password is per-container and is recovered from the container's own
 // configuration, so a Flora restart does not lose access.
 type Endpoint struct {
+	V2       bool
 	URL      string
 	Username string
 	Password string `json:"-"`
@@ -700,8 +701,9 @@ func (m *Manager) awaitReady(ctx context.Context, chatID string, paths storage.P
 		if addr := info.LoopbackAddress(runtimePort); addr != "" {
 			password := info.EnvValue("OPENCODE_SERVER_PASSWORD")
 			url := "http://" + addr
-			if m.health(ctx, url, password) {
-				return Endpoint{URL: url, Username: "opencode", Password: password, ProviderKey: containerProviderKey(info), ContainerID: containerID}, nil
+			v2 := info.EnvValue("FLORA_OPENCODE_VERSION") == "2.5.1"
+			if m.ready(ctx, url, password, v2) {
+				return Endpoint{V2: v2, URL: url, Username: "opencode", Password: password, ProviderKey: containerProviderKey(info), ContainerID: containerID}, nil
 			}
 		}
 		select {
@@ -908,7 +910,7 @@ func (m *Manager) Endpoint(ctx context.Context, chatID string) (Endpoint, error)
 	if addr == "" {
 		return Endpoint{}, errors.New("container has no loopback runtime endpoint")
 	}
-	return Endpoint{URL: "http://" + addr, Username: "opencode", Password: info.EnvValue("OPENCODE_SERVER_PASSWORD"), ProviderKey: containerProviderKey(info), ContainerID: chat.ContainerID}, nil
+	return Endpoint{V2: info.EnvValue("FLORA_OPENCODE_VERSION") == "2.5.1", URL: "http://" + addr, Username: "opencode", Password: info.EnvValue("OPENCODE_SERVER_PASSWORD"), ProviderKey: containerProviderKey(info), ContainerID: chat.ContainerID}, nil
 }
 
 // ExecutionEndedError confirms that the saved container cannot still execute.
@@ -1020,13 +1022,24 @@ func (m *Manager) RunActivityEnforcement(ctx context.Context, interval time.Dura
 // healthy requires an authenticated healthy response from the runtime. The
 // client rejects redirects so credentials are never forwarded elsewhere.
 func healthy(ctx context.Context, url, password string) bool {
+	return checkHealth(ctx, url+"/global/health", password, false)
+}
+
+func (m *Manager) ready(ctx context.Context, url, password string, v2 bool) bool {
+	if !v2 {
+		return m.health(ctx, url, password)
+	}
+	return checkHealth(ctx, url+"/api/info", password, true)
+}
+
+func checkHealth(ctx context.Context, url, password string, v2 bool) bool {
 	client := &http.Client{
 		Timeout: 5 * time.Second,
 		CheckRedirect: func(*http.Request, []*http.Request) error {
 			return http.ErrUseLastResponse
 		},
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url+"/global/health", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return false
 	}
@@ -1038,8 +1051,9 @@ func healthy(ctx context.Context, url, password string) bool {
 	defer resp.Body.Close()
 	var body struct {
 		Healthy bool `json:"healthy"`
+		Version string
 	}
-	return resp.StatusCode == http.StatusOK && json.NewDecoder(resp.Body).Decode(&body) == nil && body.Healthy
+	return resp.StatusCode == http.StatusOK && json.NewDecoder(resp.Body).Decode(&body) == nil && ((!v2 && body.Healthy) || (v2 && body.Version == "2.5.1"))
 }
 
 func newEventID() string {

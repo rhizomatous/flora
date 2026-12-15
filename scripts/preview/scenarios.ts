@@ -1,7 +1,6 @@
-import type { Message, Part } from "@opencode-ai/sdk/v2";
-
 import type { Pull } from "../../web/src/pull-schemas.ts";
 import { captured } from "./captured.ts";
+import type { Message, Part } from "./project.ts";
 import type { Frame } from "./server.ts";
 
 export const projects = [
@@ -68,7 +67,7 @@ type Step =
     };
 type Turn = { user: string; steps: Step[] };
 
-// Authored conversations use SDK message shapes; each tool has a running and completed frame.
+// Authored conversations use saved message shapes; each tool has a running and completed frame.
 export function conversation(id: string, turns: Turn[]): Frame[] {
   const frames: Frame[] = [];
   const history: Frame["history"] = [];

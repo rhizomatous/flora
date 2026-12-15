@@ -21,7 +21,7 @@ func TestVersionDoesNotRequireRuntimeConfiguration(t *testing.T) {
 	if err := json.Unmarshal(out, &identity); err != nil {
 		t.Fatal(err)
 	}
-	if identity["version"] != releaseVersion || identity["commit"] != releaseCommit || identity["agent_image"] != releaseImage || identity["harness_version"] != "1.2.27" {
+	if identity["version"] != releaseVersion || identity["commit"] != releaseCommit || identity["agent_image"] != releaseImage || identity["harness_version"] != "2.5.1" {
 		t.Fatalf("unexpected release identity: %v", identity)
 	}
 }

@@ -24,7 +24,7 @@ func (s *Service) Commands(ctx context.Context, chatID string) ([]CommandOption,
 	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	image, version := s.provisioner.Identity()
+	image, _ := s.provisioner.Identity()
 	var execution storage.Execution
 	var raw json.RawMessage
 	if chatID != "" {
@@ -44,9 +44,6 @@ func (s *Service) Commands(ctx context.Context, chatID string) ([]CommandOption,
 			}
 		} else {
 			image, execution = c.ImageDigest, c.Execution
-			if c.HarnessVersion != version {
-				return nil, errors.New("chat runtime differs from the installed runtime")
-			}
 		}
 	}
 	if raw == nil {

@@ -103,7 +103,7 @@ func TestProvisioningDocker(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := Config{NetworkID: network.ID, BrokerGateway: network.Gateways[0], ImageRef: image, ImageDigest: testDigest, ImageID: img.ID, HarnessVersion: "1.2.27", MaxRunning: 2}
+	cfg := Config{NetworkID: network.ID, BrokerGateway: network.Gateways[0], ImageRef: image, ImageDigest: testDigest, ImageID: img.ID, HarnessVersion: "2.5.1", MaxRunning: 2}
 	m, err := New(observedEngine{Engine: engine, t: t}, store, cfg, checkout)
 	if err != nil {
 		t.Fatal(err)
@@ -125,7 +125,7 @@ func TestProvisioningDocker(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		chat, err := store.CreateChat(ctx, project.ID, title, testDigest, "1.2.27")
+		chat, err := store.CreateChat(ctx, project.ID, title, testDigest, "2.5.1")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -133,7 +133,7 @@ func TestProvisioningDocker(t *testing.T) {
 	}
 	get := func(endpoint Endpoint, auth bool) (int, string) {
 		t.Helper()
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint.URL+"/global/health", nil)
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint.URL+"/api/info", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -177,7 +177,7 @@ func TestProvisioningDocker(t *testing.T) {
 			t.Fatalf("unauthenticated health: %d %s", code, body)
 		}
 		code, body = get(endpoint, true)
-		if code != http.StatusOK || !strings.Contains(body, `"healthy":true`) || !strings.Contains(body, `"version":"1.2.27"`) {
+		if code != http.StatusOK || !strings.Contains(body, `"version":"2.5.1"`) {
 			t.Fatalf("authenticated health: %d %s", code, body)
 		}
 
@@ -334,7 +334,7 @@ func TestProvisioningDocker(t *testing.T) {
 			if body == nil {
 				method = "GET"
 			}
-			req, err := http.NewRequestWithContext(ctx, method, endpoint.URL+path, strings.NewReader(string(raw)))
+			req, err := http.NewRequestWithContext(ctx, method, endpoint.URL+"/api"+path, strings.NewReader(string(raw)))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -346,7 +346,7 @@ func TestProvisioningDocker(t *testing.T) {
 			}
 			defer res.Body.Close()
 			result, err := io.ReadAll(res.Body)
-			if err != nil || res.StatusCode != 200 {
+			if err != nil || res.StatusCode < 200 || res.StatusCode >= 300 {
 				t.Fatal("runtime execution request failed")
 			}
 			return result
@@ -355,29 +355,24 @@ func TestProvisioningDocker(t *testing.T) {
 		var session struct {
 			ID string `json:"id"`
 		}
-		if json.Unmarshal(rawSession, &session) != nil || session.ID == "" {
+		if json.Unmarshal(rawSession, &struct{ Data any }{&session}) != nil || session.ID == "" {
 			t.Fatal("runtime session unavailable")
 		}
 		requestRuntime("/session/"+session.ID+"/shell", map[string]any{"agent": "build", "command": `test "$TASK_REGION" = fixture-region && test "$SERVICE_TOKEN" = fixture_service_secret_124 && printf environment-delivered`})
 		rawHistory := requestRuntime("/session/"+session.ID+"/message", nil)
-		var history []struct {
-			Parts []struct {
-				Type  string
-				State struct {
-					Status string
-					Output string
-				}
+		var history struct {
+			Data []struct {
+				Type, Status string
+				Output       struct{ Output string }
 			}
 		}
 		if json.Unmarshal(rawHistory, &history) != nil {
 			t.Fatal("runtime history unavailable")
 		}
 		delivered := false
-		for _, message := range history {
-			for _, part := range message.Parts {
-				if part.Type == "tool" && part.State.Status == "completed" && part.State.Output == "environment-delivered" {
-					delivered = true
-				}
+		for _, message := range history.Data {
+			if message.Type == "shell" && message.Status == "exited" && message.Output.Output == "environment-delivered" {
+				delivered = true
 			}
 		}
 		if !delivered {
@@ -390,7 +385,7 @@ func TestProvisioningDocker(t *testing.T) {
 	})
 
 	t.Run("setup timeout", func(t *testing.T) {
-		short, err := New(engine, store, Config{NetworkID: network.ID, BrokerGateway: network.Gateways[0], ImageRef: image, ImageDigest: testDigest, ImageID: img.ID, HarnessVersion: "1.2.27", SetupTimeout: 3 * time.Second}, nil)
+		short, err := New(engine, store, Config{NetworkID: network.ID, BrokerGateway: network.Gateways[0], ImageRef: image, ImageDigest: testDigest, ImageID: img.ID, HarnessVersion: "2.5.1", SetupTimeout: 3 * time.Second}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -420,7 +415,7 @@ func TestProvisioningDocker(t *testing.T) {
 	})
 
 	t.Run("setup ignoring SIGTERM is killed", func(t *testing.T) {
-		bounded, err := New(engine, store, Config{NetworkID: network.ID, BrokerGateway: network.Gateways[0], ImageRef: image, ImageDigest: testDigest, ImageID: img.ID, HarnessVersion: "1.2.27", SetupTimeout: 2 * time.Second, SetupKillGrace: time.Second}, nil)
+		bounded, err := New(engine, store, Config{NetworkID: network.ID, BrokerGateway: network.Gateways[0], ImageRef: image, ImageDigest: testDigest, ImageID: img.ID, HarnessVersion: "2.5.1", SetupTimeout: 2 * time.Second, SetupKillGrace: time.Second}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -515,7 +510,7 @@ func TestModelMetadataDocker(t *testing.T) {
 	}
 	defer store.Close()
 	observer := &metadataDockerEngine{Engine: engine}
-	m, err := New(observer, store, Config{NetworkID: network.ID, BrokerGateway: network.Gateways[0], ImageRef: image, ImageDigest: testDigest, ImageID: img.ID, HarnessVersion: "1.2.27"}, nil)
+	m, err := New(observer, store, Config{NetworkID: network.ID, BrokerGateway: network.Gateways[0], ImageRef: image, ImageDigest: testDigest, ImageID: img.ID, HarnessVersion: "2.5.1"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -524,30 +519,35 @@ func TestModelMetadataDocker(t *testing.T) {
 			_ = engine.ContainerRemove(context.Background(), id, true)
 		}
 	}()
-	raw, err := m.ModelMetadata(ctx, storage.Credentials{Provider: "anthropic", Model: "claude-sonnet-4-6", ProviderKey: "metadata-only-placeholder"}, testDigest)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var catalog struct {
-		Connected []string `json:"connected"`
-		All       []struct {
-			ID     string `json:"id"`
-			Models map[string]struct {
-				Variants map[string]any `json:"variants"`
-			} `json:"models"`
-		} `json:"all"`
-	}
-	if json.Unmarshal(raw, &catalog) != nil || len(catalog.Connected) != 1 || catalog.Connected[0] != "anthropic" {
-		t.Fatal("missing connected provider metadata")
-	}
-	found := false
-	for _, p := range catalog.All {
-		if p.ID == "anthropic" {
-			_, found = p.Models["claude-sonnet-4-6"].Variants["high"]
+	for _, provider := range []string{"anthropic", "openai", "google"} {
+		raw, err := m.ModelMetadata(ctx, storage.Credentials{Provider: provider, ProviderKey: "metadata-only-placeholder"}, testDigest)
+		if err != nil {
+			t.Fatal(err)
 		}
-	}
-	if !found {
-		t.Fatal("runtime did not report the model's reasoning variant")
+		var catalog struct {
+			Connected []string `json:"connected"`
+			All       []struct {
+				ID     string `json:"id"`
+				Models map[string]struct {
+					Variants map[string]any `json:"variants"`
+				} `json:"models"`
+			} `json:"all"`
+		}
+		if json.Unmarshal(raw, &catalog) != nil || len(catalog.Connected) != 1 || catalog.Connected[0] != provider || strings.Contains(string(raw), "metadata-only-placeholder") {
+			t.Fatal("missing connected provider metadata", catalog.Connected)
+		}
+		if provider != "anthropic" {
+			continue
+		}
+		found := false
+		for _, p := range catalog.All {
+			if p.ID == "anthropic" {
+				_, found = p.Models["claude-sonnet-4-6"].Variants["high"]
+			}
+		}
+		if !found {
+			t.Fatal("runtime did not report the model's reasoning variant")
+		}
 	}
 	for _, id := range observer.ids {
 		if _, err := engine.ContainerInspect(ctx, id); !docker.IsNotFound(err) {

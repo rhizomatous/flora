@@ -23,14 +23,14 @@ case "$ID" in
         ;;
 esac
 
-# These are SHA-256 hashes of package/bin/opencode.
+# These are SHA-256 hashes of the extracted release executable.
 # The default Alpine image already contains the exact musl executable.
-version=1.2.27
+version=2.5.1
 case "$platform" in
-    x86_64-musl) arch=x64-musl; digest=4d8eea976d1c7b774a9ff288bb5aeee96e0658137fc6a6668a8c863d8344cc38 ;;
-    aarch64-musl) arch=arm64-musl; digest=d2a30584dd9423848f12829456bd7f968edeb6967faa79599849170a00ae478b ;;
-    amd64) arch=x64; digest=648872c0e6004e2d2cc45140dc125fb48a302b45ac494fcdc95a21e8ceee5723 ;;
-    arm64) arch=arm64; digest=aa022f5fd9c62b950a9e9d4c22c99b16648d62dce5caab1cfe894231780b77c7 ;;
+    x86_64-musl) arch=x64-musl; digest=4e77633e05b47a658ed288f84cdbc3d7ee42e6fd5a4069321d00837802be6f9b ;;
+    aarch64-musl) arch=arm64-musl; digest=750ab6d1e3b4dd9f1abe2bcd821fd45c972df17330779ec533cb04d9cbbd082f ;;
+    amd64) arch=x64; digest=68a16c6e3c1ee6d1872bfdc8d5f42aeedfed863cfff3fc4a69e895678d9e025b ;;
+    arm64) arch=arm64; digest=4b96d3cd2390ee0479eb9214510a3885b144f7d61f25cbfe913afa12bb58efd3 ;;
     *)
         printf 'Unsupported Flora platform: %s\n' "$platform" >&2
         exit 1
@@ -56,11 +56,11 @@ printf '\nsource /etc/flora/bashrc\n' >> "$bashrc"
 binary=/usr/local/bin/opencode
 if [ ! -x "$binary" ] || ! printf '%s  %s\n' "$digest" "$binary" | sha256sum -c -; then
     package=opencode-linux-$arch
-    curl -fsSL --retry 3 "https://registry.npmjs.org/$package/-/$package-$version.tgz" -o "$tmp/opencode.tgz"
-    tar -xzOf "$tmp/opencode.tgz" package/bin/opencode > "$tmp/opencode"
+    curl -fsSL --retry 3 "https://github.com/anomalyco/opencode/releases/download/v$version/$package.tar.gz" -o "$tmp/opencode.tgz"
+    tar -xzOf "$tmp/opencode.tgz" opencode > "$tmp/opencode"
     printf '%s  %s\n' "$digest" "$tmp/opencode" | sha256sum -c -
     install -m 0755 "$tmp/opencode" "$binary"
 fi
 
 # A matching binary can still be missing shared libraries on minimal images.
-test "$("$binary" --version)" = "$version"
+test "$("$binary" --version)" = "opencode v$version"

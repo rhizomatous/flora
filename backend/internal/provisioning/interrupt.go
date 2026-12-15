@@ -8,7 +8,7 @@ import (
 )
 
 // ConfirmInterrupt checks for processes left by tools after OpenCode has saved
-// terminal parts and disposed its workspace resources, including LSP clients.
+// the turn and released its workspace resources.
 // Remaining background jobs or services whose shutdown failed still block new
 // work. No process or workspace file is changed by this verification.
 func (m *Manager) ConfirmInterrupt(ctx context.Context, chatID string) error {
@@ -23,9 +23,9 @@ func (m *Manager) ConfirmInterrupt(ctx context.Context, chatID string) error {
 		return err
 	}
 	// The check runs in the container's PID namespace. Exclude only its own
-	// shell and the image's PID 1 sudo with its direct OpenCode child. Tool
+	// shell, PID 1 sudo, its direct OpenCode child and the V2 PTY daemon. Tool
 	// descendants and orphaned background jobs are not part of that chain.
-	const check = `self=$$; runtime=0; init=0; for entry in /proc/[0-9]*; do
+	const check = `self=$$; runtime=0; daemon=0; init=0; for entry in /proc/[0-9]*; do
 pid=${entry##*/}
 [ "$pid" = "$self" ] && continue
 if ! IFS= read -r stat < "$entry/stat" 2>/dev/null; then
@@ -36,10 +36,11 @@ rest=${stat##*) }; set -- $rest; state=$1; parent=$2
 [ "$state" = Z ] && continue
 comm=${stat#*(}; comm=${comm%)*}
 if [ "$pid" = 1 ] && [ "$comm" = sudo ]; then init=1; continue; fi
-if [ "$parent" = 1 ] && [ "$comm" = opencode ] && [ "$runtime" = 0 ]; then runtime=1; continue; fi
+if [ "$parent" = 1 ] && [ "$comm" = opencode ] && [ "$runtime" = 0 ]; then runtime=$pid; continue; fi
+if [ "$comm" = opencode-pty ] && [ "$daemon" = 0 ]; then daemon=$parent; continue; fi
 exit 1
 done
-[ "$runtime" = 1 ] && [ "$init" = 1 ]`
+[ "$runtime" != 0 ] && [ "$init" = 1 ] && { [ "$daemon" = 0 ] || [ "$daemon" = "$runtime" ]; }`
 	for {
 		exit, err := e.Exec(ctx, c.ContainerID, "0", []string{"/bin/sh", "-c", check}, nil, io.Discard, io.Discard)
 		if err != nil {

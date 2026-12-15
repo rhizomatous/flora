@@ -28,9 +28,7 @@ test("chat drafts, activity, and responsive layout", async ({ page }) => {
   );
   await page.request.post("/__preview/control?action=play");
   await expect(
-    page
-      .getByLabel("Current activity")
-      .getByRole("button", { name: /Check workspace|Running command/ }),
+    page.getByLabel("Current activity").getByRole("button", { name: /Running command/ }),
   ).toBeVisible();
   await page.request.post("/__preview/control?action=pause");
   await page.reload();
@@ -49,7 +47,7 @@ test("chat drafts, activity, and responsive layout", async ({ page }) => {
   await summary.scrollIntoViewIfNeeded();
   await expect(summary).toHaveAttribute("aria-expanded", "false");
   await summary.click();
-  await page.getByRole("button", { name: /Check workspace.*completed/ }).click();
+  await page.getByRole("button", { name: /Running command.*completed/ }).click();
   await expect(page.getByText("Checks passed", { exact: false }).first()).toBeVisible();
   await page.route("**/api/chats/completed/messages", (route) =>
     route.fulfill({ status: 500, json: { error: "Try again" } }),

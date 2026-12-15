@@ -23,7 +23,7 @@ assert re.fullmatch(r'v[0-9]+\.[0-9]+\.[0-9]+(?:-[a-zA-Z0-9.-]+)?', identity['ve
 assert archive.name == f"flora-{identity['version']}-linux-{arch}.tar.gz"
 assert identity['commit'] == sys.argv[3]
 assert re.fullmatch(r'[a-z0-9./:_-]+@sha256:[a-f0-9]{64}', identity['agent_image'])
-assert identity['harness_version'] == '1.2.27'
+assert identity['harness_version'] == '2.5.1'
 assert json.loads(subprocess.check_output([str(stage / 'flora'), '-version'], timeout=15)) == identity
 help_result = subprocess.run([str(stage / 'flora'), '-help'], capture_output=True, text=True, timeout=15)
 assert '-public-url' in help_result.stderr

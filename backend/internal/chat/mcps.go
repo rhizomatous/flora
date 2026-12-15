@@ -39,8 +39,25 @@ func (s *Service) checkMCPs(ctx context.Context, rt *runtime, chatID string) (st
 		Status string `json:"status"`
 		Error  string `json:"error"`
 	}
-	if err = rt.call(check, "GET", "/mcp", nil, &statuses); err != nil {
-		return "The agent's MCP connection check failed. Check machine networking and restart the chat.", nil
+	for {
+		statuses = nil
+		if err = rt.call(check, "GET", "/mcp", nil, &statuses); err != nil {
+			return "The agent's MCP connection check failed. Check machine networking and restart the chat.", nil
+		}
+		pending := false
+		for _, s := range servers {
+			if s.Enabled && (statuses[s.Name].Status == "" || statuses[s.Name].Status == "pending") {
+				pending = true
+			}
+		}
+		if !rt.endpoint.V2 || !pending {
+			break
+		}
+		select {
+		case <-check.Done():
+			return "The agent's MCP connection check timed out.", nil
+		case <-time.After(100 * time.Millisecond):
+		}
 	}
 	for _, server := range servers {
 		if !server.Enabled {

@@ -23,7 +23,7 @@ func init() {
 			Harness string `json:"harness_version"`
 			OS      string `json:"os"`
 			Arch    string `json:"arch"`
-		}{releaseVersion, releaseCommit, releaseImage, "1.2.27", runtime.GOOS, runtime.GOARCH})
+		}{releaseVersion, releaseCommit, releaseImage, "2.5.1", runtime.GOOS, runtime.GOARCH})
 		if err != nil {
 			return err
 		}

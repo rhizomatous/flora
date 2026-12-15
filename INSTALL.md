@@ -356,8 +356,8 @@ The name `new` is reserved. Tool names are prefixed with the server name. Flora
 rejects duplicate tool identities after OpenCode's normalization. Each connection
 has a 1 to 30 second timeout. Configure at most 16 servers and 16 headers per server.
 
-Connections belong to the chat runtime. Stop requests close the runtime's MCP
-connections before stopping its container; restart loads the latest settings.
-OpenCode 1.2.27 closes HTTP streams on disposal but does not explicitly terminate
-remote sessions. Servers should expire abandoned sessions. Flora's temporary
+Connections belong to the chat runtime. Before stopping a machine, Flora asks
+OpenCode 2.5.1 to disconnect each enabled server. Restart loads the latest settings.
+Older machines running OpenCode 1.2.27 close HTTP streams on disposal without
+explicitly terminating remote sessions. Servers should expire abandoned sessions. Flora's temporary
 connection checks send session termination requests on completion.

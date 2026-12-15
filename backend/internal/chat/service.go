@@ -9,6 +9,7 @@ import (
 	"errors"
 	"maps"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -352,7 +353,7 @@ func (s *Service) run(ctx context.Context, chatID string, message storage.Messag
 		var statuses map[string]struct {
 			Type string `json:"type"`
 		}
-		if err := rt.call(setupCtx, "GET", "/session/status", nil, &statuses); err != nil || (statuses[c.SessionID].Type != "" && statuses[c.SessionID].Type != "idle") {
+		if err := rt.call(setupCtx, "GET", "/session/status", nil, &statuses); err != nil || rt.endpoint.V2 && len(statuses) != 0 || (statuses[c.SessionID].Type != "" && statuses[c.SessionID].Type != "idle") {
 			cancel()
 			if ctx.Err() == nil {
 				_ = s.transition(chatID, message.ID, storage.Waiting, "Existing agent execution could not be confirmed idle. No new message was delivered. Interrupt current work or stop the machine before continuing.")
@@ -394,7 +395,9 @@ func (s *Service) run(ctx context.Context, chatID string, message storage.Messag
 			execution = storage.Execution{Provider: credentials.Provider, Model: credentials.Model}
 		}
 	}
-	if configuration.Model != execution.Provider+"/"+execution.Model || execution.Variant != "" {
+	// V2 can answer /config before the selected provider has loaded.
+	// Check the catalog even when using the configured default.
+	if rt.endpoint.V2 || configuration.Model != execution.Provider+"/"+execution.Model || execution.Variant != "" {
 		checkCtx, checkCancel := context.WithTimeout(ctx, 10*time.Second)
 		checkErr := validateRuntimeExecution(checkCtx, rt, execution)
 		checkCancel()
@@ -523,6 +526,10 @@ func (s *Service) run(ctx context.Context, chatID string, message storage.Messag
 	job.attempted.Store(true)
 	go func() {
 		defer close(promptDone)
+		if rt.endpoint.V2 {
+			result <- rt.submitV2(promptCtx, c.SessionID, execution, storage.MessageCommand(message), parts)
+			return
+		}
 		var response runtimeMessage
 		route := sessionPath(c.SessionID) + "/message"
 		input := map[string]any{"model": map[string]string{"providerID": execution.Provider, "modelID": execution.Model}, "variant": execution.Variant, "parts": parts}
@@ -681,7 +688,7 @@ func (s *Service) run(ctx context.Context, chatID string, message storage.Messag
 			var rejected *responseError
 			if errors.As(err, &rejected) && rejected.status >= 400 && rejected.status < 500 && rejected.status != 409 {
 				fail(rejected.Error() + ". Check the installation model and agent configuration.")
-			} else if err != nil || captureErr != nil || runtimeID == "" {
+			} else if err != nil || captureErr != nil || runtimeID == "" || (rt.endpoint.V2 && !completed && !providerFailure) {
 				keepActivity = true
 				_ = s.transition(chatID, message.ID, storage.Waiting, "Agent delivery or completion is uncertain. The accepted message will not be resent. Saved activity may be incomplete.")
 			} else if providerFailure || runtimeFailure.Load() {
@@ -719,7 +726,7 @@ func (s *Service) captureHistory(ctx context.Context, rt *runtime, c storage.Cha
 	}
 	command := storage.MessageCommand(accepted)
 	parents := map[string]bool{}
-	if command != nil {
+	if command != nil && !rt.endpoint.V2 {
 		// OpenCode adds synthetic user text after a command subtask. The parent
 		// agent's summary of that text completes the same accepted turn.
 		rootSeen := false
@@ -757,6 +764,8 @@ func (s *Service) captureHistory(ctx context.Context, rt *runtime, c storage.Cha
 			unknownUsers++
 		}
 	}
+	// V2 assigns command IDs and expands the input itself. With one writer
+	// per machine, only a single unseen user message can match our command.
 	if unknownUsers > 1 {
 		return false, errors.New("ambiguous runtime message history")
 	}
@@ -810,7 +819,7 @@ func (s *Service) captureHistory(ctx context.Context, rt *runtime, c storage.Cha
 					text.WriteString(part.Text)
 				}
 			}
-			if command != nil && m.Info.ID != command.MessageID {
+			if command != nil && !rt.endpoint.V2 && m.Info.ID != command.MessageID {
 				return false, errors.New("runtime command message identity does not match accepted input")
 			}
 			if command == nil && (text.String() != redaction.Text(acceptedText, secrets...) || strings.Join(files, "\x01") != strings.Join(acceptedFiles, "\x01")) {
@@ -824,6 +833,11 @@ func (s *Service) captureHistory(ctx context.Context, rt *runtime, c storage.Cha
 			}
 			*runtimeID = m.Info.ID
 			knownUsers[m.Info.ID] = true
+		}
+		if rt.endpoint.V2 && m.Info.Role == "idle" && *runtimeID != "" && m.Info.ParentID == *runtimeID {
+			*completed = m.Info.Finish == "succeeded" || m.Info.Finish == "failed"
+			providerFailure = m.Info.Finish == "failed"
+			continue
 		}
 		if m.Info.Role != "assistant" {
 			continue
@@ -866,18 +880,20 @@ func (s *Service) captureHistory(ctx context.Context, rt *runtime, c storage.Cha
 }
 
 type Question struct {
-	ID        string `json:"id"`
-	SessionID string `json:"sessionID"`
-	Questions []struct {
-		Question string `json:"question"`
-		Header   string `json:"header"`
-		Multiple bool   `json:"multiple"`
-		Custom   *bool  `json:"custom,omitempty"`
-		Options  []struct {
-			Label       string `json:"label"`
-			Description string `json:"description"`
-		} `json:"options"`
-	} `json:"questions"`
+	ID        string          `json:"id"`
+	SessionID string          `json:"sessionID"`
+	Questions []questionField `json:"questions"`
+}
+
+type questionField struct {
+	Question string `json:"question"`
+	Header   string `json:"header"`
+	Multiple bool   `json:"multiple"`
+	Custom   *bool  `json:"custom,omitempty"`
+	Options  []struct {
+		Label       string `json:"label"`
+		Description string `json:"description"`
+	} `json:"options"`
 }
 
 func (s *Service) Questions(ctx context.Context, chatID string) ([]Question, error) {
@@ -990,7 +1006,22 @@ func (s *Service) Reply(ctx context.Context, chatID, questionID string, answers 
 	if err := s.Store.AppendActivity(ctx, chatID, rand.Text(), "question.answer", redaction.JSON(payload, redaction.Values(ctx, s.Store, chatID, e.Password, e.ProviderKey)...)); err != nil {
 		return err
 	}
-	if err := rt.call(ctx, "POST", "/question/"+url.PathEscape(questionID)+"/reply", map[string]any{"answers": answers}, nil); err != nil {
+	route := "/question/" + url.PathEscape(questionID) + "/reply"
+	body := map[string]any{"answers": answers}
+	if rt.endpoint.V2 {
+		route = sessionPath(c.SessionID) + "/form/" + url.PathEscape(questionID) + "/reply"
+		answer := map[string]any{}
+		for i, group := range answers {
+			key := "q" + strconv.Itoa(i)
+			if question.Questions[i].Multiple {
+				answer[key] = group
+			} else {
+				answer[key] = group[0]
+			}
+		}
+		body = map[string]any{"answer": answer}
+	}
+	if err := rt.call(ctx, "POST", route, body, nil); err != nil {
 		_ = s.transition(chatID, c.ActiveMessageID, storage.Waiting, "Question reply delivery is uncertain. Refresh the live questions before continuing.")
 		return errors.New("question reply uncertain; refresh before continuing")
 	}

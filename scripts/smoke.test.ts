@@ -47,7 +47,7 @@ test("captured output includes data arriving after process exit", async () => {
 test("version and help work without initializing storage or Docker", async () => {
   const version = await run(["-version"]);
   assert.equal(version.status, 0);
-  assert.match(version.stdout, /"harness_version":"1\.2\.27"/);
+  assert.match(version.stdout, /"harness_version":"2\.5\.1"/);
   const help = await run(["-help"]);
   assert.equal(help.status, 0);
   assert.match(help.stderr, /-public-url/);

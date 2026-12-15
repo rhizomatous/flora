@@ -25,7 +25,7 @@ func (m *Manager) CommandMetadata(ctx context.Context, credentials storage.Crede
 	return m.runtimeMetadata(ctx, credentials, imageDigest, "/command")
 }
 
-func (m *Manager) runtimeMetadata(ctx context.Context, credentials storage.Credentials, imageDigest, route string) (result json.RawMessage, err error) {
+func (m *Manager) runtimeMetadata(ctx context.Context, credentials storage.Credentials, imageDigest, requested string) (result json.RawMessage, err error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	keyName := map[string]string{"anthropic": "ANTHROPIC_API_KEY", "openai": "OPENAI_API_KEY", "google": "GOOGLE_GENERATIVE_AI_API_KEY"}[credentials.Provider]
@@ -72,11 +72,19 @@ func (m *Manager) runtimeMetadata(ctx context.Context, credentials storage.Crede
 	client := &http.Client{Transport: &http.Transport{}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	defer client.CloseIdleConnections()
 	for {
+		route := requested
 		info, inspectErr := m.engine.ContainerInspect(ctx, id)
 		if inspectErr != nil || !info.State.Running {
 			return nil, errors.New("runtime discovery runtime is unavailable")
 		}
-		if address := info.LoopbackAddress(runtimePort); address != "" && m.health(ctx, "http://"+address, password) {
+		v2 := info.EnvValue("FLORA_OPENCODE_VERSION") == "2.5.1"
+		if address := info.LoopbackAddress(runtimePort); address != "" && m.ready(ctx, "http://"+address, password, v2) {
+			if v2 {
+				if route == "/provider" {
+					route = "/model"
+				}
+				route = "/api" + route
+			}
 			req, requestErr := http.NewRequestWithContext(ctx, "GET", "http://"+address+route, nil)
 			if requestErr != nil {
 				return nil, requestErr
@@ -86,15 +94,23 @@ func (m *Manager) runtimeMetadata(ctx context.Context, credentials storage.Crede
 			if callErr != nil {
 				return nil, errors.New("runtime discovery response is unavailable")
 			}
-			defer response.Body.Close()
+
 			if response.StatusCode != 200 {
+				response.Body.Close()
 				return nil, errors.New("runtime discovery request failed")
 			}
 			raw, readErr := io.ReadAll(io.LimitReader(response.Body, (16<<20)+1))
+			response.Body.Close()
 			if readErr != nil || len(raw) > 16<<20 || !json.Valid(raw) {
 				return nil, errors.New("runtime discovery response is incomplete")
 			}
-			return json.RawMessage(raw), nil
+			if v2 {
+				if route != "/api/model" || ModelSnapshotReady(raw, credentials.Provider) {
+					return MetadataV2(route, credentials.Provider, raw)
+				}
+			} else {
+				return json.RawMessage(raw), nil
+			}
 		}
 		select {
 		case <-ctx.Done():

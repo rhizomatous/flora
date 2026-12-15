@@ -21,8 +21,8 @@ import {
 test("captures match the pinned SDK and cover real OpenCode tool and question states", async () => {
   const image = await readFile(new URL("../../agent/image/Dockerfile", import.meta.url), "utf8");
   const manifest = await readFile(new URL("../../package.json", import.meta.url), "utf8");
-  assert.match(image, /opencode:1\.2\.27@sha256:/);
-  assert.match(manifest, /"@opencode-ai\/sdk": "1\.2\.27"/);
+  assert.match(image, /opencode:2\.5\.1@sha256:/);
+  assert.match(manifest, /"@opencode\/sdk": "2\.5\.1"/);
   const frames: Frame[] = captured.flatMap<Frame>((s) => s.frames);
   const tools = frames
     .flatMap((f) => f.history.flatMap((m) => m.parts))
@@ -79,7 +79,7 @@ test("preview serves isolated fixtures and replays saved events with resumable I
       const text = await response.text();
       assert.match(text, /"messages":\[/);
       assert.doesNotMatch(text, /preview:(completed|waiting|recovery|long)/);
-      assert.match(text, /"HarnessVersion":"1.2.27"/);
+      assert.match(text, /"HarnessVersion":"2.5.1"/);
     }
     const subagentResponse = await fetch(`${base}/api/chats/subagents`);
     const subagentReview = detailSchema.parse(await subagentResponse.json());

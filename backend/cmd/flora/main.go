@@ -210,7 +210,7 @@ func main() {
 			slog.Error("Cannot configure container GitHub access", "error", err)
 			os.Exit(1)
 		}
-		cfg := provisioning.Config{NetworkID: networkID, BrokerGateway: brokerGateway, ImageRef: *agentImage, ImageDigest: *agentDigest, ImageID: *agentID, HarnessVersion: "1.2.27", MaxRunning: *maxRunning, UseSettings: true, MaxRunningOverride: maxOverride}
+		cfg := provisioning.Config{NetworkID: networkID, BrokerGateway: brokerGateway, ImageRef: *agentImage, ImageDigest: *agentDigest, ImageID: *agentID, HarnessVersion: "2.5.1", MaxRunning: *maxRunning, UseSettings: true, MaxRunningOverride: maxOverride}
 		cfg.AgentUID, cfg.AgentGID = automatic.AgentUID, automatic.AgentGID
 		manager, err := provisioning.New(engine, store, cfg, access)
 		if err != nil {

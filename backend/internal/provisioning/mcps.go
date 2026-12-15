@@ -4,13 +4,14 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/json"
-	"github.com/rhizomatous/flora/backend/internal/agentfiles"
-	"github.com/rhizomatous/flora/backend/internal/storage"
 	"net/http"
+	"net/url"
 	"os"
 	"time"
 
+	"github.com/rhizomatous/flora/backend/internal/agentfiles"
 	"github.com/rhizomatous/flora/backend/internal/docker"
+	"github.com/rhizomatous/flora/backend/internal/storage"
 )
 
 // disposeMCPs asks the running runtime to close its owned MCP connections before
@@ -26,7 +27,19 @@ func (m *Manager) disposeMCPs(ctx context.Context, chatID string, info docker.Co
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	request, err := http.NewRequestWithContext(ctx, "POST", "http://"+address+"/instance/dispose", nil)
+	if info.EnvValue("FLORA_OPENCODE_VERSION") == "2.5.1" {
+		for _, server := range servers {
+			if server.Enabled {
+				disconnect(ctx, address, info, "/api/experimental/mcp/"+url.PathEscape(server.Name)+"/disconnect")
+			}
+		}
+		return
+	}
+	disconnect(ctx, address, info, "/instance/dispose")
+}
+
+func disconnect(ctx context.Context, address string, info docker.ContainerInfo, path string) {
+	request, err := http.NewRequestWithContext(ctx, "POST", "http://"+address+path, nil)
 	if err != nil {
 		return
 	}
@@ -54,6 +67,24 @@ func (m *Manager) prepareMCPs(ctx context.Context, paths storage.Paths, uid, gid
 		}
 		connections[server.Name] = connection
 	}
+	return updateRuntimeFile(paths, uid, gid, "mcp", connections)
+}
+
+// SetBuffer updates only the isolated global config. The caller reloads and
+// verifies it while the session is idle. Active MCP credentials stay unchanged.
+func SetBuffer(paths storage.Paths, buffer *int64) error {
+	uid, gid, err := storageOwner(paths.Workspace)
+	if err != nil {
+		return err
+	}
+	compaction := map[string]any{}
+	if buffer != nil {
+		compaction["buffer"] = *buffer
+	}
+	return updateRuntimeFile(paths, uid, gid, "compaction", compaction)
+}
+
+func updateRuntimeFile(paths storage.Paths, uid, gid int, key string, value any) error {
 	root, err := os.OpenRoot(paths.RuntimeState)
 	if err != nil {
 		return err
@@ -71,7 +102,7 @@ func (m *Manager) prepareMCPs(ctx context.Context, paths storage.Paths, uid, gid
 	} else if !os.IsNotExist(readErr) {
 		return readErr
 	}
-	config["mcp"], err = json.Marshal(connections)
+	config[key], err = json.Marshal(value)
 	if err != nil {
 		return err
 	}

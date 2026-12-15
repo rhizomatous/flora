@@ -14,4 +14,4 @@ fi
 gh release create "$GITHUB_REF_NAME" dist/*.tar.gz dist/SHA256SUMS \
   --repo "$GITHUB_REPOSITORY" --verify-tag --title "Flora $GITHUB_REF_NAME" \
   "$@" \
-  --notes "Linux amd64 and arm64. Source: $SOURCE_COMMIT. See the installation guide in this tag. Agent: $RELEASE_IMAGE. OpenCode: 1.2.27. Existing-chat upgrades are not supported."
+  --notes "Linux amd64 and arm64. Source: $SOURCE_COMMIT. See the installation guide in this tag. Agent: $RELEASE_IMAGE. OpenCode: 2.5.1. Existing chats keep their saved agent image."

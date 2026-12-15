@@ -45,7 +45,7 @@ func TestChatImagesDocker(t *testing.T) {
 		t.Fatal("expected distinct agent images")
 	}
 
-	cfg := Config{NetworkID: network.ID, BrokerGateway: network.Gateways[0], ImageRef: alpine, ImageID: base.ID, ImageDigest: testDigest, HarnessVersion: "1.2.27", MaxRunning: 2}
+	cfg := Config{NetworkID: network.ID, BrokerGateway: network.Gateways[0], ImageRef: alpine, ImageID: base.ID, ImageDigest: testDigest, HarnessVersion: "2.5.1", MaxRunning: 2}
 	root := filepath.Join(t.TempDir(), "data")
 	machines := []struct {
 		distro, digest, imageID string

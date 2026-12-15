@@ -52,6 +52,13 @@ func (c *runtime) request(ctx context.Context, method, path string, in any) (*ht
 }
 
 func (c *runtime) call(ctx context.Context, method, path string, in, out any) error {
+	if c.endpoint.V2 {
+		return c.callV2(ctx, method, path, in, out)
+	}
+	return c.raw(ctx, method, path, in, out)
+}
+
+func (c *runtime) raw(ctx context.Context, method, path string, in, out any) error {
 	res, err := c.request(ctx, method, path, in)
 	if err != nil {
 		return errors.New("runtime connection lost; delivery may be uncertain")
@@ -73,6 +80,9 @@ func (c *runtime) call(ctx context.Context, method, path string, in, out any) er
 func sessionPath(id string) string { return "/session/" + url.PathEscape(id) }
 
 func (c *runtime) abort(ctx context.Context, session string) error {
+	if c.endpoint.V2 {
+		return c.interruptV2(ctx, session)
+	}
 	var confirmed bool
 	if err := c.call(ctx, "POST", sessionPath(session)+"/abort", nil, &confirmed); err != nil {
 		return err
@@ -212,7 +222,11 @@ func (c *runtime) stream(ctx context.Context, session string, ready chan<- error
 	streamClient := newRuntime(c.endpoint)
 	streamClient.client.Transport.(*http.Transport).ResponseHeaderTimeout = 10 * time.Second
 	defer streamClient.client.CloseIdleConnections()
-	res, err := streamClient.request(ctx, "GET", "/event", nil)
+	route := "/event"
+	if c.endpoint.V2 {
+		route = "/api/event"
+	}
+	res, err := streamClient.request(ctx, "GET", route, nil)
 	if err != nil {
 		ready <- errors.New("runtime activity connection unavailable")
 		return err
@@ -227,6 +241,16 @@ func (c *runtime) stream(ctx context.Context, session string, ready chan<- error
 	for event, err := range sse.Read(res.Body, &sse.ReadConfig{MaxEventSize: 16 << 20}) {
 		if err != nil {
 			return err
+		}
+		if c.endpoint.V2 {
+			raw, err := eventV2([]byte(event.Data))
+			if err != nil {
+				return err
+			}
+			if raw == nil {
+				continue
+			}
+			event.Data = string(raw)
 		}
 		var envelope runtimeEvent
 		if json.Unmarshal([]byte(event.Data), &envelope) != nil {

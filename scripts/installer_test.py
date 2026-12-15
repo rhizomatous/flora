@@ -96,7 +96,7 @@ class InstallerTest(unittest.TestCase):
         self.tag = tag
         identity = json.dumps(dict(version=version, commit='a' * 40,
                                    agent_image='example/agent@sha256:' + 'b' * 64,
-                                   harness_version='1.2.27', os='linux', arch=arch), separators=(',', ':'))
+                                   harness_version='2.5.1', os='linux', arch=arch), separators=(',', ':'))
         binary = f"#!/bin/sh\n[ \"$1\" = -version ] || exit 1\nprintf '%s\\n' '{identity}'\n".encode()
         archive = self.root / 'assets' / f'flora-{tag}-linux-{arch}.tar.gz'
         with tarfile.open(archive, 'w:gz') as tar:
