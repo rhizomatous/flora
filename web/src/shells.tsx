@@ -610,8 +610,7 @@ function ShellTerminal({
       </div>
       {showPanel && (
         <ScrollArea
-          className="flex max-h-[55%] min-h-48 flex-none flex-col border-t border-border sm:min-h-56"
-          viewportClassName="min-h-0"
+          className="max-h-[55%] min-h-48 flex-none border-t border-border sm:min-h-56"
           contentRender={<Empty className="min-h-48 rounded-none py-6 sm:min-h-56" />}
         >
           <EmptyHeader>
