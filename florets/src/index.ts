@@ -4,7 +4,6 @@ export { cn } from "./lib/utils";
 export * from "./components/accordion";
 export * from "./components/alert-dialog";
 export * from "./components/alert";
-export * from "./components/aspect-ratio";
 export * from "./components/attachment";
 export * from "./components/avatar";
 export * from "./components/badge";

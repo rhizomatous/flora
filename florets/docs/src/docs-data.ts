@@ -2,7 +2,6 @@ const componentDescriptions: Record<string, string> = {
   accordion: "Reveal related sections of content one at a time or together.",
   alert: "Call attention to information, warnings, or the outcome of an action.",
   "alert-dialog": "Ask for confirmation before an action that needs a deliberate decision.",
-  "aspect-ratio": "Keep images and other content at a consistent width-to-height ratio.",
   attachment: "Display attached files with previews, details, and actions.",
   avatar: "Represent a person with an image or a fallback.",
   badge: "Label a status, category, or count in a compact space.",
