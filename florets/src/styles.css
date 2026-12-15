@@ -12,7 +12,7 @@
    independently. Let the animation end at the normal hover or idle style. */
 .florets-message-scroller-viewport[data-scrollable="end"]
   ~ [data-slot="scroll-area-scrollbar"][data-orientation="vertical"] {
-  animation: florets-scroll-to-start 650ms ease-out;
+  animation: florets-scroll-to-start 1250ms ease-out;
   @media (prefers-reduced-motion: reduce) {
     animation-timing-function: step-end;
   }
@@ -20,7 +20,7 @@
 
 @keyframes florets-scroll-to-start {
   0%,
-  77% {
+  80% {
     visibility: visible;
     opacity: 1;
   }

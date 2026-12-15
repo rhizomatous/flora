@@ -62,7 +62,13 @@ try {
     await expect(track).toBeHidden();
 
     await page.mouse.wheel(vertical ? 0 : 60, vertical ? 60 : 0);
-    await thumb.hover();
+    const thickness = vertical ? "width" : "height";
+    await expect(thumb).toHaveCSS(thickness, "17px");
+    await expect(thumb.locator("span")).toHaveCSS(thickness, "6px");
+    // Start the drag inside the transparent part of the thumb.
+    const grip = vertical ? { x: 2, y: 8 } : { x: 8, y: 2 };
+    await thumb.hover({ position: grip });
+    await expect(thumb.locator("span")).toHaveCSS(thickness, "10px");
     await expect(track).not.toHaveAttribute("data-scrolling");
     await expect(track).toHaveCSS("opacity", "1");
 
@@ -73,8 +79,8 @@ try {
     assert.ok(start);
     await page.mouse.down();
     await page.mouse.move(
-      start.x + start.width / 2 + (vertical ? -40 : 40),
-      start.y + start.height / 2 + (vertical ? 40 : -40),
+      start.x + grip.x + (vertical ? -40 : 40),
+      start.y + grip.y + (vertical ? 40 : -40),
     );
     await expect.poll(offset).toBeGreaterThan(before);
     await expect(track).not.toHaveAttribute("data-scrolling");
@@ -82,6 +88,15 @@ try {
     await page.mouse.up();
     await expect(track).toBeHidden();
   }
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const verticalArea = page.getByRole("region", { name: "Vertical", exact: true });
+  const verticalTrack = verticalArea.locator('[data-slot="scroll-area-scrollbar"]');
+  await verticalArea.locator('[data-slot="scroll-area-viewport"]').press("ArrowDown");
+  await expect(verticalTrack).toBeVisible();
+  assert.equal(await verticalTrack.evaluate((el) => getComputedStyle(el).transitionDuration), "0s");
+  await expect(verticalTrack).toBeHidden();
+  await page.emulateMedia({ reducedMotion: "no-preference" });
 
   await openExample("combobox");
   const frameworkForm = page.getByRole("region", { name: "Form with Combobox", exact: true });

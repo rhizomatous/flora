@@ -60,17 +60,26 @@ function ScrollBar({
       data-orientation={orientation}
       orientation={orientation}
       className={cn(
-        "flex touch-none p-0.5 select-none data-horizontal:h-3 data-horizontal:flex-col data-vertical:w-3",
-        "invisible opacity-0 motion-safe:transition-[opacity,visibility]",
-        "data-scrolling:visible data-scrolling:opacity-100 hover:visible hover:opacity-100 active:visible active:opacity-100",
+        "group/scrollbar flex touch-none select-none data-horizontal:h-[17px] data-horizontal:flex-col data-horizontal:px-[3px] data-vertical:w-[17px] data-vertical:py-[3px]",
+        // Base UI clears data-scrolling after 500ms. Hold for another 500ms before fading.
+        "invisible opacity-0 motion-safe:transition-[opacity,visibility] motion-safe:delay-500 motion-safe:duration-250 motion-safe:ease-out",
+        "data-scrolling:visible data-scrolling:opacity-100 data-scrolling:delay-0 motion-safe:data-scrolling:duration-100",
+        "hover:visible hover:opacity-100 hover:delay-0 active:visible active:opacity-100 active:delay-0",
         className,
       )}
       {...props}
     >
-      <ScrollAreaPrimitive.Thumb
-        data-slot="scroll-area-thumb"
-        className="relative flex-1 rounded-full bg-muted-foreground"
-      />
+      <ScrollAreaPrimitive.Thumb data-slot="scroll-area-thumb" className="relative flex-1">
+        {/* Keep the full track width draggable while the visible thumb expands inward. */}
+        <span
+          className={cn(
+            "pointer-events-none absolute rounded-full bg-black/50 motion-safe:transition-[width,height] motion-safe:ease-out dark:bg-white/55",
+            orientation === "vertical"
+              ? "inset-y-0 end-[3px] w-[6px] group-hover/scrollbar:w-[10px] group-active/scrollbar:w-[10px]"
+              : "inset-x-0 bottom-[3px] h-[6px] group-hover/scrollbar:h-[10px] group-active/scrollbar:h-[10px]",
+          )}
+        />
+      </ScrollAreaPrimitive.Thumb>
     </ScrollAreaPrimitive.Scrollbar>
   );
 }
