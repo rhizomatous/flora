@@ -2,12 +2,16 @@
 
 This directory owns Flora's agent container image and runtime integration.
 
-`image/` builds the pinned OpenCode agent image (git, GitHub CLI, passwordless
+`image/` builds the OpenCode 2.5.1 agent image (git, GitHub CLI, passwordless
 sudo, setup-once entrypoint). The application builds no image at bootstrap;
 release builds publish the image and record its digest for provisioning. The
 provisioning service in `backend/internal/provisioning` creates and manages
 chat containers through the Docker Engine API; the Docker CLI is not a runtime
 dependency.
+
+Both standard and development images set `FLORA_OPENCODE_VERSION=2.5.1`.
+Flora checks the running container's marker to select the server API. Saved
+1.2.27 images have no marker and continue using the original endpoints.
 
 Build and live-test locally:
 
