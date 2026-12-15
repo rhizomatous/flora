@@ -14,7 +14,6 @@ export * from "./components/button-group";
 export * from "./components/button";
 export * from "./components/calendar";
 export * from "./components/card";
-export * from "./components/chart";
 export * from "./components/checkbox";
 export * from "./components/code-block";
 export * from "./components/collapsible";
