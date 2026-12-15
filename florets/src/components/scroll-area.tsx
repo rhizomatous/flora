@@ -1,23 +1,49 @@
 "use client";
 
 import { ScrollArea as ScrollAreaPrimitive } from "@base-ui/react/scroll-area";
+import type { ReactElement } from "react";
 
 import { cn } from "../lib/utils";
 
-function ScrollArea({ className, children, ...props }: ScrollAreaPrimitive.Root.Props) {
+// Render the viewport on the existing scroll owner so its ref and event handlers
+// keep working. The content observer tracks changes such as new chat messages.
+function ScrollArea({
+  className,
+  viewport,
+  viewportClassName,
+  contentRender,
+  contentClassName,
+  children,
+  ...props
+}: ScrollAreaPrimitive.Root.Props & {
+  viewport?: ReactElement;
+  viewportClassName?: string;
+  contentRender?: ReactElement;
+  contentClassName?: string;
+}) {
   return (
     <ScrollAreaPrimitive.Root
       data-slot="scroll-area"
-      className={cn("relative", className)}
+      className={cn("relative min-h-0 min-w-0", className)}
       {...props}
     >
       <ScrollAreaPrimitive.Viewport
         data-slot="scroll-area-viewport"
-        className="size-full rounded-[inherit] transition-[color,box-shadow] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1"
+        render={viewport}
+        className={cn(
+          "size-full rounded-[inherit] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50",
+          viewportClassName,
+        )}
       >
-        {children}
+        <ScrollAreaPrimitive.Content
+          render={contentRender}
+          className={cn("min-w-0!", contentClassName)}
+        >
+          {children}
+        </ScrollAreaPrimitive.Content>
       </ScrollAreaPrimitive.Viewport>
       <ScrollBar />
+      <ScrollBar orientation="horizontal" />
       <ScrollAreaPrimitive.Corner className="pointer-events-none" />
     </ScrollAreaPrimitive.Root>
   );

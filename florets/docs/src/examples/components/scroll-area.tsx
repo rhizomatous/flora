@@ -1,6 +1,6 @@
 import { Fragment } from "react";
 
-import { ScrollArea, ScrollBar } from "@flora/florets/components/scroll-area";
+import { ScrollArea } from "@flora/florets/components/scroll-area";
 import { Separator } from "@flora/florets/components/separator";
 
 import { Example, ExampleWrapper } from "../example";
@@ -72,7 +72,6 @@ function ScrollAreaHorizontal() {
             </figure>
           ))}
         </div>
-        <ScrollBar orientation="horizontal" />
       </ScrollArea>
     </Example>
   );
