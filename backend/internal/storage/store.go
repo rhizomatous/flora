@@ -459,7 +459,7 @@ func (s *Store) createChat(ctx context.Context, projectID, title string, image C
 	}
 	imageDigest, harnessVersion := image.Digest, image.HarnessVersion
 	imageName, digest, pinned := strings.Cut(imageDigest, "@sha256:")
-	if title == "" || imageName == "" || !pinned || !hexHash(digest, 64) || harnessVersion == "" {
+	if (title == "" && requestID == "") || imageName == "" || !pinned || !hexHash(digest, 64) || harnessVersion == "" {
 		return Chat{}, ErrInvalid
 	}
 	chatID := id()
@@ -543,9 +543,19 @@ func (s *Store) createChat(ctx context.Context, projectID, title string, image C
 			return err
 		}
 		stamp := now()
-		_, err = tx.ExecContext(ctx, `INSERT INTO chats (id,project_id,title,config,image_digest,harness_version,execution,status,status_reason,created_at,updated_at) VALUES (?,?,?,?,?,?,?,'stopped','Not started',?,?)`, chatID, projectID, title, config, imageDigest, harnessVersion, selectionJSON(&execution), stamp, stamp)
+		// Keep the original title in chat_requests so retries still match after a rename.
+		displayTitle := title
+		if title == "" {
+			displayTitle = chatTitlePreview(text, len(references) > 0)
+		}
+		_, err = tx.ExecContext(ctx, `INSERT INTO chats (id,project_id,title,config,image_digest,harness_version,execution,status,status_reason,created_at,updated_at) VALUES (?,?,?,?,?,?,?,'stopped','Not started',?,?)`, chatID, projectID, displayTitle, config, imageDigest, harnessVersion, selectionJSON(&execution), stamp, stamp)
 		if err != nil {
 			return err
+		}
+		if title == "" {
+			if _, err = tx.ExecContext(ctx, "INSERT INTO chat_title_previews(chat_id) VALUES(?)", chatID); err != nil {
+				return err
+			}
 		}
 		if image.Prepare {
 			discover := image.Choice == ImageDevcontainer || (image.Choice == "" && image.Discover)

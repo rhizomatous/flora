@@ -175,3 +175,56 @@ func TestConcurrentChatRenamesRejectStaleEdits(t *testing.T) {
 		t.Fatal(saved)
 	}
 }
+
+func TestChatTitlePreview(t *testing.T) {
+	for _, tc := range []struct {
+		text       string
+		referenced bool
+		want       string
+	}{
+		{"  Short\n  task ", false, "Short task"},
+		{"", true, "Referenced context"},
+		{"", false, "Attached files"},
+		{strings.Repeat("🌸", 50), false, strings.Repeat("🌸", 45) + "…"},
+		{strings.Repeat("a", 45) + " other", false, strings.Repeat("a", 45) + "…"},
+	} {
+		if title := chatTitlePreview(tc.text, tc.referenced); title != tc.want {
+			t.Errorf("title %q, want %q", title, tc.want)
+		}
+	}
+}
+
+func TestOnlyPendingTitlesCanChange(t *testing.T) {
+	s := openTest(t, t.TempDir())
+	p, named := fixture(t, s)
+	must(t, s.FinishChatTitle(ctx, named.ID, "Ignored"))
+	saved, err := s.Chat(ctx, named.ID)
+	must(t, err)
+	if saved.Title != named.Title {
+		t.Fatal("replaced an explicit name")
+	}
+	for _, tc := range []struct {
+		request, rename, generated, want string
+	}{
+		{"pinned", "", "Generated", "Generated"},
+		{"renamed", "Mine", "Generated", "Mine"},
+		{"same", "Preview", "Generated", "Preview"},
+		{"unavailable", "", "", "Preview"},
+	} {
+		c, err := s.CreateChatRequest(ctx, p.ID, "", image, "1.2.27", tc.request, "Preview")
+		must(t, err)
+		change := ChatOrganization{Revision: &c.OrganizationRevision, Pinned: new(true)}
+		if tc.rename != "" {
+			change.Title = &tc.rename
+		}
+		before, err := s.OrganizeChat(ctx, c.ID, change)
+		must(t, err)
+		must(t, s.FinishChatTitle(ctx, c.ID, tc.generated))
+		must(t, s.FinishChatTitle(ctx, c.ID, "Too late"))
+		after, err := s.Chat(ctx, c.ID)
+		must(t, err)
+		if after.Title != tc.want || after.PinnedAt != before.PinnedAt || after.ActivityRevision != before.ActivityRevision {
+			t.Fatalf("%s: title=%q pin=%q activity=%d", tc.request, after.Title, after.PinnedAt, after.ActivityRevision)
+		}
+	}
+}

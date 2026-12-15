@@ -61,6 +61,8 @@ type runtimeFixture struct {
 	commands            atomic.Int32
 	commandRegistry     json.RawMessage
 	sessions            atomic.Int32
+	titleReads          atomic.Int32
+	autoTitle           atomic.Bool
 	question            bool
 	transportLoss       bool
 	promptStatus        int
@@ -109,7 +111,19 @@ func newFixture(t *testing.T) *runtimeFixture {
 			fmt.Fprint(w, `{"model":"anthropic/model","permission":"allow"}`)
 		case r.URL.Path == "/session":
 			f.sessions.Add(1)
+			var input map[string]string
+			if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+				t.Error(err)
+			}
+			_, named := input["title"]
+			f.autoTitle.Store(!named)
 			fmt.Fprint(w, `{"id":"ses_one"}`)
+		case r.URL.Path == "/session/ses_one":
+			if f.titleReads.Add(1) == 1 {
+				fmt.Fprint(w, `{"id":"ses_one","title":"New session - 2026-12-01T12:00:00.000Z"}`)
+			} else {
+				fmt.Fprint(w, `{"id":"ses_one","title":"  Improve\n navigation provider_SECRET  "}`)
+			}
 		case r.URL.Path == "/session/status":
 			f.mu.Lock()
 			busy := f.busy
@@ -323,6 +337,47 @@ func waitStatus(t *testing.T, s *Service, id string, status storage.Status) stor
 	}
 	t.Fatalf("status %s, wanted %s: %s", c.Status, status, c.StatusReason)
 	return c
+}
+
+func TestGeneratedChatTitleAfterFirstResponse(t *testing.T) {
+	f := newFixture(t)
+	s, _, project := testService(t, f)
+	ctx := context.Background()
+	const prompt = "  Could you  improve\n the navigation in our application sidebar?"
+	c, err := s.Create(ctx, project.ID, "", "initial", prompt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	awaitPrompt(t, f)
+	if !f.autoTitle.Load() || c.Title != "Could you improve the navigation in our…" || f.titleReads.Load() != 0 {
+		t.Fatalf("expected preview and untitled session, got %q, auto=%v, reads=%d", c.Title, f.autoTitle.Load(), f.titleReads.Load())
+	}
+	f.release <- false
+	waitStatus(t, s, c.ID, storage.Idle)
+	deadline := time.Now().Add(4 * time.Second)
+	for time.Now().Before(deadline) {
+		saved, err := s.Store.Chat(ctx, c.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if saved.Title != c.Title {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	retry, err := s.Create(ctx, project.ID, "", "initial", prompt)
+	if err != nil || retry.ID != c.ID || retry.Title != "Improve navigation [redacted]" || retry.OrganizationRevision != 1 {
+		t.Fatalf("retried chat %q, revision %d: %v", retry.Title, retry.OrganizationRevision, err)
+	}
+	if _, err = s.Submit(ctx, c.ID, "next", "Continue"); err != nil {
+		t.Fatal(err)
+	}
+	awaitPrompt(t, f)
+	f.release <- false
+	waitStatus(t, s, c.ID, storage.Idle)
+	if f.titleReads.Load() != 2 || f.prompts.Load() != 2 {
+		t.Fatalf("title reads %d, prompts %d", f.titleReads.Load(), f.prompts.Load())
+	}
 }
 
 func TestPersistentTurnsQuestionsAndDeduplication(t *testing.T) {

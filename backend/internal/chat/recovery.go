@@ -312,7 +312,7 @@ func (s *Service) observeRecovery(ctx context.Context, c storage.Chat) {
 						}
 						var saveErr error
 						if target == storage.Idle {
-							saveErr = s.Store.CompleteTurn(ctx, c.ID, c.ActiveMessageID, reason)
+							saveErr = s.completeTurn(ctx, c, c.ActiveMessageID, reason, endpoint, secrets)
 						} else {
 							saveErr = s.transition(c.ID, c.ActiveMessageID, target, reason)
 						}

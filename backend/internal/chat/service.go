@@ -76,7 +76,7 @@ func (s *Service) CreateWithEnvironment(ctx context.Context, project, title, req
 	if s.provisioner == nil {
 		return storage.Chat{}, errors.New("chat runtime is not configured")
 	}
-	if strings.TrimSpace(title) == "" || len(title) > 200 {
+	if (title != "" && strings.TrimSpace(title) == "") || len(title) > 200 {
 		return storage.Chat{}, storage.ErrInvalid
 	}
 	digest, harness := s.provisioner.Identity()
@@ -373,7 +373,12 @@ func (s *Service) run(ctx context.Context, chatID string, message storage.Messag
 		var session struct {
 			ID string `json:"id"`
 		}
-		err = rt.call(setupCtx, "POST", "/session", map[string]string{"title": c.Title}, &session)
+		// OpenCode only generates a title for sessions created without one.
+		input := map[string]string{"title": c.Title}
+		if pending, _ := s.Store.ChatTitlePending(setupCtx, chatID, message.ID); pending {
+			delete(input, "title")
+		}
+		err = rt.call(setupCtx, "POST", "/session", input, &session)
 		if err == nil && session.ID == "" {
 			err = errors.New("missing session identity")
 		}
@@ -687,7 +692,7 @@ func (s *Service) run(ctx context.Context, chatID string, message storage.Messag
 			} else if providerFailure || runtimeFailure.Load() {
 				fail("The model provider or agent reported an error. Check the saved response, provider key, model access, account quota and billing on the Models page. A rotated provider key applies only to new machines.")
 			} else {
-				_ = s.Store.CompleteTurn(s.ctx, chatID, message.ID, "Turn completed; ready for a follow-up")
+				_ = s.completeTurn(s.ctx, c, message.ID, "Turn completed; ready for a follow-up", endpoint, secrets)
 			}
 			return
 		case <-ticker.C:

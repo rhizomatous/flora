@@ -89,12 +89,21 @@ func TestInstalledProviderEnvironmentAndEndpointRecovery(t *testing.T) {
 				}
 			}
 			var config struct {
-				Model      string   `json:"model"`
-				SmallModel string   `json:"small_model"`
-				Enabled    []string `json:"enabled_providers"`
+				Model      string `json:"model"`
+				SmallModel string `json:"small_model"`
+				Agent      struct {
+					Title struct {
+						Model string `json:"model"`
+					} `json:"title"`
+				} `json:"agent"`
+				Enabled []string `json:"enabled_providers"`
 			}
 			if json.Unmarshal([]byte(info.EnvValue("OPENCODE_CONFIG_CONTENT")), &config) != nil || config.Model != provider+"/installed-model" || config.SmallModel != config.Model || len(config.Enabled) != 1 || config.Enabled[0] != provider {
 				t.Fatal("installation model config missing")
+			}
+			titleModel := map[string]string{"anthropic": "claude-haiku-4-5", "openai": "gpt-5-nano", "google": "gemini-2.5-flash-lite"}
+			if config.Agent.Title.Model != provider+"/"+titleModel[provider] {
+				t.Fatalf("unexpected title model %q", config.Agent.Title.Model)
 			}
 			recovered, err := manager.Endpoint(ctx, chat.ID)
 			if err != nil || recovered != endpoint || len(engine.created) != 1 {
