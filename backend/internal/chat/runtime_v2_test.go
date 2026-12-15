@@ -32,6 +32,30 @@ func TestV2CompactionBounds(t *testing.T) {
 	}
 }
 
+func TestV2CompactionHistory(t *testing.T) {
+	for _, row := range []string{
+		`{"id":"checkpoint","type":"compaction","status":"running","summary":""}`,
+		`{"id":"checkpoint","type":"compaction","status":"completed","summary":""}`,
+		`{"id":"checkpoint","type":"compaction","status":"completed","summary":"Keep this"}`,
+		`{"id":"checkpoint","type":"compaction","status":"failed","error":{"type":"compaction.failed","message":"Unavailable"}}`,
+	} {
+		history, err := historyV2("root", []json.RawMessage{json.RawMessage(row)})
+		if err != nil || len(history) != 1 {
+			t.Fatalf("unexpected history: %v, %v", history, err)
+		}
+		var input v2Message
+		if err := json.Unmarshal([]byte(row), &input); err != nil {
+			t.Fatal(err)
+		}
+		info := history[0]["info"].(object)
+		parts := history[0]["parts"].([]object)
+		if info["id"] != "checkpoint" || info["summary"] != true || info["compactionStatus"] != input.Status ||
+			(info["error"] != nil) != (input.Error != nil) || parts[0]["text"] != input.Summary {
+			t.Fatalf("lost compaction state: %v", history)
+		}
+	}
+}
+
 func TestV2HistoryAcrossPages(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/api/session/root/message" {
