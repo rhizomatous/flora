@@ -117,9 +117,12 @@ test("folders share moves, preserve drafts and pins, and search collapsed groups
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await main.getByRole("button", { name: "Actions for folder Launch", exact: true }).click();
   await page.getByRole("menuitem", { name: "Remove folder", exact: true }).click();
-  await expect(page.getByRole("dialog")).toContainText("Its chats will remain available");
-  await page.getByRole("button", { name: "Remove folder", exact: true }).click();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const removal = page.getByRole("alertdialog", { name: "Remove folder" });
+  await expect(removal).toHaveAccessibleDescription(
+    "Remove “Launch”? Its chats will remain available in their projects.",
+  );
+  await removal.getByRole("button", { name: "Remove folder" }).click();
+  await expect(removal).toHaveCount(0);
   await expect(
     main.getByRole("link", { name: "Open chat: Release checklist", exact: true }),
   ).toBeVisible();
@@ -132,6 +135,43 @@ test("folders share moves, preserve drafts and pins, and search collapsed groups
   folders = folderSchema.array().parse(await (await page.request.get("/api/folders")).json());
   expect(folders.map((row) => row.name)).toEqual(["Research"]);
   expect(errors).toEqual([]);
+});
+
+test("folder removal requires confirmation and returns focus on cancellation", async ({ page }) => {
+  await logIn(page);
+  const response = await page.request.post("/api/folders", {
+    headers: { Origin: new URL(page.url()).origin },
+    data: { name: "Design" },
+  });
+  expect(response.ok()).toBe(true);
+  const actions = page.getByRole("navigation", { name: "Main" }).getByRole("button", {
+    name: "Actions for folder Design",
+  });
+  const removal = page.getByRole("alertdialog", { name: "Remove folder" });
+  const cancel = removal.getByRole("button", { name: "Cancel" });
+  const openRemoval = async () => {
+    await actions.click();
+    await page.getByRole("menuitem", { name: "Remove folder" }).click();
+    await expect(cancel).toBeFocused();
+  };
+
+  await openRemoval();
+  await page.keyboard.press("Tab");
+  await expect(removal.getByRole("button", { name: "Remove folder" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(cancel).toBeFocused();
+  await page.mouse.click(10, 10);
+  await expect(removal).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(removal).toHaveCount(0);
+  await expect(actions).toBeFocused();
+
+  await openRemoval();
+  await cancel.click();
+  await expect(removal).toHaveCount(0);
+  await expect(actions).toBeFocused();
+  const folders = folderSchema.array().parse(await (await page.request.get("/api/folders")).json());
+  expect(folders.map((row) => row.name)).toEqual(["Design"]);
 });
 
 test("concurrent edits preserve drafts and deleted destinations cannot hide chats", async ({
