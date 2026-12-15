@@ -1,6 +1,7 @@
 import { publicChatID, test, expect } from "./fixtures.ts";
 
 test("turn navigation previews replies and jumps without losing the draft", async ({ page }) => {
+  await page.clock.install();
   await page.setViewportSize({ width: 1600, height: 1000 });
   await page.goto(`/#chats/${await publicChatID(page, "pagination")}`);
   await page.getByRole("button", { name: "Hide controls", exact: true }).click();
@@ -20,6 +21,8 @@ test("turn navigation previews replies and jumps without losing the draft", asyn
   await expect(draft).toHaveText("Keep my draft");
   await first.press("Tab");
   await expect(second).toBeFocused();
+  // Let pending pointer and focus callbacks run before checking the keyboard preview.
+  await page.clock.runFor(400);
   await expect(preview).toContainText("Old timestamp-only cursors still work.");
   await second.press("Enter");
   await expect(second).toHaveAttribute("data-visible", "true");
