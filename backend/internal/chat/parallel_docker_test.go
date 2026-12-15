@@ -59,7 +59,7 @@ func TestThreeChatsDocker(t *testing.T) {
 		stop := "end_turn"
 		if !bytes.Contains(body, []byte(`"tool_result"`)) {
 			stop = "tool_use"
-			send("content_block_start", map[string]any{"type": "content_block_start", "index": 0, "content_block": map[string]any{"type": "tool_use", "id": "toolu_parallel", "name": "bash", "input": map[string]any{}}})
+			send("content_block_start", map[string]any{"type": "content_block_start", "index": 0, "content_block": map[string]any{"type": "tool_use", "id": "toolu_parallel", "name": "shell", "input": map[string]any{}}})
 			input := `{"command":"echo own > /workspace/parallel-edit; echo own > /home/flora/parallel-state; cd /workspace; git add parallel-edit; touch /workspace/parallel-ready; while ! test -f /workspace/parallel-release; do sleep 0.1; done; echo finished","description":"Edit this chat and wait independently","timeout":120000}`
 			send("content_block_delta", map[string]any{"type": "content_block_delta", "index": 0, "delta": map[string]string{"type": "input_json_delta", "partial_json": input}})
 		} else {
@@ -89,7 +89,7 @@ func TestThreeChatsDocker(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := provisioning.Config{NetworkID: network.ID, BrokerGateway: network.Gateways[0], ImageRef: image, ImageDigest: testImage, ImageID: img.ID, HarnessVersion: "1.2.27", MaxRunning: 3, NanoCPUs: 1e9, MemoryBytes: 1 << 30, PidsLimit: 128}
+	cfg := provisioning.Config{NetworkID: network.ID, BrokerGateway: network.Gateways[0], ImageRef: image, ImageDigest: testImage, ImageID: img.ID, HarnessVersion: "2.5.1", MaxRunning: 3, NanoCPUs: 1e9, MemoryBytes: 1 << 30, PidsLimit: 128}
 	manager, err := provisioning.New(providerEngine{engine, url}, store, cfg, localCheckout{engine, store})
 	if err != nil {
 		t.Fatal(err)
@@ -171,7 +171,7 @@ func TestThreeChatsDocker(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		req, _ := http.NewRequestWithContext(ctx, "GET", other.URL+"/global/health", nil)
+		req, _ := http.NewRequestWithContext(ctx, "GET", other.URL+"/api/info", nil)
 		req.SetBasicAuth(own.Username, own.Password)
 		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
@@ -200,7 +200,7 @@ func TestThreeChatsDocker(t *testing.T) {
 	}
 	var full *provisioning.CapacityError
 	project, _ := store.Project(ctx, chats[0].ProjectID)
-	extra, err := store.CreateChat(ctx, project.ID, "Overflow", testImage, "1.2.27")
+	extra, err := store.CreateChat(ctx, project.ID, "Overflow", testImage, "2.5.1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -235,7 +235,7 @@ func TestThreeChatsDocker(t *testing.T) {
 	results := make(chan result, 2)
 	start := make(chan struct{})
 	for i, m := range competitors {
-		c, err := store.CreateChat(ctx, project.ID, fmt.Sprintf("Racer %d", i), testImage, "1.2.27")
+		c, err := store.CreateChat(ctx, project.ID, fmt.Sprintf("Racer %d", i), testImage, "2.5.1")
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -50,7 +50,7 @@ func TestSettingsDocker(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, err := New(engine, s, Config{NetworkID: network.ID, BrokerGateway: network.Gateways[0], ImageRef: image, ImageDigest: testDigest, ImageID: img.ID, HarnessVersion: "1.2.27", UseSettings: true}, access)
+	m, err := New(engine, s, Config{NetworkID: network.ID, BrokerGateway: network.Gateways[0], ImageRef: image, ImageDigest: testDigest, ImageID: img.ID, HarnessVersion: "2.5.1", UseSettings: true}, access)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +69,7 @@ func TestSettingsDocker(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		c, err := s.CreateChat(ctx, project.ID, title, testDigest, "1.2.27")
+		c, err := s.CreateChat(ctx, project.ID, title, testDigest, "2.5.1")
 		if err != nil {
 			t.Fatal(err)
 		}

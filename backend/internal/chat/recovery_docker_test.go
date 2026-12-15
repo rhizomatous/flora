@@ -59,7 +59,7 @@ func TestRecoveryDocker(t *testing.T) {
 		stop := "end_turn"
 		if !strings.Contains(string(body), `"tool_result"`) && !strings.Contains(string(body), "explicit continuation") {
 			stop = "tool_use"
-			send("content_block_start", map[string]any{"type": "content_block_start", "index": 0, "content_block": map[string]any{"type": "tool_use", "id": "toolu_recovery", "name": "bash", "input": map[string]any{}}})
+			send("content_block_start", map[string]any{"type": "content_block_start", "index": 0, "content_block": map[string]any{"type": "tool_use", "id": "toolu_recovery", "name": "shell", "input": map[string]any{}}})
 			input := `{"command":"echo action >> /workspace/action-count; touch /workspace/recovery-ready; while ! test -f /workspace/recovery-release; do sleep 0.1; done; echo recovered","description":"Hold execution for connection recovery","timeout":90000}`
 			send("content_block_delta", map[string]any{"type": "content_block_delta", "index": 0, "delta": map[string]string{"type": "input_json_delta", "partial_json": input}})
 		} else {
@@ -93,7 +93,7 @@ func TestRecoveryDocker(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	config := provisioning.Config{NetworkID: network.ID, BrokerGateway: network.Gateways[0], ImageRef: image, ImageDigest: testImage, ImageID: img.ID, HarnessVersion: "1.2.27"}
+	config := provisioning.Config{NetworkID: network.ID, BrokerGateway: network.Gateways[0], ImageRef: image, ImageDigest: testImage, ImageID: img.ID, HarnessVersion: "2.5.1"}
 	manager, err := provisioning.New(providerEngine{engine, providerURL}, store, config, localCheckout{engine, store})
 	if err != nil {
 		t.Fatal(err)
@@ -135,7 +135,7 @@ func TestRecoveryDocker(t *testing.T) {
 	}
 	err = rt.call(ctx, "GET", "/global/health", nil, &health)
 	rt.client.CloseIdleConnections()
-	if err != nil || health.Version != "1.2.27" {
+	if err != nil || health.Version != "2.5.1" {
 		t.Fatalf("unexpected runtime version: %s, %v", health.Version, err)
 	}
 	stopProcess()
@@ -299,5 +299,5 @@ func TestRecoveryDocker(t *testing.T) {
 		stopFresh()
 		_ = fresh.quiesce(context.Background(), interrupted.ID)
 	}
-	t.Log("Pinned OpenCode 1.2.27: backend storage reopened mid-bash; same session/container, one user input, one bash action, two provider requests; stopped container retained without restart")
+	t.Log("Pinned OpenCode 2.5.1: backend storage reopened mid-bash; same session/container, one user input, one bash action, two provider requests; stopped container retained without restart")
 }

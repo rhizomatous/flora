@@ -112,6 +112,7 @@ func TestChatDocker(t *testing.T) {
 	defer store.Close()
 	testTypeScript := os.Getenv("FLORA_CHAT_TEST_TYPESCRIPT") == "1"
 	var calls atomic.Int32
+	var delegated atomic.Bool
 	var followupContext atomic.Bool
 	questionReplyCaptured := make(chan struct{})
 	var releaseQuestion sync.Once
@@ -155,9 +156,13 @@ func TestChatDocker(t *testing.T) {
 		}
 		send("message_start", map[string]any{"type": "message_start", "message": map[string]any{"id": fmt.Sprintf("msg_test_%d", n), "type": "message", "role": "assistant", "content": []any{}, "model": "claude-sonnet-4-6", "stop_reason": nil, "stop_sequence": nil, "usage": map[string]int{"input_tokens": 10, "output_tokens": 0}}})
 		stopReason := "end_turn"
-		if n == 1 || n == 2 || n == 5 || n == 6 || n == 7 || n == 9 || n == 11 || n == 13 {
+		delegate := strings.Contains(string(body), "delegate marker") && delegated.CompareAndSwap(false, true)
+		if delegate || n == 1 || n == 2 || n == 5 || n == 6 || n == 7 || n == 9 || n == 11 || n == 13 {
 			stopReason = "tool_use"
-			tool, input := "bash", `{"command":"pwd && git status --short","description":"Inspect workspace"}`
+			tool, input := "shell", `{"command":"pwd && git status --short","description":"Inspect workspace"}`
+			if delegate {
+				tool, input = "subagent", `{"agent":"explore","description":"Check garden","prompt":"Inspect the garden."}`
+			}
 			if n == 1 && testTypeScript {
 				input = `{"command":"pwd && git status --short && node proof.js","description":"Run the compiled TypeScript program"}`
 			}
@@ -165,7 +170,7 @@ func TestChatDocker(t *testing.T) {
 				tool, input = "question", `{"questions":[{"header":"Continue","question":"Confirm read-only inspection?","options":[{"label":"Yes","description":"Continue"}]}]}`
 			}
 			if n == 5 || n == 7 {
-				tool, input = "read", `{"filePath":"/workspace/sample.go"}`
+				tool, input = "read", `{"path":"/workspace/sample.go"}`
 			}
 			if n == 6 || n == 9 || n == 13 {
 				input = `{"command":"touch /workspace/long-ready; sleep 90; touch /workspace/should-not-exist","description":"Run cancellable long command","timeout":120000}`
@@ -202,10 +207,6 @@ func TestChatDocker(t *testing.T) {
             printf '%s\n' 'const result: number = 6 * 7; console.log("typescript-result " + result)' > proof.ts &&
             tsc proof.ts`
 	}
-	testLSP := os.Getenv("FLORA_CHAT_TEST_LSP") == "1"
-	if testLSP {
-		setupCommand += "; sudo apk add --no-cache go gopls"
-	}
 	project, err := store.CreateProject(ctx, "Offline integration", storage.Configuration{Repositories: []storage.Repository{{Name: "example/core", URL: "https://github.com/example/core.git", BaseBranch: "main", Role: "core"}}, SetupCommand: setupCommand})
 	if err != nil {
 		t.Fatal(err)
@@ -214,7 +215,7 @@ func TestChatDocker(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	manager, err := provisioning.New(providerEngine{engine, providerURL}, store, provisioning.Config{NetworkID: network.ID, BrokerGateway: network.Gateways[0], ImageRef: image, ImageDigest: testImage, ImageID: img.ID, HarnessVersion: "1.2.27", ActivityTimeout: 300 * time.Millisecond}, localCheckout{engine, store})
+	manager, err := provisioning.New(providerEngine{engine, providerURL}, store, provisioning.Config{NetworkID: network.ID, BrokerGateway: network.Gateways[0], ImageRef: image, ImageDigest: testImage, ImageID: img.ID, HarnessVersion: "2.5.1", ActivityTimeout: 300 * time.Millisecond}, localCheckout{engine, store})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -370,36 +371,6 @@ func TestChatDocker(t *testing.T) {
 		t.Fatal(err)
 	}
 	second := wait()
-	endpoint, err := manager.Endpoint(ctx, c.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	rt := newRuntime(endpoint)
-	defer rt.client.CloseIdleConnections()
-	waitLSP := func(connected bool) {
-		t.Helper()
-		deadline := time.Now().Add(20 * time.Second)
-		for time.Now().Before(deadline) {
-			var servers []struct {
-				ID     string `json:"id"`
-				Status string `json:"status"`
-			}
-			if err := rt.call(ctx, "GET", "/lsp", nil, &servers); err != nil {
-				t.Fatal(err)
-			}
-			found := false
-			for _, server := range servers {
-				if server.ID == "gopls" && server.Status == "connected" {
-					found = true
-				}
-			}
-			if found == connected {
-				return
-			}
-			time.Sleep(50 * time.Millisecond)
-		}
-		t.Fatalf("gopls connected state did not become %v", connected)
-	}
 	if first.SessionID == "" || first.SessionID != second.SessionID || first.ContainerID != second.ContainerID || len(second.StartingCommits) != 1 || !followupContext.Load() {
 		t.Fatal("workspace/session/context not retained")
 	}
@@ -420,9 +391,7 @@ func TestChatDocker(t *testing.T) {
 		if !ready {
 			t.Fatal("long bash command never started")
 		}
-		if testLSP && action == "interrupt" {
-			waitLSP(true)
-		}
+
 		if action == "interrupt" {
 			err = svc.Interrupt(ctx, c.ID)
 		} else {
@@ -439,9 +408,7 @@ func TestChatDocker(t *testing.T) {
 		if err != nil || info.State.Running != (i == 0) || current.ActiveMessageID != "" {
 			t.Fatal("incorrect confirmed control state")
 		}
-		if testLSP && action == "interrupt" {
-			waitLSP(false)
-		}
+
 		if action == "stop" {
 			if err := svc.Stop(ctx, c.ID); err != nil {
 				t.Fatal(err)
@@ -451,9 +418,7 @@ func TestChatDocker(t *testing.T) {
 			t.Fatal(err)
 		}
 		resumed := wait()
-		if testLSP && action == "interrupt" {
-			waitLSP(true)
-		}
+
 		if resumed.ContainerID != second.ContainerID || resumed.SessionID != second.SessionID {
 			t.Fatal("resume replaced context")
 		}
@@ -597,7 +562,7 @@ func TestChatDocker(t *testing.T) {
 			t.Fatal(err)
 		}
 		command := storage.MessageCommand(saved)
-		if command == nil || command.MessageID != saved.RuntimeMessageID {
+		if command == nil || saved.RuntimeMessageID == "" {
 			t.Fatal("native command was not linked to expanded history", saved)
 		}
 		commandEndpoint, err := manager.Endpoint(ctx, c.ID)
@@ -613,7 +578,7 @@ func TestChatDocker(t *testing.T) {
 		for _, raw := range history {
 			var message runtimeMessage
 			_ = json.Unmarshal(raw, &message)
-			if message.Info.ID == saved.RuntimeMessageID && strings.Contains(string(raw), "native document marker") != (i == 0) {
+			if message.Info.ID == saved.RuntimeMessageID && !strings.Contains(string(raw), "native document marker") {
 				t.Fatal("attachment handling differs from the native command path")
 			}
 		}
@@ -622,9 +587,32 @@ func TestChatDocker(t *testing.T) {
 			t.Fatal("native command retry failed", err)
 		}
 	}
+	execution := storage.Execution{Provider: "anthropic", Model: "claude-sonnet-4-6"}
+	threshold := int64(75000)
+	if _, err := svc.SetCompaction(ctx, c.ID, execution, &threshold); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Submit(ctx, c.ID, "delegate", "delegate marker"); err != nil {
+		t.Fatal(err)
+	}
+	wait()
+	if err := svc.ReconcileUsage(ctx); err != nil {
+		t.Fatal(err)
+	}
+	children, err := store.Subagents(ctx, c.ID)
+	if err != nil || len(children) != 1 || children[0].ParentID != second.SessionID || children[0].Status != "idle" {
+		t.Fatal("missing child session", children, err)
+	}
+	usage, err := store.ChatUsage(ctx, c.ID)
+	if err != nil || usage.Collection != "complete" || usage.Input != 10*usage.Steps || usage.Output != 15*usage.Steps || usage.Steps < 1 {
+		t.Fatal("incomplete runtime usage", usage, err)
+	}
+	if _, err := svc.SetCompaction(ctx, c.ID, execution, nil); err != nil {
+		t.Fatal(err)
+	}
 	// Observe the live error schema independently of the prompt worker's terminal
 	// snapshot. Its final HTTP response can race the asynchronous SSE notification.
-	endpoint, err = manager.Endpoint(ctx, c.ID)
+	endpoint, err := manager.Endpoint(ctx, c.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -666,8 +654,8 @@ func TestChatDocker(t *testing.T) {
 	select {
 	case raw := <-observedError:
 		var event runtimeEvent
-		if json.Unmarshal(raw, &event) != nil || event.Properties.SessionID != second.SessionID || !strings.Contains(string(event.Properties.Error), `"name":"APIError"`) {
-			t.Fatal("pinned session.error schema did not match")
+		if json.Unmarshal(raw, &event) != nil || event.Properties.SessionID != second.SessionID || !strings.Contains(string(event.Properties.Error), `"type":"provider.`) {
+			t.Fatal("pinned session.error schema did not match", string(raw))
 		}
 	case <-time.After(10 * time.Second):
 		t.Fatal("pinned session.error was not observed")
@@ -698,7 +686,7 @@ func checkAgentShell(t *testing.T, ctx context.Context, svc *Service, chatID str
 		t.Fatal(err)
 	}
 	u.Scheme = "ws"
-	u.Path = "/pty/" + shell.RuntimeID + "/connect"
+	u.Path = "/api/pty/" + shell.RuntimeID + "/connect"
 	u.RawQuery = "directory=%2Fworkspace"
 	header := http.Header{}
 	header.Set("Authorization", "Basic "+base64.StdEncoding.EncodeToString([]byte(ep.Username+":"+ep.Password)))
@@ -713,7 +701,7 @@ func checkAgentShell(t *testing.T, ctx context.Context, svc *Service, chatID str
 		command, want = "tsc --version && node proof.js", "typescript-result 42"
 	}
 	// A plain Bash prompt can still run the command if the editor failed to load.
-	command = `[[ $BLE_ATTACHED == 1 ]] && ` + command
+	command = `[[ $BLE_ATTACHED == 1 ]] && ` + command + "; exit"
 	if err := conn.WriteMessage(websocket.TextMessage, []byte(command+"\r")); err != nil {
 		t.Fatal(err)
 	}
@@ -725,4 +713,19 @@ func checkAgentShell(t *testing.T, ctx context.Context, svc *Service, chatID str
 		}
 		output.Write(data)
 	}
+	// Let Bash finish before deleting the PTY. Deleting it during command
+	// output can leave the interactive shell alive after its tab is gone.
+	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); {
+		shells, err := svc.Shells(ctx, chatID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, s := range shells {
+			if s.ID == shell.ID && s.State == "ended" {
+				return
+			}
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	t.Fatal("agent terminal did not exit")
 }

@@ -218,6 +218,9 @@ const ShellRequestTimeout = 10 * time.Second
 // shellCall bounds responses from the container, including list metadata and
 // unexpected error bodies. Shell input, output and paths use separate routes.
 func shellCall(rt *runtime, ctx context.Context, method, path string, in, out any) error {
+	if rt.endpoint.V2 {
+		path = "/api" + path
+	}
 	res, err := rt.request(ctx, method, path, in)
 	if err != nil {
 		return errors.New("Shell runtime connection unavailable. Refresh before retrying.")
@@ -232,6 +235,9 @@ func shellCall(rt *runtime, ctx context.Context, method, path string, in, out an
 	}
 	if out == nil {
 		return nil
+	}
+	if rt.endpoint.V2 {
+		return json.Unmarshal(raw, &struct{ Data any }{out})
 	}
 	return json.Unmarshal(raw, out)
 }

@@ -102,6 +102,8 @@ func fixtureUpstream(t *testing.T, broker *Broker, additional ...string) (string
 		}
 		_ = json.NewDecoder(r.Body).Decode(&body)
 		switch {
+		case strings.Contains(body.Query, "Issue: __type"):
+			io.WriteString(w, `{"data":{"Issue":{"fields":[]}}}`)
 		case strings.Contains(body.Query, "createPullRequest"):
 			var input struct {
 				Draft bool `json:"draft"`
@@ -240,7 +242,7 @@ func TestCheckoutDocker(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		chat, err = s.CreateChat(ctx, p.ID, "live read-only", chat.ImageDigest, "1.2.27")
+		chat, err = s.CreateChat(ctx, p.ID, "live read-only", chat.ImageDigest, "2.5.1")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -254,7 +256,7 @@ func TestCheckoutDocker(t *testing.T) {
 		if err := s.UpdateProject(ctx, p.ID, p.Name, p.Configuration); err != nil {
 			t.Fatal(err)
 		}
-		chat, err = s.CreateChat(ctx, p.ID, "offline checkout", chat.ImageDigest, "1.2.27")
+		chat, err = s.CreateChat(ctx, p.ID, "offline checkout", chat.ImageDigest, "2.5.1")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -277,7 +279,7 @@ func TestCheckoutDocker(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, err := provisioning.New(engine, s, provisioning.Config{NetworkID: network.ID, BrokerGateway: network.Gateways[0], ImageRef: image, ImageDigest: chat.ImageDigest, ImageID: img.ID, HarnessVersion: "1.2.27", ReadyTimeout: time.Minute}, access)
+	m, err := provisioning.New(engine, s, provisioning.Config{NetworkID: network.ID, BrokerGateway: network.Gateways[0], ImageRef: image, ImageDigest: chat.ImageDigest, ImageID: img.ID, HarnessVersion: "2.5.1", ReadyTimeout: time.Minute}, access)
 	if err != nil {
 		t.Fatal(err)
 	}

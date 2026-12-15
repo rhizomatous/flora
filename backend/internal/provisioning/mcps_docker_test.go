@@ -100,7 +100,7 @@ func TestMCPDockerLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	manager, err := New(engine, store, Config{NetworkID: network.ID, BrokerGateway: network.Gateways[0], ImageRef: image, ImageDigest: testDigest, ImageID: img.ID, HarnessVersion: "1.2.27", ReadyTimeout: 45 * time.Second}, access)
+	manager, err := New(engine, store, Config{NetworkID: network.ID, BrokerGateway: network.Gateways[0], ImageRef: image, ImageDigest: testDigest, ImageID: img.ID, HarnessVersion: "2.5.1", ReadyTimeout: 45 * time.Second}, access)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,7 +131,7 @@ func TestMCPDockerLifecycle(t *testing.T) {
 	}()
 	call := func(path string, out any) {
 		t.Helper()
-		req, _ := http.NewRequestWithContext(ctx, "GET", endpoint.URL+path, nil)
+		req, _ := http.NewRequestWithContext(ctx, "GET", endpoint.URL+"/api"+path, nil)
 		req.SetBasicAuth(endpoint.Username, endpoint.Password)
 		res, err := http.DefaultClient.Do(req)
 		if err != nil {
@@ -142,11 +142,31 @@ func TestMCPDockerLifecycle(t *testing.T) {
 			t.Fatalf("runtime %s failed", path)
 		}
 	}
-	var statuses map[string]struct {
-		Status string `json:"status"`
-		Error  string `json:"error"`
+	type status struct {
+		Status string
+		Error  string
 	}
-	call("/mcp", &statuses)
+	readStatuses := func(expect bool) map[string]status {
+		deadline := time.Now().Add(10 * time.Second)
+		for {
+			var response struct {
+				Data []struct {
+					Name   string
+					Status status
+				}
+			}
+			call("/mcp", &response)
+			statuses := map[string]status{}
+			for _, s := range response.Data {
+				statuses[s.Name] = s.Status
+			}
+			if !expect || statuses["garden"].Status == "connected" || time.Now().After(deadline) {
+				return statuses
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+	}
+	statuses := readStatuses(true)
 	if statuses["garden"].Status != "connected" {
 		t.Fatalf("runtime did not connect: %+v", statuses)
 	}
@@ -184,8 +204,7 @@ func TestMCPDockerLifecycle(t *testing.T) {
 	if info.EnvValue("SERVICE_TOKEN") != "fake-environment-token" {
 		t.Fatal("MCP refresh changed the saved environment")
 	}
-	statuses = nil
-	call("/mcp", &statuses)
+	statuses = readStatuses(true)
 	if statuses["garden"].Status != "connected" || initialized.Load() < 2 {
 		t.Fatal("restart did not load updated MCP credentials")
 	}
@@ -203,8 +222,7 @@ func TestMCPDockerLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	statuses = nil
-	call("/mcp", &statuses)
+	statuses = readStatuses(false)
 	if len(statuses) != 0 {
 		t.Fatal("restart retained removed MCP server")
 	}

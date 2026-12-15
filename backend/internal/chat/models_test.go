@@ -377,6 +377,8 @@ type discoveryRecorder struct {
 	models, commands []string
 }
 
+func (r *discoveryRecorder) Identity() (string, string) { return testImage, "2.5.1" }
+
 func (r *discoveryRecorder) ModelMetadata(_ context.Context, _ storage.Credentials, image string) (json.RawMessage, error) {
 	r.models = append(r.models, image)
 	return json.RawMessage(testModelCatalog), nil
