@@ -15,7 +15,7 @@ test("running steps stay aligned as the summary and details toggle independently
   await page.goto(`/#chats/${await publicChatID(page, "working")}`);
   const summary = page.locator('[data-slot="work-summary"]');
   const parent = summary.getByRole("button", { name: /Working for/ });
-  const step = summary.getByRole("button", { name: /Check workspace.*running/ });
+  const step = summary.getByRole("button", { name: /Running command.*running/ });
   const panel = summary.locator('[data-slot="code-block"]');
   await expect(step).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
