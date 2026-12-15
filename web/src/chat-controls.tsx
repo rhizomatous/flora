@@ -277,7 +277,7 @@ export function ChatReviewStrip({
               side="top"
               align="center"
               density="compact"
-              className="max-h-[50dvh] w-96! max-w-[calc(100vw-24px)]! overflow-y-auto"
+              className="max-h-[50dvh] w-96! max-w-[calc(100vw-24px)]!"
             >
               <PopoverTitle>Linked pull requests</PopoverTitle>
               <PopoverDescription className="sr-only">

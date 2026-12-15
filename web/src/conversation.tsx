@@ -2,6 +2,7 @@
 import { lazy, Suspense, useState } from "react";
 
 import {
+  ScrollArea,
   Alert,
   Button,
   LoadingIndicator,
@@ -550,7 +551,7 @@ function MessagePart({
           </TraceLine>
         </TraceCollapsibleTrigger>
         <TraceCollapsibleContent>
-          <pre className="overflow-auto text-xs break-words whitespace-pre-wrap">
+          <pre className="text-xs break-words whitespace-pre-wrap">
             {JSON.stringify(p, null, 2)}
           </pre>
         </TraceCollapsibleContent>
@@ -591,9 +592,9 @@ function ToolDetails({ part }: { part: Part }) {
                 )}
                 <ChangeCounts additions={file.additions} deletions={file.deletions} />
               </div>
-              <div className="max-h-96 overflow-auto">
+              <ScrollArea viewportClassName="max-h-96">
                 <Diff patch={file.patch} path={file.path} />
-              </div>
+              </ScrollArea>
             </div>
           ))}
           {sections.map((section) => (

@@ -1,4 +1,5 @@
 import {
+  ScrollArea,
   ChevronDownIcon,
   Button,
   Tabs,
@@ -200,32 +201,30 @@ export function ChatSidePanel({
             <SidePanelToggle open onClick={onClose} />
           </div>
           <div className="chat-pane-content flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl">
-            <TabsContent
-              value="overview"
-              keepMounted
-              className="chat-view-panel min-h-0 overflow-auto p-2.5"
-            >
-              <details
-                open={state.pullsOpen}
-                onToggle={(event) => {
-                  if (event.currentTarget.open !== state.pullsOpen) {
-                    update({ pullsOpen: event.currentTarget.open });
-                  }
-                }}
-              >
-                <summary className="overview-section-heading flex cursor-pointer items-center gap-2 rounded-md bg-muted/30 px-3 py-1.5 text-[13px]">
-                  <span>Pull requests</span>
-                  <span className="text-muted-foreground opacity-60">
-                    {pulls?.items.length ?? 0}
-                  </span>
-                  <ChevronDownIcon
-                    aria-hidden="true"
-                    className="overview-section-caret size-3 text-muted-foreground opacity-60"
-                  />
-                </summary>
-                <PullList summary={pulls} />
-              </details>
-              <SubagentList />
+            <TabsContent value="overview" keepMounted className="chat-view-panel min-h-0">
+              <ScrollArea className="h-full" contentClassName="p-2.5">
+                <details
+                  open={state.pullsOpen}
+                  onToggle={(event) => {
+                    if (event.currentTarget.open !== state.pullsOpen) {
+                      update({ pullsOpen: event.currentTarget.open });
+                    }
+                  }}
+                >
+                  <summary className="overview-section-heading flex cursor-pointer items-center gap-2 rounded-md bg-muted/30 px-3 py-1.5 text-[13px]">
+                    <span>Pull requests</span>
+                    <span className="text-muted-foreground opacity-60">
+                      {pulls?.items.length ?? 0}
+                    </span>
+                    <ChevronDownIcon
+                      aria-hidden="true"
+                      className="overview-section-caret size-3 text-muted-foreground opacity-60"
+                    />
+                  </summary>
+                  <PullList summary={pulls} />
+                </details>
+                <SubagentList />
+              </ScrollArea>
             </TabsContent>
             {pullTabs.map((pull) => (
               <TabsContent

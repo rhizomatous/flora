@@ -11,6 +11,7 @@ import {
 import { z } from "zod";
 
 import {
+  ScrollArea,
   Button,
   FilesIcon,
   MessageSquareIcon,
@@ -379,12 +380,17 @@ export function ContextPicker({
             </NativeSelect>
           </div>
         )}
-        <div
-          className="min-h-0 overflow-y-auto p-1.5"
-          id={listID}
-          role="listbox"
-          aria-label="Context results"
-          aria-busy={loading || adding}
+        <ScrollArea
+          viewport={
+            <div
+              id={listID}
+              role="listbox"
+              tabIndex={-1}
+              aria-label="Context results"
+              aria-busy={loading || adding}
+            />
+          }
+          contentClassName="p-1.5"
         >
           {loading ? (
             <p className="px-2 py-4 text-muted-foreground" role="status">
@@ -431,7 +437,7 @@ export function ContextPicker({
               No {(kinds.find((k) => k.kind === kind)?.label ?? "sources").toLowerCase()} found
             </p>
           )}
-        </div>
+        </ScrollArea>
         {(adding || error !== "" || loadError !== "" || (result?.note ?? "") !== "") && (
           <div className="border-t border-border px-3 py-2 text-xs text-muted-foreground">
             {adding && <p role="status">Adding reference…</p>}

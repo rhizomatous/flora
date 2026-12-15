@@ -7,10 +7,11 @@
   position: relative;
   pointer-events: none;
 }
-.chat-composer-dock:has(> .chat-pending-questions:empty) {
+.chat-composer-dock:has(.chat-pending-questions:empty) {
   margin-top: -42px;
 }
-.chat-composer-dock > * {
+.chat-composer-dock > [data-slot="scroll-area-scrollbar"],
+.chat-composer-body > * {
   pointer-events: auto;
 }
 .chat-composer-dock .follow-up-composer,
@@ -39,7 +40,7 @@
   flex-direction: column;
   height: 100%;
   min-width: 0;
-  overflow: auto;
+  overflow: hidden;
 }
 
 .chat-view-panel[hidden] {

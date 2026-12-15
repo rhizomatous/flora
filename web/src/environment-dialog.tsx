@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import { toast } from "sonner";
 
 import {
+  ScrollArea,
   Alert,
   Button,
   Dialog,
@@ -253,8 +254,9 @@ export function EnvironmentDialog(props: Props) {
           <div className="shrink-0 border-b border-border p-4 pr-12">
             <DialogTitle>{title}</DialogTitle>
           </div>
-          <div
-            className="min-h-0 flex-1 space-y-6 overflow-y-auto p-4"
+          <ScrollArea
+            className="flex-1"
+            contentClassName="space-y-6 p-4"
             onPaste={(event) => {
               const text = event.clipboardData.getData("text/plain");
               if (
@@ -384,7 +386,7 @@ export function EnvironmentDialog(props: Props) {
                 )}
               </>
             )}
-          </div>
+          </ScrollArea>
           <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-border bg-surface-overlay p-4">
             <div className="mr-auto flex flex-wrap gap-2">
               {view === "entry" && !selected && (

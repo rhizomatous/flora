@@ -7,6 +7,7 @@ import { createContext, useContext, useRef, type ComponentProps, type ReactNode 
 import { cn } from "../lib/utils";
 import { useDirection } from "./direction";
 import { Kbd } from "./kbd";
+import { ScrollArea } from "./scroll-area";
 
 type PaletteOptions = {
   categories: readonly string[];
@@ -151,15 +152,20 @@ function DropdownMenuContent({
           data-slot="dropdown-menu-content"
           data-palette={palette ? "" : undefined}
           className={cn(
-            "florets-menu-surface florets-dropdown-content z-50 max-h-(--available-height) w-(--anchor-width) min-w-32 origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-lg bg-surface-overlay p-1 text-surface-overlay-foreground shadow-md ring-1 ring-border duration-100 outline-none data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:overflow-hidden data-closed:fade-out-0 data-closed:zoom-out-95",
+            "florets-menu-surface florets-dropdown-content z-50 max-h-(--available-height) w-(--anchor-width) min-w-32 origin-(--transform-origin) overflow-hidden rounded-lg bg-surface-overlay p-1 text-surface-overlay-foreground shadow-md ring-1 ring-border duration-100 outline-none data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:overflow-hidden data-closed:fade-out-0 data-closed:zoom-out-95",
             search !== null &&
-              "w-72 max-w-[calc(100vw-24px)] overflow-hidden p-0 data-closed:animate-none data-open:animate-none duration-0",
+              "w-72 max-w-[calc(100vw-24px)] p-0 data-closed:animate-none data-open:animate-none duration-0",
             className,
           )}
           {...props}
         >
           {search === null ? (
-            children
+            <ScrollArea
+              viewport={<div tabIndex={-1} />}
+              viewportClassName="max-h-[calc(var(--available-height)-10px)] overflow-x-hidden!"
+            >
+              {children}
+            </ScrollArea>
           ) : (
             <>
               <div
@@ -210,10 +216,16 @@ function DropdownMenuContent({
               {palette && (
                 <PaletteCategories palette={palette} focus={() => input.current?.focus()} />
               )}
-              <MenuPrimitive.List
-                aria-label={search.listLabel ?? search.label ?? "Choices"}
-                className={cn(
-                  "no-scrollbar max-h-[min(360px,calc(var(--available-height)-44px))] overflow-y-auto overscroll-contain p-1",
+              <ScrollArea
+                className={palette ? "flex-1" : ""}
+                viewport={
+                  <MenuPrimitive.List
+                    tabIndex={-1}
+                    aria-label={search.listLabel ?? search.label ?? "Choices"}
+                  />
+                }
+                viewportClassName={cn(
+                  "max-h-[min(360px,calc(var(--available-height)-44px))] overscroll-contain p-1",
                   search.listClassName,
                 )}
               >
@@ -223,7 +235,7 @@ function DropdownMenuContent({
                   </DropdownMenuEmpty>
                 )}
                 {children}
-              </MenuPrimitive.List>
+              </ScrollArea>
               {palette && (
                 <div
                   aria-hidden="true"

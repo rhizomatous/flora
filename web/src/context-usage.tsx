@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 
 import {
+  ScrollArea,
   Button,
   Popover,
   PopoverTrigger,
@@ -185,82 +186,87 @@ export function ContextUsagePopover({
         <PopoverContent
           side="top"
           align="end"
-          className="max-h-[calc(100dvh-32px)] w-[min(18rem,calc(100vw-24px))]! max-w-[calc(100vw-24px)]! gap-3 overflow-y-auto p-3"
+          className="w-[min(18rem,calc(100vw-24px))]! max-w-[calc(100vw-24px)]! p-0"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <PopoverTitle className="text-sm font-medium">Context</PopoverTitle>
-            <span
-              className="text-xs text-muted-foreground tabular-nums"
-              title={
-                used === null
-                  ? undefined
-                  : `${used.toLocaleString()} / ${limit?.toLocaleString() ?? "Unknown"} tokens, ${usage?.provider}/${usage?.model}`
-              }
-            >
-              {used === null
-                ? "No usage yet"
-                : `${tokens(used)} / ${limit === null ? "Unknown" : tokens(limit)}${percentage === null ? "" : ` (${percentage}%)`}`}
-            </span>
-          </div>
-          {percentage !== null && (
-            <Progress
-              value={fill}
-              aria-label="Context window used"
-              aria-valuetext={`${percentage}% of ${limit?.toLocaleString()} tokens`}
-              className="h-1.5 [&_[data-slot=progress-indicator]]:bg-foreground"
-            />
-          )}
-          <button
-            type="button"
-            className="flex min-h-7 w-full items-center justify-between gap-3 rounded-md border border-border px-2 py-0.5 text-sm transition-colors outline-none hover:bg-control-hover focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:hover:bg-transparent"
-            aria-label="Compact at"
-            disabled={
-              loading || !settings || (settings.maximum === null && settings.threshold === null)
-            }
-            title={
-              settings?.maximum === null
-                ? "Custom compaction unavailable for this model"
-                : undefined
-            }
-            onClick={() => {
-              setOpen(false);
-              setDialogOpen(true);
-              setError("");
-            }}
+          <ScrollArea
+            viewportClassName="max-h-[calc(100dvh-32px)]"
+            contentClassName="flex flex-col gap-3 p-3"
           >
-            <span>Compact at</span>
-            <span className="tabular-nums">
-              {loading ? (
-                "…"
-              ) : (
-                <>
-                  <span className="font-medium">
-                    {typeof currentThreshold === "number" ? tokens(currentThreshold) : "Unknown"}
-                  </span>
-                  {settings?.maximum !== null && settings?.maximum !== undefined && (
-                    <span className="text-muted-foreground"> / {tokens(settings.maximum)}</span>
-                  )}
-                </>
-              )}
-            </span>
-          </button>
-          {error && !dialogOpen && (
-            <div className="flex items-start justify-between gap-3">
-              <p role="alert" className="text-sm text-destructive">
-                {error}
-              </p>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setAttempt((value) => value + 1);
-                }}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <PopoverTitle className="text-sm font-medium">Context</PopoverTitle>
+              <span
+                className="text-xs text-muted-foreground tabular-nums"
+                title={
+                  used === null
+                    ? undefined
+                    : `${used.toLocaleString()} / ${limit?.toLocaleString() ?? "Unknown"} tokens, ${usage?.provider}/${usage?.model}`
+                }
               >
-                Retry
-              </Button>
+                {used === null
+                  ? "No usage yet"
+                  : `${tokens(used)} / ${limit === null ? "Unknown" : tokens(limit)}${percentage === null ? "" : ` (${percentage}%)`}`}
+              </span>
             </div>
-          )}
+            {percentage !== null && (
+              <Progress
+                value={fill}
+                aria-label="Context window used"
+                aria-valuetext={`${percentage}% of ${limit?.toLocaleString()} tokens`}
+                className="h-1.5 [&_[data-slot=progress-indicator]]:bg-foreground"
+              />
+            )}
+            <button
+              type="button"
+              className="flex min-h-7 w-full items-center justify-between gap-3 rounded-md border border-border px-2 py-0.5 text-sm transition-colors outline-none hover:bg-control-hover focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:hover:bg-transparent"
+              aria-label="Compact at"
+              disabled={
+                loading || !settings || (settings.maximum === null && settings.threshold === null)
+              }
+              title={
+                settings?.maximum === null
+                  ? "Custom compaction unavailable for this model"
+                  : undefined
+              }
+              onClick={() => {
+                setOpen(false);
+                setDialogOpen(true);
+                setError("");
+              }}
+            >
+              <span>Compact at</span>
+              <span className="tabular-nums">
+                {loading ? (
+                  "…"
+                ) : (
+                  <>
+                    <span className="font-medium">
+                      {typeof currentThreshold === "number" ? tokens(currentThreshold) : "Unknown"}
+                    </span>
+                    {settings?.maximum !== null && settings?.maximum !== undefined && (
+                      <span className="text-muted-foreground"> / {tokens(settings.maximum)}</span>
+                    )}
+                  </>
+                )}
+              </span>
+            </button>
+            {error && !dialogOpen && (
+              <div className="flex items-start justify-between gap-3">
+                <p role="alert" className="text-sm text-destructive">
+                  {error}
+                </p>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setAttempt((value) => value + 1);
+                  }}
+                >
+                  Retry
+                </Button>
+              </div>
+            )}
+          </ScrollArea>
         </PopoverContent>
       </Popover>
       <Dialog

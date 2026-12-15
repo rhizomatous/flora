@@ -2,6 +2,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import {
+  ScrollArea,
   ResizablePanelGroup,
   ResizablePanel,
   ResizableHandle,
@@ -953,10 +954,17 @@ function ChatDetail({
           </MessageScrollerViewport>
           <ChatTurnNavigation rows={rows} />
         </MessageScroller>
-        <div className="chat-composer-dock mx-auto max-h-[70dvh] w-full max-w-[900px] shrink-0 overflow-y-auto pt-2 pb-[env(safe-area-inset-bottom)]">
-          <div className="chat-pending-questions max-h-[50dvh] overflow-y-auto empty:hidden [&_form]:mt-0 [&_form]:mb-3">
+        <ScrollArea
+          className="chat-composer-dock mx-auto w-full max-w-[900px] shrink-0"
+          viewportClassName="max-h-[70dvh] pt-2 pb-[env(safe-area-inset-bottom)]"
+          contentClassName="chat-composer-body"
+        >
+          <ScrollArea
+            viewportClassName="max-h-[50dvh]"
+            contentClassName="chat-pending-questions empty:hidden [&_form]:mt-0 [&_form]:mb-3"
+          >
             {children}
-          </div>
+          </ScrollArea>
           <ChatReviewStrip key={`review-${id}`} pulls={pulls}>
             <MessageScrollerButton
               aria-label="Jump to latest"
@@ -982,7 +990,7 @@ function ChatDetail({
             onSend={onSend}
             onControl={onControl}
           />
-        </div>
+        </ScrollArea>
       </MessageScrollerProvider>
     </ChatPullProvider>
   );

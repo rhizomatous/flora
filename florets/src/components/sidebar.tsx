@@ -27,6 +27,7 @@ import { useIsMobile } from "../hooks/use-mobile";
 import { cn } from "../lib/utils";
 import { Button } from "./button";
 import { Input } from "./input";
+import { ScrollArea } from "./scroll-area";
 import { Separator } from "./separator";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "./sheet";
 import { Skeleton } from "./skeleton";
@@ -379,17 +380,16 @@ function SidebarSeparator({ className, ...props }: ComponentProps<typeof Separat
   );
 }
 
-function SidebarContent({ className, ...props }: ComponentProps<"div">) {
+function SidebarContent({ className, children, ...props }: ComponentProps<"div">) {
   return (
-    <div
-      data-slot="sidebar-content"
-      data-sidebar="content"
-      className={cn(
-        "no-scrollbar flex min-h-0 flex-1 flex-col gap-0 overflow-auto group-data-[collapsible=icon]:overflow-hidden",
-        className,
-      )}
-      {...props}
-    />
+    <ScrollArea
+      className="flex-1 group-data-[collapsible=icon]:[&>[data-slot=scroll-area-scrollbar]]:hidden"
+      viewport={<div data-slot="sidebar-content" data-sidebar="content" {...props} />}
+      viewportClassName={cn("group-data-[collapsible=icon]:overflow-hidden!", className)}
+      contentClassName="flex min-h-full flex-col"
+    >
+      {children}
+    </ScrollArea>
   );
 }
 
