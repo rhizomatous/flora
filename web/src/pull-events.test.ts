@@ -19,6 +19,10 @@ test("each PR gets one event card for its creation announcement", () => {
   const events = pullEvents(
     [
       message("user", "user", `Please inspect ${pull.url}`),
+      {
+        ...message("summary", "assistant", `Opened ${pull.url}`),
+        Payload: { parts: [], info: { summary: true } },
+      },
       message("opened", "assistant", `Opened [PR #7](${pull.url}).`),
       message("updated", "assistant", `Updated ${pull.url}/files.`),
       message("closed", "assistant", `Closed ${pull.url}.`),

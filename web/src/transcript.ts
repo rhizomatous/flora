@@ -6,6 +6,7 @@ export type WorkTiming = { start: number; end?: number | undefined };
 export type WorkStep = { id: string; part: Part; todo?: { items: Todo[]; latest: boolean } };
 export type TranscriptRow =
   | { kind: "message"; id: string; message: Message }
+  | { kind: "compaction"; id: string; status: "running" | "completed" | "unknown"; summary: string }
   | {
       kind: "work";
       id: string;
@@ -56,14 +57,14 @@ function expandTimingWithHidden(
 }
 
 /**
- * Groups saved work across runtime messages. Only visible prose, user messages, and message errors end a group.
+ * Groups saved work across runtime messages. Prose, user messages, checkpoints, and errors end a group.
  * Empty completed reasoning, superseded todo snapshots, and internal container metadata reads are omitted from
  * visible steps while still contributing their timestamps to group duration and preserving group identity.
  */
-export function buildTranscript(messages: Message[], status: string): TranscriptRow[] {
+export function buildTranscript(messages: Message[], chatStatus: string): TranscriptRow[] {
   const rows: TranscriptRow[] = [];
   const hiddenByWork = new Map<string, Part[]>();
-  const liveStatus = status === "working" || status === "waiting";
+  const liveStatus = chatStatus === "working" || chatStatus === "waiting";
   let work: Extract<TranscriptRow, { kind: "work" }> | undefined;
   let turnStart = 0;
   let latestTodo: WorkStep["todo"];
@@ -72,6 +73,23 @@ export function buildTranscript(messages: Message[], status: string): Transcript
       work = undefined;
       rows.push({ kind: "message", id: message.ID, message });
       turnStart = rows.length;
+      continue;
+    }
+    const { info } = message.Payload;
+    if (info?.summary === true && (info.error === undefined || info.error === null)) {
+      const status = info.compactionStatus;
+      // A stopped turn can leave a running snapshot behind, even after a new turn starts.
+      if (status === "running" && (!liveStatus || message !== messages.at(-1))) continue;
+      if (status === "failed") continue;
+      const summary = message.Text.trim();
+      if (status !== "running" && status !== "completed" && summary === "") continue;
+      work = undefined;
+      rows.push({
+        kind: "compaction",
+        id: message.ID,
+        status: status === "running" || status === "completed" ? status : "unknown",
+        summary,
+      });
       continue;
     }
     let prose: Extract<TranscriptRow, { kind: "message" }> | undefined;
@@ -158,7 +176,7 @@ export function buildTranscript(messages: Message[], status: string): Transcript
     }
   }
   // A failed tool alone does not prove that the turn failed or that another tool recovered it.
-  if (status === "failed") {
+  if (chatStatus === "failed") {
     const lastWork = visibleRows.slice(visibleTurnStart).findLast((row) => row.kind === "work");
     if (lastWork?.kind === "work") {
       lastWork.failed = lastWork.steps.some((step) => isFailedPart(step.part));

@@ -4,7 +4,10 @@ type Message = {
   ID: string;
   Role: string;
   Text: string;
-  Payload: { parts: { type: string; text?: string | undefined }[] };
+  Payload: {
+    parts: { type: string; text?: string | undefined }[];
+    info?: { summary?: unknown } | undefined;
+  };
 };
 
 // Render one card for the first explicit creation announcement of each verified PR.
@@ -13,7 +16,7 @@ export function pullEvents(messages: Message[], pulls: Pull[]) {
   const events = new Map<string, { pull: Pull; opened: boolean }[]>();
   const seen = new Set<string>();
   for (const message of messages) {
-    if (message.Role !== "assistant") continue;
+    if (message.Role !== "assistant" || message.Payload.info?.summary === true) continue;
     const text =
       message.Payload.parts
         .filter((part) => part.type === "text")

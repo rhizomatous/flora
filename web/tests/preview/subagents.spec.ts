@@ -54,6 +54,10 @@ test("subagent links, menus, and restored tabs share a saved conversation", asyn
       json: {
         messages: [
           message("prompt", "user", "Inspect the agent runtime."),
+          {
+            ...message("checkpoint", "assistant", ""),
+            Payload: { info: { summary: true, compactionStatus: "completed" }, parts: [] },
+          },
           message("result", "assistant", "The saved result is available."),
         ],
       },
@@ -72,6 +76,8 @@ test("subagent links, menus, and restored tabs share a saved conversation", asyn
     "true",
   );
   await expect(main.getByText("Inspect the agent runtime.", { exact: true })).toBeVisible();
+  await expect(main.getByText("Context compacted", { exact: true })).toBeVisible();
+  await expect(main.getByRole("button", { name: "Context compacted" })).toHaveCount(0);
   await expect(main.getByText("The saved result is available.", { exact: true })).toBeVisible();
   await expect(draft).toHaveText("Keep my draft");
   await page.reload();
