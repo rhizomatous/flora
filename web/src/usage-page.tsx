@@ -3,6 +3,8 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import {
   Alert,
   Button,
+  Calendar,
+  CalendarIcon,
   ChevronRightIcon,
   Collapsible,
   CollapsibleTrigger,
@@ -17,11 +19,9 @@ import {
   TableCell,
   Card,
   CardContent,
-  FieldLabel,
   LoadingStatus,
   Empty,
   Heading,
-  Input,
   Pagination,
   PaginationContent,
   PaginationEllipsis,
@@ -29,6 +29,9 @@ import {
   PaginationLink,
   PaginationNext,
   PaginationPrevious,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
   Select,
   SelectTrigger,
   SelectValue,
@@ -38,6 +41,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@flora/florets";
+import { useIsMobile } from "@flora/florets/hooks/use-mobile";
 
 import { PageTitle, PageTopbar } from "./page-frame";
 import { errorMessage, isExpired, request } from "./request";
@@ -59,11 +63,6 @@ function money(value: number | null) {
   if (value === null) return "Unknown";
   if (value > 0 && value < 0.01) return "<$0.01";
   return `$${value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
-function endOfDay(value: string) {
-  const date = new Date(`${value}T00:00:00Z`);
-  if (!Number.isFinite(date.getTime())) return "";
-  return new Date(date.getTime() + 86_400_000).toISOString();
 }
 const count = (value: number) => value.toLocaleString();
 const amount = (row: UsageGroup, metric: Metric) =>
@@ -463,29 +462,93 @@ function UsageResults({
   );
 }
 
+const dayMs = 86_400_000;
+const rangeLabel = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" });
+type UsageRange = { from: Date; to: Date };
+
+function CustomRangePicker({
+  range,
+  onChange,
+}: {
+  range: UsageRange;
+  onChange: (range: UsageRange) => void;
+}) {
+  const mobile = useIsMobile();
+  const [open, setOpen] = useState(false);
+  const [start, setStart] = useState<Date>();
+  return (
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) setStart(undefined);
+      }}
+    >
+      <PopoverTrigger
+        render={
+          <Button variant="outline" size="sm" className="font-normal max-sm:order-last">
+            <CalendarIcon data-icon="inline-start" />
+            <span className="sr-only">Custom date range </span>
+            {rangeLabel.formatRange(range.from, range.to)}
+          </Button>
+        }
+      />
+      <PopoverContent
+        aria-label="Custom date range"
+        align="start"
+        className="max-h-(--available-height) w-auto overflow-y-auto p-0"
+        initialFocus={false}
+      >
+        <Calendar
+          mode="range"
+          required
+          resetOnSelect
+          // oxlint-disable-next-line jsx-a11y/no-autofocus -- Opening the picker moves focus to the selected day for arrow navigation.
+          autoFocus
+          className="[--cell-size:--spacing(9)]"
+          timeZone="UTC"
+          defaultMonth={range.from}
+          numberOfMonths={mobile ? 1 : 2}
+          showOutsideDays={false}
+          selected={start === undefined ? range : { from: start }}
+          disabled={(day) =>
+            start !== undefined && Math.abs(day.getTime() - start.getTime()) > 365 * dayMs
+          }
+          onSelect={({ from, to }) => {
+            if (from === undefined || to === undefined) {
+              setStart(from);
+              return;
+            }
+            onChange({ from, to });
+            setStart(undefined);
+            setOpen(false);
+          }}
+        />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 export function UsagePage({ onExpired }: { onExpired: () => void }) {
   const [preset, setPreset] = useState("7d");
   const [now, setNow] = useState(() => new Date());
-  const [start, setStart] = useState(() =>
-    new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, 10),
-  );
-  const [end, setEnd] = useState(() => new Date().toISOString().slice(0, 10));
+  const [range, setRange] = useState(() => {
+    const to = new Date(now);
+    to.setUTCHours(0, 0, 0, 0);
+    return { from: new Date(to.getTime() - 7 * dayMs), to };
+  });
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     heading.current?.focus();
   }, []);
   const days = presets.find((option) => option.id === preset)?.days ?? 7;
-  const from =
-    preset === "custom"
-      ? `${start}T00:00:00Z`
-      : new Date(now.getTime() - days * 86_400_000).toISOString();
-  const to = preset === "custom" ? endOfDay(end) : now.toISOString();
-  const valid =
-    preset !== "custom" ||
-    (start !== "" &&
-      end !== "" &&
-      new Date(from) < new Date(to) &&
-      new Date(to).getTime() - new Date(from).getTime() <= 366 * 86_400_000);
+  const from = new Date(
+    preset === "custom" ? range.from.getTime() : now.getTime() - days * dayMs,
+  ).toISOString();
+  // Reports exclude the upper bound. Include the entire last UTC day selected in Calendar.
+  const to = new Date(
+    preset === "custom" ? range.to.getTime() + dayMs : now.getTime(),
+  ).toISOString();
   return (
     <section aria-labelledby="usage-heading">
       <PageTopbar>
@@ -522,46 +585,15 @@ export function UsagePage({ onExpired }: { onExpired: () => void }) {
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
+        {preset === "custom" && <CustomRangePicker range={range} onChange={setRange} />}
         <span className="ml-auto text-xs text-muted-foreground">UTC</span>
       </div>
-      {preset === "custom" && (
-        <div className="mt-4 flex flex-wrap gap-4">
-          <FieldLabel htmlFor="usage-from" className="flex-col items-start">
-            From
-            <Input
-              id="usage-from"
-              type="date"
-              value={start}
-              onChange={(event) => {
-                setStart(event.target.value);
-              }}
-            />
-          </FieldLabel>
-          <FieldLabel htmlFor="usage-to" className="flex-col items-start">
-            Through
-            <Input
-              id="usage-to"
-              type="date"
-              value={end}
-              onChange={(event) => {
-                setEnd(event.target.value);
-              }}
-            />
-          </FieldLabel>
-        </div>
-      )}
-      {valid ? (
-        <UsageResults
-          key={`${from}/${to}/${now.toISOString()}`}
-          from={from}
-          to={to}
-          onExpired={onExpired}
-        />
-      ) : (
-        <p role="alert" className="mt-6 text-sm">
-          Choose a date range of up to 366 days.
-        </p>
-      )}
+      <UsageResults
+        key={`${from}/${to}/${now.toISOString()}`}
+        from={from}
+        to={to}
+        onExpired={onExpired}
+      />
     </section>
   );
 }
