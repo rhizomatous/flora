@@ -1,3 +1,4 @@
+import { feedSchema } from "../../src/chat-schemas.ts";
 import { test, expect, publicChatID } from "./fixtures.ts";
 
 test("selected PR overview matches the compact chat and flat checks layout", async ({ page }) => {
@@ -315,4 +316,44 @@ test("author metadata stays aligned when the avatar replaces its fallback", asyn
   } finally {
     releaseAvatar(null);
   }
+});
+
+test("watch and stop CI from the PR card and side panel", async ({ page }) => {
+  const url = "https://github.com/example/fieldnotes/pull/19";
+  const chat = await publicChatID(page, "pagination");
+  let watching = false;
+  await page.route("**/api/chats/pagination/ci-watch", async (route) => {
+    const data: unknown = route.request().postDataJSON();
+    expect(data).toMatchObject({
+      url,
+      action: watching ? "stop" : "start",
+      revision: watching ? "one" : "",
+    });
+    watching = !watching;
+    await route.fulfill({ json: true });
+  });
+  await page.route("**/api/notifications**", async (route) => {
+    const response = await route.fetch();
+    const feed = feedSchema.parse(await response.json());
+    const pull = feed.chats
+      .find((row) => row.ID === "pagination")
+      ?.pulls?.items.find((item) => item.url === url);
+    if (pull && watching) pull.watch = { revision: "one", state: "watching", attempts: 0 };
+    await route.fulfill({ response, json: feed });
+  });
+  await page.setViewportSize({ width: 1440, height: 950 });
+  await page.goto(`/#chats/${chat}`);
+  const card = page.locator(`[data-pull-event="${url}"]`);
+  const start = card.getByRole("button", { name: "Watch and fix CI" });
+  await start.focus();
+  await page.keyboard.press("Enter");
+  await expect(card.getByText("Watching CI")).toBeVisible();
+  await card.getByRole("link").click();
+  const overview = page.locator(`[data-pull-overview="${url}"]`);
+  await expect(overview.getByText("Watching CI")).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const stop = overview.getByRole("button", { name: "Stop watching" });
+  await stop.click();
+  await expect(overview.getByRole("button", { name: "Watch and fix CI" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });

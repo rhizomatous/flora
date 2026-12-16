@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
+import { toast } from "sonner";
 
 import { latestOrganization, organizationEvent } from "./chat-organization";
 import { feedSchema, chatSchema, type Chat, type Completion } from "./chat-schemas";
@@ -15,6 +16,8 @@ export function notificationTitle(kind: Completion["Kind"]) {
     "turn.failed": "Chat failed",
     "notification.question": "Answer needed",
     "notification.approval": "Approval needed",
+    "notification.ci.passed": "CI passed",
+    "notification.ci.attention": "CI needs attention",
   }[kind];
 }
 
@@ -34,6 +37,21 @@ export function useNotifications(authenticated: boolean, sound: boolean, onExpir
   const system = useSystemNotifications();
   const notify = useEffectEvent(async (event: ChatNotification) => {
     const href = `/#chats/${encodeURIComponent(event.publicChatID)}`;
+    const ci = event.Kind.startsWith("notification.ci.");
+    const number = event.Payload?.url?.split("/").at(-1);
+    const title =
+      notificationTitle(event.Kind) + (ci && number !== undefined ? ` on PR #${number}` : "");
+    if (ci && document.visibilityState === "visible") {
+      toast(title, {
+        description: event.Payload?.reason ?? event.title,
+        action: {
+          label: "Open chat",
+          onClick: () => {
+            window.location.hash = href.slice(1);
+          },
+        },
+      });
+    }
     if (
       document.visibilityState === "visible" &&
       document.hasFocus() &&
@@ -43,7 +61,7 @@ export function useNotifications(authenticated: boolean, sound: boolean, onExpir
     }
     try {
       await system.show({
-        title: notificationTitle(event.Kind),
+        title,
         body: event.title,
         tag: `flora-${event.ChatID}`,
         href,

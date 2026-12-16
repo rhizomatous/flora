@@ -15,6 +15,7 @@ export function previewPullChecks(pull: Pull, mode = "saved"): Pull {
   if (mode !== "saved" && mode !== "stale") browserState = mode;
   return {
     ...pull,
+    headRepository: pull.repository,
     author: "octocat",
     authorAvatar: "https://avatars.githubusercontent.com/u/583231?v=4",
     createdAt: openedAt,

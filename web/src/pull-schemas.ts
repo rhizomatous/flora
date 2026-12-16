@@ -28,6 +28,15 @@ const issuesSchema = z.object({
   error: z.string().optional(),
 });
 export const pullSchema = z.object({
+  headRepository: z.string().optional(),
+  watch: z
+    .object({
+      revision: z.string(),
+      state: z.enum(["watching", "repairing", "passed", "attention", "stopped"]),
+      attempts: z.number().int(),
+      reason: z.string().optional(),
+    })
+    .optional(),
   authorAvatar: z.string().optional(),
   createdAt: z.string().optional(),
   reviewers: z.array(reviewerSchema).nullable().optional(),
