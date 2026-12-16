@@ -70,3 +70,54 @@ test("chat cost distinguishes no usage, reported zero, and refresh failures", as
   await page.reload();
   await expect(cost).toHaveText("<$0.01");
 });
+
+test.describe("mobile model usage", () => {
+  test.use({ hasTouch: true, viewport: { width: 320, height: 568 }, reducedMotion: "reduce" });
+
+  test("swipe and Close return focus to chat actions with reduced motion", async ({
+    page,
+    context,
+  }) => {
+    await page.goto(`/#chats/${await publicChatID(page, "completed")}`);
+    await page.getByRole("button", { name: "Hide controls", exact: true }).tap();
+    const more = page.getByRole("button", { name: "More chat actions" });
+    const usage = page.getByRole("menuitem", { name: "Usage", exact: true });
+    const drawer = page.getByRole("dialog", { name: "Model usage" });
+    const handle = drawer.locator('[data-slot="drawer-swipe-handle"]');
+    await more.tap();
+    await usage.tap();
+    await expect(drawer).toHaveCSS("transition-duration", "0s");
+    await expect(page.locator('[data-slot="drawer-overlay"]')).toHaveCSS(
+      "transition-duration",
+      "0s",
+    );
+    await expect(drawer.locator('[data-slot="drawer-content"]')).toHaveCSS(
+      "transition-duration",
+      "0s",
+    );
+    await expect(handle).toHaveCSS("transition-duration", "0s");
+
+    const start = await handle.evaluate((element) => {
+      const { x, y, width, height } = element.getBoundingClientRect();
+      return { x: x + width / 2, y: y + height / 2 };
+    });
+    const client = await context.newCDPSession(page);
+    await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [start] });
+    for (const offset of [10, 30, 50, 70, 90]) {
+      await client.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [{ x: start.x, y: start.y + offset }],
+      });
+    }
+    await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await expect(drawer).toBeHidden();
+    await expect(more).toBeFocused();
+
+    await more.tap();
+    await usage.tap();
+    await page.setViewportSize({ width: 844, height: 390 });
+    await drawer.getByRole("button", { name: "Close" }).tap();
+    await expect(drawer).toBeHidden();
+    await expect(more).toBeFocused();
+  });
+});

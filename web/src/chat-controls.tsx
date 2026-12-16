@@ -4,10 +4,13 @@ import {
   TabsTrigger,
   Button,
   ClockIcon,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
+  Drawer,
+  DrawerClose,
+  DrawerContent,
+  DrawerDescription,
+  DrawerHeader,
+  DrawerTitle,
+  XIcon,
   useSidebar,
   DropdownMenuItem,
   DropdownMenuSeparator,
@@ -117,9 +120,9 @@ export function ChatHeaderActions({
   if (cost !== undefined && cost !== null) {
     costLabel = cost > 0 && cost < 0.01 ? "<$0.01" : `$${cost.toFixed(2)}`;
   }
-  // Keep the dialog open if the phone rotates to a wider layout.
-  const showDialog = isMobile || usageOpen;
-  const Description = showDialog ? DialogDescription : PopoverDescription;
+  // Keep the drawer open if the phone rotates to a wider layout.
+  const showDrawer = isMobile || usageOpen;
+  const Description = showDrawer ? DrawerDescription : PopoverDescription;
   const usageDetails = (
     <>
       {refreshFailed && (
@@ -173,14 +176,21 @@ export function ChatHeaderActions({
         overviewActive={overviewActive}
       />
       <span className="ml-auto" />
-      {showDialog ? (
-        <Dialog open={usageOpen} onOpenChange={setUsageOpen}>
-          <DialogContent finalFocus={more}>
-            <DialogTitle>Model usage</DialogTitle>
-            {!costUnavailable && <p>Estimated cost {costLabel}</p>}
-            {usageDetails}
-          </DialogContent>
-        </Dialog>
+      {showDrawer ? (
+        <Drawer open={usageOpen} onOpenChange={setUsageOpen} showSwipeHandle>
+          <DrawerContent finalFocus={more}>
+            <DrawerHeader className="flex-row items-center justify-between pt-2">
+              <DrawerTitle>Model usage</DrawerTitle>
+              <DrawerClose render={<Button variant="ghost" size="icon-sm" aria-label="Close" />}>
+                <XIcon />
+              </DrawerClose>
+            </DrawerHeader>
+            <div className="flex flex-col gap-3 overflow-y-auto px-4 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+              {!costUnavailable && <p>Estimated cost {costLabel}</p>}
+              {usageDetails}
+            </div>
+          </DrawerContent>
+        </Drawer>
       ) : (
         <Popover>
           <PopoverTrigger
