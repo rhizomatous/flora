@@ -23,6 +23,8 @@ import {
   Popover,
   PopoverTrigger,
   PopoverContent,
+  ToggleGroup,
+  ToggleGroupItem,
 } from "@flora/florets";
 
 import { autocompleteKey, type AutocompleteState } from "./composer-autocomplete";
@@ -289,30 +291,29 @@ export function ContextPicker({
         tabIndex={-1}
         aria-label="Add context"
       >
-        <div
-          className="flex items-center gap-1 border-b border-border p-2"
-          aria-label="Context sources"
-        >
-          {kinds.map(({ kind: next, label, icon: Icon }) => (
-            <Button
-              key={next}
-              type="button"
-              size="compact"
-              variant={kind === next ? "secondary" : "ghost"}
-              disabled={adding}
-              aria-pressed={kind === next}
-              onKeyDown={handlePanelKeydown}
-              onClick={() => {
-                setKind(next);
-                setActive(0);
-                if (mention) editor.current?.focus();
-                else search.current?.focus();
-              }}
-            >
-              <Icon />
-              {label}
-            </Button>
-          ))}
+        <div className="flex items-center gap-1 border-b border-border p-2 max-[340px]:px-1">
+          <ToggleGroup
+            aria-label="Context sources"
+            size="sm"
+            spacing={1}
+            disabled={adding}
+            value={kind === "all" ? [] : [kind]}
+            onKeyDown={handlePanelKeydown}
+            onValueChange={(values) => {
+              const selected = kinds.find((source) => source.kind === values[0]);
+              if (selected) setKind(selected.kind);
+              setActive(0);
+              if (mention) editor.current?.focus();
+              else search.current?.focus();
+            }}
+          >
+            {kinds.map(({ kind: next, label, icon: Icon }) => (
+              <ToggleGroupItem key={next} value={next}>
+                <Icon data-icon="inline-start" />
+                {label}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
           <Button
             type="button"
             variant="ghost"

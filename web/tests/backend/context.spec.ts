@@ -6,6 +6,61 @@ import { test, expect } from "../fixtures.ts";
 
 test.use({ scenario: "context" });
 
+test("switching context sources returns focus to the composer or search field", async ({
+  page,
+  backend,
+}) => {
+  await page.setViewportSize({ width: 320, height: 812 });
+  await logIn(page);
+  await page.goto(`${backend.url}/#chats/${await publicChatID(page, backend.chatID)}`);
+  const composer = page.getByLabel("Follow-up", { exact: true });
+  const sources = page.getByRole("group", { name: "Context sources" });
+  const pressed = sources.getByRole("button", { pressed: true });
+  const chats = sources.getByRole("button", { name: "Chats" });
+  const options = page.getByRole("listbox", { name: "Context results" }).getByRole("option");
+
+  await composer.fill("@");
+  await expect(sources.getByRole("button", { pressed: false })).toHaveCount(3);
+  const close = page.getByRole("button", { name: "Close context picker" });
+  await expect(close).toBeInViewport({ ratio: 1 });
+  const rows = await sources.getByRole("button").evaluateAll((buttons) =>
+    buttons.map((button) => button.getBoundingClientRect().top),
+  );
+  expect(new Set(rows).size).toBe(1);
+  await chats.click();
+  await expect(pressed).toHaveText("Chats");
+  await expect(composer).toBeFocused();
+  await page.keyboard.type("Explore");
+  await expect(pressed).toHaveText("Chats");
+  await expect(options).toHaveCount(1);
+  await composer.press("Enter");
+  await expect(composer.locator(".inline-reference")).toContainText("Explore workspace files");
+
+  await page.getByRole("button", { name: "Add attachments and context" }).click();
+  await page.getByRole("menuitem", { name: "Files", exact: true }).click();
+  const search = page.getByRole("combobox", { name: "Search context" });
+  await search.fill("README.md");
+  await expect(options).toHaveCount(2);
+  await search.press("Shift+Tab");
+  await expect(close).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(pressed).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(chats).toBeFocused();
+  await expect(pressed).toHaveText("Files");
+  await expect(options.first()).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("ArrowDown");
+  await expect(chats).toBeFocused();
+  await expect(options.last()).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Enter");
+  await expect(pressed).toHaveText("Chats");
+  await expect(search).toBeFocused();
+  await chats.click();
+  await expect(pressed).toHaveText("Chats");
+  await expect(search).toBeFocused();
+  await expect(search).toHaveValue("README.md");
+});
+
 test("follow-ups restore references, support keyboard selection, and open PR details", async ({
   page,
   backend,
@@ -244,6 +299,8 @@ test("a PR mention replaces only the query in the middle of a sentence", async (
   await editor.fill("Review  first");
   for (let i = 0; i < 6; i++) await editor.press("ArrowLeft");
   await editor.pressSequentially("@#42");
+  const sources = page.getByRole("group", { name: "Context sources" });
+  await expect(sources.getByRole("button", { pressed: true })).toHaveText("Pull requests");
   await expect(page.getByRole("listbox", {name:"Context results"}).getByRole("option").first()).toContainText("#42");
   await editor.press("Enter");
   await expect(editor.locator(".inline-reference")).toContainText("#42");
