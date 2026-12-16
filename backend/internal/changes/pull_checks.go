@@ -18,10 +18,12 @@ type PullChecks struct {
 	Error       string      `json:"error,omitempty"`
 }
 type PullCheck struct {
-	Key   string `json:"key,omitempty"`
-	Name  string `json:"name"`
-	State string `json:"state"`
-	URL   string `json:"url,omitempty"`
+	Conclusion string `json:"conclusion,omitempty"`
+	RunID      int64  `json:"runID,omitempty"`
+	Key        string `json:"key,omitempty"`
+	Name       string `json:"name"`
+	State      string `json:"state"`
+	URL        string `json:"url,omitempty"`
 }
 
 func checkURL(raw string) string {
@@ -87,6 +89,7 @@ func collectPullChecks(p Pull, get func(string, any) int, stamp string) *PullChe
 		var result struct {
 			Total *int `json:"total_count"`
 			Runs  []struct {
+				ID         int64  `json:"id"`
 				Name       string `json:"name"`
 				SHA        string `json:"head_sha"`
 				Status     string `json:"status"`
@@ -110,7 +113,7 @@ func collectPullChecks(p Pull, get func(string, any) int, stamp string) *PullChe
 				continue
 			}
 			seen[key] = true
-			items = append(items, PullCheck{Key: key, Name: run.Name, State: checkState(run.Status, run.Conclusion), URL: checkURL(run.URL)})
+			items = append(items, PullCheck{RunID: run.ID, Conclusion: run.Conclusion, Key: key, Name: run.Name, State: checkState(run.Status, run.Conclusion), URL: checkURL(run.URL)})
 		}
 		if received >= *result.Total {
 			complete = true
@@ -164,7 +167,7 @@ func collectPullChecks(p Pull, get func(string, any) int, stamp string) *PullChe
 	}
 	// A push during collection must not label an earlier head's results current.
 	var latest GitHubPull
-	if get(fmt.Sprintf("/repos/%s/pulls/%d", p.Repository, p.Number), &latest) != 200 || latest.Head.SHA != p.HeadSHA {
+	if get(fmt.Sprintf("/repos/%s/pulls/%d", p.Repository, p.Number), &latest) != 200 || latest.Head.SHA != p.HeadSHA || latest.State == "closed" && p.State == "open" {
 		saved.Error = "PR head changed or could not be verified during refresh. Saved checks may be out of date."
 		return &saved
 	}

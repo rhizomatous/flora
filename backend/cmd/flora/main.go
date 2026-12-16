@@ -200,11 +200,6 @@ func main() {
 		reviewCtx, stopReview := context.WithCancel(ctx)
 		reviewDone := make(chan struct{})
 		reviewer := changes.New(store, engine)
-		go func() {
-			defer close(reviewDone)
-			reviewer.Run(reviewCtx)
-		}()
-		defer func() { stopReview(); <-reviewDone }()
 		access, _, err := startGitHub(ctx, store, engine, githubbroker.CheckoutConfig{Host: githubHost, CACert: string(ca), UseChatAuthor: true}, githubListen, brokerOption)
 		if err != nil {
 			slog.Error("Cannot configure container GitHub access", "error", err)
@@ -245,6 +240,13 @@ func main() {
 			slog.Error("Saved chat reconciliation unavailable; check storage and Docker")
 		}
 		chats.AutomationBeforeStop = reviewer.Refresh
+		reviewer.SubmitRepair = chats.Submit
+		go func() {
+			defer close(reviewDone)
+			reviewer.Run(reviewCtx)
+		}()
+		defer func() { stopReview(); <-reviewDone }()
+
 		if err := store.RecoverAutomationRuns(ctx); err != nil {
 			slog.Error("Automation recovery unavailable", "error", err)
 		} else {
