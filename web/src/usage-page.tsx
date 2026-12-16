@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 
 import {
   Alert,
@@ -22,6 +22,13 @@ import {
   Empty,
   Heading,
   Input,
+  Pagination,
+  PaginationContent,
+  PaginationEllipsis,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
   Select,
   SelectTrigger,
   SelectValue,
@@ -180,18 +187,59 @@ function Breakdown({ report, metric }: { report: UsageReport; metric: Metric }) 
   );
 }
 
+const chatsPerPage = 25;
+
+function chatPages(page: number, last: number) {
+  if (last <= 5) return Array.from({ length: last }, (_, index) => index + 1);
+  if (page <= 3) return [1, 2, 3, "more", last];
+  if (page >= last - 2) return [1, "earlier", last - 2, last - 1, last];
+  return [1, "earlier", page, "more", last];
+}
+
 function History({ rows }: { rows: UsageReport["chats"] }) {
+  const heading = useRef<HTMLHeadingElement>(null);
   const [sort, setSort] = useState("cost");
-  const sorted = rows.toSorted((a, b) =>
-    sort === "activity"
-      ? b.lastActivity.localeCompare(a.lastActivity)
-      : amount(b, sort === "tokens" ? "tokens" : "cost") -
-        amount(a, sort === "tokens" ? "tokens" : "cost"),
-  );
+  const [selectedPage, setSelectedPage] = useState(1);
+  const sorted = useMemo(() => {
+    if (sort === "activity") {
+      return rows.toSorted((a, b) => b.lastActivity.localeCompare(a.lastActivity));
+    }
+    const metric = sort === "tokens" ? "tokens" : "cost";
+    return rows.toSorted((a, b) => amount(b, metric) - amount(a, metric));
+  }, [rows, sort]);
+  const lastPage = Math.max(1, Math.ceil(rows.length / chatsPerPage));
+  const page = Math.min(selectedPage, lastPage);
+  const start = (page - 1) * chatsPerPage;
+
+  function pageControl(target: number) {
+    const disabled = target < 1 || target > lastPage;
+    return {
+      role: "button",
+      "aria-disabled": disabled,
+      tabIndex: disabled ? -1 : 0,
+      className: "aria-disabled:pointer-events-none aria-disabled:opacity-50",
+      onClick() {
+        if (disabled || target === page) return;
+        setSelectedPage(target);
+        // Wait for the new rows so the heading can reach the top even after a short last page.
+        requestAnimationFrame(() => {
+          heading.current?.focus({ preventScroll: true });
+          heading.current?.scrollIntoView();
+        });
+      },
+    };
+  }
+
   return (
     <section aria-labelledby="history-heading" className="mt-7">
       <div className="mb-3 flex items-center justify-between">
-        <Heading level={2} id="history-heading" className="text-base">
+        <Heading
+          level={2}
+          id="history-heading"
+          ref={heading}
+          tabIndex={-1}
+          className="scroll-mt-6 rounded-sm text-base focus-visible:outline-2 focus-visible:outline-ring"
+        >
           Chats
         </Heading>
         <Select
@@ -202,7 +250,10 @@ function History({ rows }: { rows: UsageReport["chats"] }) {
           ]}
           value={sort}
           onValueChange={(value) => {
-            if (value !== null) setSort(value);
+            if (value !== null) {
+              setSort(value);
+              setSelectedPage(1);
+            }
           }}
         >
           <SelectTrigger aria-label="Sort chats">
@@ -226,7 +277,7 @@ function History({ rows }: { rows: UsageReport["chats"] }) {
           </TableRow>
         </TableHeader>
         <TableBody>
-          {sorted.map((row) => (
+          {sorted.slice(start, start + chatsPerPage).map((row) => (
             <TableRow key={row.id} className="border-b border-border">
               <TableCell className="min-w-48 py-2.5">
                 <a
@@ -246,6 +297,33 @@ function History({ rows }: { rows: UsageReport["chats"] }) {
           ))}
         </TableBody>
       </Table>
+      {lastPage > 1 && (
+        <Pagination aria-label="Chat pages" className="mt-4">
+          <PaginationContent>
+            <PaginationItem>
+              <PaginationPrevious {...pageControl(page - 1)} />
+            </PaginationItem>
+            {chatPages(page, lastPage).map((item) => (
+              <PaginationItem key={item}>
+                {typeof item === "number" ? (
+                  <PaginationLink
+                    {...pageControl(item)}
+                    aria-label={`Page ${item}`}
+                    isActive={item === page}
+                  >
+                    {item}
+                  </PaginationLink>
+                ) : (
+                  <PaginationEllipsis />
+                )}
+              </PaginationItem>
+            ))}
+            <PaginationItem>
+              <PaginationNext {...pageControl(page + 1)} />
+            </PaginationItem>
+          </PaginationContent>
+        </Pagination>
+      )}
     </section>
   );
 }
