@@ -291,12 +291,11 @@ export function ContextPicker({
         tabIndex={-1}
         aria-label="Add context"
       >
-        <div className="flex items-center gap-1 border-b border-border p-2">
+        <div className="flex items-center gap-1 border-b border-border p-2 max-[340px]:px-1">
           <ToggleGroup
             aria-label="Context sources"
             size="sm"
             spacing={1}
-            className="flex-wrap"
             disabled={adding}
             value={kind === "all" ? [] : [kind]}
             onKeyDown={handlePanelKeydown}

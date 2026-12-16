@@ -10,6 +10,7 @@ test("switching context sources returns focus to the composer or search field", 
   page,
   backend,
 }) => {
+  await page.setViewportSize({ width: 320, height: 812 });
   await logIn(page);
   await page.goto(`${backend.url}/#chats/${await publicChatID(page, backend.chatID)}`);
   const composer = page.getByLabel("Follow-up", { exact: true });
@@ -20,6 +21,12 @@ test("switching context sources returns focus to the composer or search field", 
 
   await composer.fill("@");
   await expect(sources.getByRole("button", { pressed: false })).toHaveCount(3);
+  const close = page.getByRole("button", { name: "Close context picker" });
+  await expect(close).toBeInViewport({ ratio: 1 });
+  const rows = await sources.getByRole("button").evaluateAll((buttons) =>
+    buttons.map((button) => button.getBoundingClientRect().top),
+  );
+  expect(new Set(rows).size).toBe(1);
   await chats.click();
   await expect(pressed).toHaveText("Chats");
   await expect(composer).toBeFocused();
@@ -35,7 +42,7 @@ test("switching context sources returns focus to the composer or search field", 
   await search.fill("README.md");
   await expect(options).toHaveCount(2);
   await search.press("Shift+Tab");
-  await expect(page.getByRole("button", { name: "Close context picker" })).toBeFocused();
+  await expect(close).toBeFocused();
   await page.keyboard.press("Shift+Tab");
   await expect(pressed).toBeFocused();
   await page.keyboard.press("ArrowRight");
