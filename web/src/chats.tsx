@@ -60,7 +60,7 @@ import {
 import { ChatSidePanel } from "./chat-side-panel";
 import { chatStatus } from "./chat-status";
 import { Composer } from "./composer";
-import { ConversationMessage, WorkSummary } from "./conversation";
+import { ConversationActivity, ConversationMessage } from "./conversation";
 import { NewChatComposer } from "./new-chat-composer";
 import { PageBreadcrumbs, PageCanvas, PageTitle } from "./page-frame";
 import { PreparationSummary } from "./preparation";
@@ -879,7 +879,9 @@ function ChatDetail({
   const rows = buildTranscript(detail.messages, chat.Status);
   const runs = new Map(detail.automationRuns.map((run) => [run.messageID, run]));
   const events = pullEvents(detail.messages, pulls?.items ?? []);
-  const visibleActivity = rows.some((row) => row.kind === "work" && row.active);
+  const visibleActivity = rows.some((row) =>
+    row.kind === "work" ? row.active : row.kind === "compaction" && row.status === "running",
+  );
 
   return (
     <ChatPullProvider value={pulls}>
@@ -901,19 +903,14 @@ function ChatDetail({
                   messageId={row.id}
                   scrollAnchor={row.kind === "message" && row.message.Role === "user"}
                 >
-                  {row.kind === "work" ? (
-                    <WorkSummary
-                      steps={row.steps}
-                      active={row.active}
-                      failed={row.failed}
-                      timing={row.timing}
-                    />
-                  ) : (
+                  {row.kind === "message" ? (
                     <ConversationMessage
                       message={row.message}
                       automationRun={runs.get(row.id)}
                       pullEvents={events.get(row.message.ID)}
                     />
+                  ) : (
+                    <ConversationActivity row={row} />
                   )}
                   {preparation && preparation.messageID === row.id && (
                     <div className="mt-4">

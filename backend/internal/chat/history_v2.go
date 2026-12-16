@@ -21,6 +21,7 @@ type v2Part struct {
 
 type v2Message struct {
 	ID, Type, Text, Agent, Finish, Summary, Outcome string
+	Status                                          string
 	Model                                           struct{ ProviderID, ID, Variant string }
 	Time                                            struct{ Created, Completed int64 }
 	Error                                           *struct{ Type, Message string }
@@ -123,6 +124,8 @@ func historyV2(session string, rows []json.RawMessage) ([]object, error) {
 			info["finish"] = m.Finish
 			if m.Type == "compaction" {
 				info["summary"] = true
+				// Both a running checkpoint and a completed native compaction can have empty text.
+				info["compactionStatus"] = m.Status
 				parts = append(parts, object{"type": "text", "text": m.Summary})
 			}
 			if m.Error != nil {

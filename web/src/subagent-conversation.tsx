@@ -11,7 +11,7 @@ import {
 } from "@flora/florets";
 
 import { type Message, type Subagent, subagentDetailSchema } from "./chat-schemas";
-import { ConversationMessage, WorkSummary } from "./conversation";
+import { ConversationActivity, ConversationMessage } from "./conversation";
 import { request, isExpired, errorMessage } from "./request";
 import { useSubagents, subagentLabel, subagentStatus } from "./subagent-state";
 import { buildTranscript } from "./transcript";
@@ -82,15 +82,10 @@ export function SubagentConversation({
                 messageId={row.id}
                 scrollAnchor={row.kind === "message" && row.message.Role === "user"}
               >
-                {row.kind === "work" ? (
-                  <WorkSummary
-                    steps={row.steps}
-                    active={row.active}
-                    failed={row.failed}
-                    timing={row.timing}
-                  />
-                ) : (
+                {row.kind === "message" ? (
                   <ConversationMessage message={row.message} delegated />
+                ) : (
+                  <ConversationActivity row={row} />
                 )}
               </MessageScrollerItem>
             ))}
