@@ -136,7 +136,7 @@ export function Sidebar({
           <ShortcutTooltip shortcut={shortcuts.sidebar} />
         </Tooltip>
       )}
-      {!sidebarVisible && (
+      {!sidebarVisible && connectionLabel && (
         <div className="sidebar-floating-connection">
           <ConnectionIndicator label={connectionLabel} />
         </div>

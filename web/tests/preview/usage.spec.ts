@@ -28,6 +28,20 @@ test("chat cost distinguishes no usage, reported zero, and refresh failures", as
   await expect(page.getByText("Calls without pricing", { exact: true })).toHaveCount(0);
   await page.keyboard.press("Escape");
 
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(cost).toBeHidden();
+  const more = page.getByRole("button", { name: "More chat actions" });
+  await more.click();
+  await page.getByRole("menuitem", { name: "Usage", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Model usage" });
+  await expect(dialog).toContainText("$0.04");
+  await expect(dialog).toContainText("123");
+  await expect(page.getByRole("menu")).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(more).toBeFocused();
+  await page.setViewportSize({ width: 1280, height: 844 });
+
   usage.collection = "history_unavailable";
   await page.reload();
   await expect(cost).toHaveText("$0.04");

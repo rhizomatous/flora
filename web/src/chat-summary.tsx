@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactElement } from "react";
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 
 import { Popover, PopoverContent, PopoverTrigger, TreeStructureIcon } from "@flora/florets";
 
@@ -14,6 +14,7 @@ import { formatDuration } from "./transcript";
 type SummaryProps = {
   chat: Chat | undefined;
   title: string;
+  projectLink?: ReactNode;
   pulls: PullSummary | undefined;
   now?: number;
   sidebar?: boolean;
@@ -78,7 +79,14 @@ export function ChatSummary({ trigger, ...props }: SummaryProps & { trigger: Rea
   );
 }
 
-function SummaryContent({ chat, title, pulls, now: suppliedNow, sidebar = false }: SummaryProps) {
+function SummaryContent({
+  chat,
+  title,
+  projectLink,
+  pulls,
+  now: suppliedNow,
+  sidebar = false,
+}: SummaryProps) {
   const [clock, setClock] = useState(() => Date.now());
   useEffect(() => {
     if (suppliedNow !== undefined) return;
@@ -108,6 +116,7 @@ function SummaryContent({ chat, title, pulls, now: suppliedNow, sidebar = false 
         {chat && <ChatModelSummary key={chat.ID} chat={chat} />}
       </div>
       <p className="chat-summary-title">{title}</p>
+      {projectLink}
       <div className="chat-summary-footer">
         <span title={chat?.StatusReason}>{chat ? chatStatus(chat).label : "Loading"}</span>
         {chat && relative && (

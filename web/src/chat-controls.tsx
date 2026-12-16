@@ -1,8 +1,14 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 
 import {
   TabsTrigger,
   Button,
+  ClockIcon,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  useSidebar,
   DropdownMenuItem,
   DropdownMenuSeparator,
   Popover,
@@ -29,6 +35,7 @@ import { RuntimeMenu, StopMachineItem } from "./runtime-controls";
 /** Shows saved chat metadata and linked pull requests. */
 export function ChatTitle({
   title,
+  projectLink,
   chat,
   pulls,
   tabbed = false,
@@ -37,6 +44,7 @@ export function ChatTitle({
   tabbed?: boolean;
   active?: boolean;
   title: string;
+  projectLink?: ReactNode;
   chat: Chat | undefined;
   pulls: PullSummary | undefined;
 }) {
@@ -53,6 +61,7 @@ export function ChatTitle({
   return (
     <ChatSummary
       chat={chat}
+      projectLink={projectLink}
       title={title}
       pulls={pulls}
       trigger={
@@ -96,6 +105,9 @@ export function ChatHeaderActions({
   filesOpen: boolean;
   overviewActive: boolean;
 }) {
+  const { isMobile } = useSidebar();
+  const [usageOpen, setUsageOpen] = useState(false);
+  const more = useRef<HTMLButtonElement>(null);
   const [copyState, setCopyState] = useState("Copy link");
   const costUnavailable = usage?.costUSD === undefined || usage.costUSD === null;
   const refreshFailed =
@@ -105,6 +117,37 @@ export function ChatHeaderActions({
   if (cost !== undefined && cost !== null) {
     costLabel = cost > 0 && cost < 0.01 ? "<$0.01" : `$${cost.toFixed(2)}`;
   }
+  // Keep the dialog open if the phone rotates to a wider layout.
+  const showDialog = isMobile || usageOpen;
+  const Description = showDialog ? DialogDescription : PopoverDescription;
+  const usageDetails = (
+    <>
+      {refreshFailed && (
+        <Description>
+          {usage.steps > 0 ? "Showing saved usage. Couldn’t refresh." : "Couldn’t refresh usage."}
+        </Description>
+      )}
+      {!refreshFailed && costUnavailable && <Description>No usage yet.</Description>}
+      {usage && usage.steps > 0 && (
+        <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm">
+          {(
+            [
+              ["Input tokens", usage.input],
+              ["Output tokens", usage.output],
+              ["Reasoning tokens", usage.reasoning],
+              ["Cache read", usage.cacheRead],
+              ["Cache write", usage.cacheWrite],
+            ] as const
+          ).map(([label, value]) => (
+            <div key={label} className="contents">
+              <dt>{label}</dt>
+              <dd className="text-right tabular-nums">{value.toLocaleString()}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </>
+  );
   async function copyLink() {
     try {
       const link = new URL(window.location.href);
@@ -130,52 +173,45 @@ export function ChatHeaderActions({
         overviewActive={overviewActive}
       />
       <span className="ml-auto" />
-      <Popover>
-        <PopoverTrigger
-          render={
-            <Button
-              variant="ghost"
-              size="compact"
-              aria-label="Estimated chat cost"
-              title={costUnavailable ? "Model usage" : `Estimated cost: ${costLabel}`}
-            />
-          }
-        >
-          {costLabel}
-        </PopoverTrigger>
-        <PopoverContent align="end" className="w-72">
-          <PopoverTitle className="text-base font-semibold">Model usage</PopoverTitle>
-          {refreshFailed && (
-            <PopoverDescription>
-              {usage.steps > 0
-                ? "Showing saved usage. Couldn’t refresh."
-                : "Couldn’t refresh usage."}
-            </PopoverDescription>
-          )}
-          {!refreshFailed && costUnavailable && (
-            <PopoverDescription>No usage yet.</PopoverDescription>
-          )}
-          {usage && usage.steps > 0 && (
-            <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm">
-              {(
-                [
-                  ["Input tokens", usage.input],
-                  ["Output tokens", usage.output],
-                  ["Reasoning tokens", usage.reasoning],
-                  ["Cache read", usage.cacheRead],
-                  ["Cache write", usage.cacheWrite],
-                ] as const
-              ).map(([label, value]) => (
-                <div key={label} className="contents">
-                  <dt>{label}</dt>
-                  <dd className="text-right tabular-nums">{value.toLocaleString()}</dd>
-                </div>
-              ))}
-            </dl>
-          )}
-        </PopoverContent>
-      </Popover>
-      <ChatOrganizationActions chat={chat} label="More chat actions">
+      {showDialog ? (
+        <Dialog open={usageOpen} onOpenChange={setUsageOpen}>
+          <DialogContent finalFocus={more}>
+            <DialogTitle>Model usage</DialogTitle>
+            {!costUnavailable && <p>Estimated cost {costLabel}</p>}
+            {usageDetails}
+          </DialogContent>
+        </Dialog>
+      ) : (
+        <Popover>
+          <PopoverTrigger
+            render={
+              <Button
+                variant="ghost"
+                size="compact"
+                aria-label="Estimated chat cost"
+                title={costUnavailable ? "Model usage" : `Estimated cost: ${costLabel}`}
+              />
+            }
+          >
+            {costLabel}
+          </PopoverTrigger>
+          <PopoverContent align="end" className="w-72">
+            <PopoverTitle className="text-base font-semibold">Model usage</PopoverTitle>
+            {usageDetails}
+          </PopoverContent>
+        </Popover>
+      )}
+      <ChatOrganizationActions chat={chat} label="More chat actions" triggerRef={more}>
+        {isMobile && (
+          <DropdownMenuItem
+            onClick={() => {
+              setUsageOpen(true);
+            }}
+          >
+            <ClockIcon />
+            Usage
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem
           nativeButton={false}
           render={
