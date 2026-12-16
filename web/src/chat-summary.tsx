@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 
-import { Popover, PopoverContent, PopoverTrigger, TreeStructureIcon } from "@flora/florets";
+import {
+  ScrollArea,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  TreeStructureIcon,
+} from "@flora/florets";
 
 import { ChatModelSummary } from "./chat-model-summary";
 import type { Chat } from "./chat-schemas";
@@ -73,7 +79,12 @@ export function ChatSummary({ trigger, ...props }: SummaryProps & { trigger: Rea
           if (event.target instanceof Element && event.target.closest("a")) setOpen(false);
         }}
       >
-        <SummaryContent {...props} />
+        <ScrollArea
+          viewportClassName="max-h-[min(var(--available-height),calc(100dvh-24px))]"
+          contentClassName="p-3"
+        >
+          <SummaryContent {...props} />
+        </ScrollArea>
       </PopoverContent>
     </Popover>
   );

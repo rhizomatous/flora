@@ -2,6 +2,7 @@ import { useEffect, useCallback, useRef, useState } from "react";
 import { z } from "zod";
 
 import {
+  ScrollArea,
   Alert,
   Button,
   ChevronRightIcon,
@@ -401,12 +402,17 @@ function MCPEditor({
           {busy ? "Saving…" : "Save server"}
         </Button>
       </PageTopbar>
-      <form
-        id="mcp-server-form"
-        onSubmit={(event) => {
-          void save(event);
-        }}
-        className="mx-auto min-h-0 w-full max-w-3xl flex-1 overflow-y-auto px-4 py-6 sm:px-8"
+      <ScrollArea
+        className="flex-1"
+        viewport={
+          <form
+            id="mcp-server-form"
+            onSubmit={(event) => {
+              void save(event);
+            }}
+          />
+        }
+        contentClassName="mx-auto w-full max-w-3xl px-4 py-6 sm:px-8"
       >
         <SectionStack>
           <Section>
@@ -607,7 +613,7 @@ function MCPEditor({
             )}
           </fieldset>
         </SectionStack>
-      </form>
+      </ScrollArea>
     </div>
   );
 }

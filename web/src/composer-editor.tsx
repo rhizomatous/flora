@@ -1,7 +1,10 @@
+// oxlint-disable import/max-dependencies -- The editor connects ProseMirror to the scroll area and both autocomplete pickers.
 import type { Node } from "prosemirror-model";
 import { EditorView } from "prosemirror-view";
 import { useState, useLayoutEffect, useRef, type RefObject } from "react";
 import { createPortal } from "react-dom";
+
+import { ScrollArea } from "@flora/florets";
 
 import { CommandPicker, type CommandPickerHandle } from "./command-picker";
 import { composingKey, type AutocompleteState } from "./composer-autocomplete";
@@ -176,7 +179,9 @@ export function ComposerEditor({
   }, [disabled, id, label, autocomplete, context, ready]);
   return (
     <>
-      <div className="min-w-0" ref={host} />
+      <ScrollArea viewport={<div tabIndex={-1} />} viewportClassName="composer-scroll">
+        <div ref={host} />
+      </ScrollArea>
       {mentions.map(({ id: key, dom, reference }) =>
         createPortal(<InlineReference reference={reference} references={references} />, dom, key),
       )}

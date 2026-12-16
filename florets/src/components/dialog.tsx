@@ -6,6 +6,7 @@ import type { ComponentProps } from "react";
 
 import { cn } from "../lib/utils";
 import { Button } from "./button";
+import { ScrollArea } from "./scroll-area";
 
 function Dialog({ ...props }: DialogPrimitive.Root.Props) {
   return <DialogPrimitive.Root data-slot="dialog" {...props} />;
@@ -40,8 +41,10 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  scrollable = false,
   ...props
 }: DialogPrimitive.Popup.Props & {
+  scrollable?: boolean;
   showCloseButton?: boolean;
 }) {
   return (
@@ -51,11 +54,21 @@ function DialogContent({
         data-slot="dialog-content"
         className={cn(
           "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-surface-overlay p-4 text-sm text-surface-overlay-foreground ring-1 ring-border duration-100 outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+          scrollable && "p-0",
           className,
         )}
         {...props}
       >
-        {children}
+        {scrollable ? (
+          <ScrollArea
+            viewportClassName="max-h-[calc(100dvh-2rem)]"
+            contentClassName="grid gap-4 p-4"
+          >
+            {children}
+          </ScrollArea>
+        ) : (
+          children
+        )}
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot="dialog-close"

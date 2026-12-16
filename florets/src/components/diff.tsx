@@ -11,6 +11,7 @@ import {
   type DiffLine,
 } from "../lib/diff";
 import { cn } from "../lib/utils";
+import { ScrollArea } from "./scroll-area";
 
 // Split the highlighter's text spans at change boundaries while retaining their syntax colors.
 function markChanges(node: ReactNode, ranges: ChangeRange[], kind: string) {
@@ -163,22 +164,25 @@ export function Diff({ patch, path }: { patch: string; path: string }) {
     return groups;
   }, [patch]);
   return (
-    <div className="@container min-w-0">
-      <div
-        // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Keyboard users need to scroll long code lines.
-        tabIndex={0}
-        role="region"
-        aria-label={`Diff for ${path}`}
-        className="overflow-auto font-mono text-xs leading-[17px]"
-      >
-        <table className="w-full border-collapse whitespace-pre">
-          <tbody>
-            {hunks.map((rows, index) => (
-              <Hunk key={index} rows={rows} language={fileLanguage(path)} />
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
+    <ScrollArea
+      className="@container"
+      viewport={
+        <div
+          // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Keyboard users need to scroll long code lines.
+          tabIndex={0}
+          role="region"
+          aria-label={`Diff for ${path}`}
+          className="font-mono text-xs leading-[17px]"
+        />
+      }
+    >
+      <table className="w-full border-collapse whitespace-pre">
+        <tbody>
+          {hunks.map((rows, index) => (
+            <Hunk key={index} rows={rows} language={fileLanguage(path)} />
+          ))}
+        </tbody>
+      </table>
+    </ScrollArea>
   );
 }

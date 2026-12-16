@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import {
+  ScrollArea,
   Button,
   Empty,
   Input,
@@ -74,7 +75,7 @@ export function ListPage({
         </Button>
         {actions}
       </PageTopbar>
-      <div className="min-h-0 flex-1 overflow-y-auto p-3">
+      <ScrollArea className="flex-1" contentClassName="p-3">
         {filters}
         {searching && (
           <div className="mb-3 flex items-center gap-2">
@@ -101,7 +102,7 @@ export function ListPage({
           </div>
         )}
         {children}
-      </div>
+      </ScrollArea>
     </section>
   );
 }

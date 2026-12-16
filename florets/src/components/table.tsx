@@ -3,16 +3,17 @@
 import type { ComponentProps } from "react";
 
 import { cn } from "../lib/utils";
+import { ScrollArea } from "./scroll-area";
 
 function Table({ className, ...props }: ComponentProps<"table">) {
   return (
-    <div data-slot="table-container" className="relative w-full overflow-x-auto">
+    <ScrollArea data-slot="table-container" className="w-full">
       <table
         data-slot="table"
         className={cn("w-full caption-bottom text-[13px]", className)}
         {...props}
       />
-    </div>
+    </ScrollArea>
   );
 }
 

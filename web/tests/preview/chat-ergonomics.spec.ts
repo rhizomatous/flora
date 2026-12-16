@@ -2,6 +2,40 @@ import assert from "node:assert/strict";
 
 import { test, expect, publicChatID } from "./fixtures.ts";
 
+test("the transcript and sidebar show only their own scrollbar while scrolling", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1350, height: 640 });
+  await page.goto(`/#chats/${await publicChatID(page, "pagination")}`);
+  await page.getByRole("button", { name: "Hide controls", exact: true }).click();
+  const chat = page.getByRole("region", { name: "Chat messages", exact: true });
+  const sidebar = page.locator('[data-slot="sidebar-content"]');
+  const bar = ':scope > [data-slot="scroll-area-scrollbar"][data-orientation="vertical"]';
+  const chatBar = chat.locator("..").locator(bar);
+  const sidebarBar = sidebar.locator("..").locator(bar);
+  const distanceFromEnd = () =>
+    chat.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight);
+  await expect(chatBar).toHaveCount(1);
+  await expect(sidebarBar).toHaveCount(1);
+  await expect.poll(distanceFromEnd).toBeLessThan(1);
+  await chat.hover();
+  await expect(chatBar).toBeHidden();
+  await page.mouse.wheel(0, -10_000);
+  await expect(chatBar).toBeVisible();
+  await expect(sidebarBar).toBeHidden();
+  await expect(chatBar).toBeHidden();
+  await expect(chat).toHaveJSProperty("scrollTop", 0);
+
+  await sidebar.hover();
+  const position = await sidebar.evaluate((el) => el.scrollTop);
+  await page.mouse.wheel(0, position > 60 ? -60 : 60);
+  await expect(sidebarBar).toBeVisible();
+  await expect(chatBar).toBeHidden();
+  await expect(sidebarBar).toBeHidden();
+  await page.getByRole("button", { name: "Jump to latest" }).click();
+  await expect.poll(distanceFromEnd).toBeLessThan(1);
+});
+
 test("chat drafts, activity, and responsive layout", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   page.setDefaultTimeout(10_000);

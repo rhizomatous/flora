@@ -7,6 +7,7 @@ import { z } from "zod";
 import "@xterm/xterm/css/xterm.css";
 
 import {
+  ScrollArea,
   Button,
   codePalette,
   DropdownMenuItem,
@@ -608,7 +609,10 @@ function ShellTerminal({
         <div ref={host} className="h-full w-full" />
       </div>
       {showPanel && (
-        <Empty className="max-h-[55%] min-h-48 flex-none shrink-0 overflow-y-auto rounded-none border-t border-solid border-border py-6 sm:min-h-56">
+        <ScrollArea
+          className="max-h-[55%] min-h-48 flex-none border-t border-border sm:min-h-56"
+          contentRender={<Empty className="min-h-48 rounded-none py-6 sm:min-h-56" />}
+        >
           <EmptyHeader>
             <EmptyMedia className="text-muted-foreground">
               {busy && <FlowerMark className="animate-pulse text-3xl" />}
@@ -679,7 +683,7 @@ function ShellTerminal({
               </Button>
             )}
           </EmptyContent>
-        </Empty>
+        </ScrollArea>
       )}
     </section>
   );

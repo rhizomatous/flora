@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useState, useRef } from "react";
 
 import {
+  ScrollArea,
   ChevronRightIcon,
   ChevronsDownUpIcon,
   ChevronsUpDownIcon,
@@ -155,7 +156,11 @@ export function Changes({ chatID, onExpired }: { chatID: string; onExpired: () =
               {anyExpanded ? <ChevronsDownUpIcon /> : <ChevronsUpDownIcon />}
             </Button>
           </div>
-          <div className="diff-scroll min-h-0 flex-1 overflow-auto px-3 pt-2.5 pb-4">
+          <ScrollArea
+            className="flex-1"
+            viewportClassName="diff-scroll"
+            contentClassName="px-3 pt-2.5 pb-4"
+          >
             {staleMessage !== undefined && (
               <Text role="status" size="xs" tone="muted" className="my-2">
                 {staleMessage}
@@ -219,7 +224,7 @@ export function Changes({ chatID, onExpired }: { chatID: string; onExpired: () =
                 </li>
               ))}
             </ul>
-          </div>
+          </ScrollArea>
         </>
       )}
     </section>
