@@ -105,6 +105,11 @@ func (s *Store) AcceptMessageWithCommand(ctx context.Context, chatID, requestID,
 		if err := insertMessage(ctx, tx, m); err != nil {
 			return err
 		}
+		if revision, ok := strings.CutPrefix(requestID, "ci-repair:"); ok {
+			if err := claimCIRepair(ctx, tx, chatID, revision, m.ID); err != nil {
+				return err
+			}
+		}
 		files, err := reserveAttachments(ctx, tx, project, chatID, m.ID, attachments)
 		if err != nil {
 			return err
@@ -348,7 +353,8 @@ func (s *Store) notificationFeed(ctx context.Context, after *int64, attention bo
 	}
 	kinds := "kind='turn.completed'"
 	if attention {
-		kinds = "kind IN ('turn.completed','turn.failed','notification.question','notification.approval')"
+		kinds = `(kind IN ('turn.failed','notification.question','notification.approval','notification.ci.passed','notification.ci.attention')
+ OR (kind='turn.completed' AND NOT EXISTS(SELECT 1 FROM ci_watches w WHERE w.chat_id=activity.chat_id AND w.state IN ('watching','repairing') AND 'completed:'||w.message_id=activity.event_id)))`
 	}
 	rows, err := s.db.QueryContext(ctx, "SELECT sequence,chat_id,event_id,kind,payload,created_at FROM activity WHERE sequence>? AND sequence<=? AND "+kinds+" ORDER BY sequence LIMIT 100", *after, upper)
 	if err != nil {
