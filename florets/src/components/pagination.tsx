@@ -34,26 +34,22 @@ function PaginationItem({ ...props }: ComponentProps<"li">) {
 type PaginationLinkProps = {
   isActive?: boolean;
 } & Pick<ComponentProps<typeof Button>, "size"> &
-  ComponentProps<"a">;
+  (({ as?: never } & ComponentProps<"a">) | ({ as: "button" } & ComponentProps<"button">));
 
 function PaginationLink({ className, isActive, size = "icon", ...props }: PaginationLinkProps) {
-  return (
-    <Button
-      role="link"
-      variant={isActive ? "outline" : "ghost"}
-      size={size}
-      className={cn(className)}
-      nativeButton={false}
-      render={
-        <a
-          aria-current={isActive ? "page" : undefined}
-          data-slot="pagination-link"
-          data-active={isActive}
-          {...props}
-        />
-      }
-    />
-  );
+  const control = {
+    variant: isActive ? "outline" : "ghost",
+    size,
+    className,
+    "aria-current": isActive ? "page" : undefined,
+    "data-slot": "pagination-link",
+    "data-active": isActive,
+  } as const;
+  if (props.as === "button") {
+    const { as: _as, ...buttonProps } = props;
+    return <Button type="button" {...control} {...buttonProps} />;
+  }
+  return <Button {...control} role="link" nativeButton={false} render={<a {...props} />} />;
 }
 
 function PaginationPrevious({

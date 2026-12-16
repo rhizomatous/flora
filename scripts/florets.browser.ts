@@ -39,6 +39,18 @@ try {
     assert.deepEqual(errors, [], name);
   };
 
+  await openExample("pagination");
+  const links = page.getByRole("region", { name: "Basic", exact: true });
+  await expect(links.getByRole("link", { name: "2" })).toHaveAttribute("href", "#");
+  await expect(links.getByRole("link", { name: "2" })).toHaveAttribute("aria-current", "page");
+  const buttons = page.getByRole("region", { name: "Buttons", exact: true });
+  await expect(buttons.locator('button[type="button"]')).toHaveCount(5);
+  await expect(buttons.getByRole("button", { name: "Go to previous page" })).toBeDisabled();
+  await buttons.getByRole("button", { name: "Go to next page" }).press("Enter");
+  await expect(buttons.getByRole("button", { name: "2" })).toHaveAttribute("aria-current", "page");
+  await buttons.getByRole("button", { name: "3" }).press("Space");
+  await expect(buttons.getByRole("button", { name: "Go to next page" })).toBeDisabled();
+
   await openExample("scroll-area");
   for (const direction of ["Vertical", "Horizontal"]) {
     const area = page.getByRole("region", { name: direction, exact: true });

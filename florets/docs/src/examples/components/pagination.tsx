@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 import { Field, FieldLabel } from "@flora/florets/components/field";
 import {
   Pagination,
@@ -24,6 +26,7 @@ export function Preview() {
     <ExampleWrapper>
       <PaginationBasic />
       <PaginationSimple />
+      <PaginationButtons />
       <PaginationIconsOnly />
     </ExampleWrapper>
   );
@@ -81,6 +84,49 @@ function PaginationSimple() {
           </PaginationItem>
           <PaginationItem>
             <PaginationLink href="#">5</PaginationLink>
+          </PaginationItem>
+        </PaginationContent>
+      </Pagination>
+    </Example>
+  );
+}
+
+function PaginationButtons() {
+  const [page, setPage] = useState(1);
+  return (
+    <Example title="Buttons">
+      <Pagination>
+        <PaginationContent>
+          <PaginationItem>
+            <PaginationPrevious
+              as="button"
+              disabled={page === 1}
+              onClick={() => {
+                setPage(page - 1);
+              }}
+            />
+          </PaginationItem>
+          {[1, 2, 3].map((number) => (
+            <PaginationItem key={number}>
+              <PaginationLink
+                as="button"
+                isActive={number === page}
+                onClick={() => {
+                  setPage(number);
+                }}
+              >
+                {number}
+              </PaginationLink>
+            </PaginationItem>
+          ))}
+          <PaginationItem>
+            <PaginationNext
+              as="button"
+              disabled={page === 3}
+              onClick={() => {
+                setPage(page + 1);
+              }}
+            />
           </PaginationItem>
         </PaginationContent>
       </Pagination>

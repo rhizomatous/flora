@@ -7,6 +7,11 @@ import {
   EmptyStatus,
   FilesIcon,
   Input,
+  Pagination,
+  PaginationContent,
+  PaginationItem,
+  PaginationNext,
+  PaginationPrevious,
   ServerIcon,
   FileTypeIcon,
   SearchIcon,
@@ -37,6 +42,12 @@ type TreeProps = {
   onExpired: () => void;
 };
 
+function parentFolder(target: HTMLButtonElement) {
+  return target
+    .closest(".workspace-tree-root, .workspace-tree-children")
+    ?.parentElement?.querySelector<HTMLButtonElement>(":scope > div > .workspace-tree-row");
+}
+
 function DirectoryEntries({
   chatID,
   repository,
@@ -55,6 +66,7 @@ function DirectoryEntries({
     onExpired,
   });
   const visible = listing?.entries;
+  const folderPath = directory === "." ? repository : `${repository}/${directory}`;
   const target = useRef<HTMLLIElement>(null);
   const prefix = directory === "." ? "" : `${directory}/`;
   const remaining =
@@ -146,27 +158,33 @@ function DirectoryEntries({
         <li className="px-3 py-2 text-sm text-muted-foreground">This folder is empty.</li>
       )}
       {(offset > 0 || listing?.truncated === true) && (
-        <li className="flex items-center gap-2 px-5 py-2">
-          <Button
-            variant="ghost"
-            size="compact"
-            disabled={offset === 0}
-            onClick={() => {
-              setOffset(Math.max(0, offset - 500));
-            }}
-          >
-            Previous page
-          </Button>
-          <Button
-            variant="ghost"
-            size="compact"
-            disabled={listing?.truncated !== true}
-            onClick={() => {
-              if (listing) setOffset(listing.nextOffset);
-            }}
-          >
-            Next page
-          </Button>
+        <li className="py-2">
+          <Pagination aria-label={`${folderPath} pages`} className="justify-start">
+            <PaginationContent className="flex-wrap">
+              <PaginationItem>
+                <PaginationPrevious
+                  as="button"
+                  size="compact"
+                  disabled={offset === 0}
+                  onClick={(event) => {
+                    parentFolder(event.currentTarget)?.focus();
+                    setOffset(Math.max(0, offset - 500));
+                  }}
+                />
+              </PaginationItem>
+              <PaginationItem>
+                <PaginationNext
+                  as="button"
+                  size="compact"
+                  disabled={listing?.truncated !== true}
+                  onClick={(event) => {
+                    parentFolder(event.currentTarget)?.focus();
+                    if (listing) setOffset(listing.nextOffset);
+                  }}
+                />
+              </PaginationItem>
+            </PaginationContent>
+          </Pagination>
         </li>
       )}
     </>
@@ -199,11 +217,7 @@ function treeKeys(event: KeyboardEvent<HTMLElement>) {
     event.preventDefault();
     if (target.getAttribute("aria-expanded") === "true") target.click();
     else {
-      next =
-        target
-          .closest("ul")
-          ?.parentElement?.querySelector<HTMLButtonElement>(":scope > div > .workspace-tree-row") ??
-        undefined;
+      next = parentFolder(target) ?? undefined;
     }
   }
   if (next) {
