@@ -60,6 +60,7 @@ test("usage pages the sorted chats independently of the report", async ({ page }
   const chart = page.getByRole("region", { name: "Usage over time" });
   await expect(rows).toHaveCount(25);
   await expect(rows.first().getByRole("link")).toHaveText("Chat 202");
+  await expect(pages.locator("a")).toHaveCount(0);
   await expect(previous).toBeDisabled();
   const summary = await chart.ariaSnapshot();
   await rows.last().getByRole("link").focus();

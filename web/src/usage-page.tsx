@@ -211,23 +211,14 @@ function History({ rows }: { rows: UsageReport["chats"] }) {
   const page = Math.min(selectedPage, lastPage);
   const start = (page - 1) * chatsPerPage;
 
-  function pageControl(target: number) {
-    const disabled = target < 1 || target > lastPage;
-    return {
-      role: "button",
-      "aria-disabled": disabled,
-      tabIndex: disabled ? -1 : 0,
-      className: "aria-disabled:pointer-events-none aria-disabled:opacity-50",
-      onClick() {
-        if (disabled || target === page) return;
-        setSelectedPage(target);
-        // Wait for the new rows so the heading can reach the top even after a short last page.
-        requestAnimationFrame(() => {
-          heading.current?.focus({ preventScroll: true });
-          heading.current?.scrollIntoView();
-        });
-      },
-    };
+  function goToPage(target: number) {
+    if (target === page) return;
+    setSelectedPage(target);
+    // Wait for the new rows so the heading can reach the top even after a short last page.
+    requestAnimationFrame(() => {
+      heading.current?.focus({ preventScroll: true });
+      heading.current?.scrollIntoView();
+    });
   }
 
   return (
@@ -301,15 +292,24 @@ function History({ rows }: { rows: UsageReport["chats"] }) {
         <Pagination aria-label="Chat pages" className="mt-4">
           <PaginationContent>
             <PaginationItem>
-              <PaginationPrevious {...pageControl(page - 1)} />
+              <PaginationPrevious
+                as="button"
+                disabled={page === 1}
+                onClick={() => {
+                  goToPage(page - 1);
+                }}
+              />
             </PaginationItem>
             {chatPages(page, lastPage).map((item) => (
               <PaginationItem key={item}>
                 {typeof item === "number" ? (
                   <PaginationLink
-                    {...pageControl(item)}
+                    as="button"
                     aria-label={`Page ${item}`}
                     isActive={item === page}
+                    onClick={() => {
+                      goToPage(item);
+                    }}
                   >
                     {item}
                   </PaginationLink>
@@ -319,7 +319,13 @@ function History({ rows }: { rows: UsageReport["chats"] }) {
               </PaginationItem>
             ))}
             <PaginationItem>
-              <PaginationNext {...pageControl(page + 1)} />
+              <PaginationNext
+                as="button"
+                disabled={page === lastPage}
+                onClick={() => {
+                  goToPage(page + 1);
+                }}
+              />
             </PaginationItem>
           </PaginationContent>
         </Pagination>
