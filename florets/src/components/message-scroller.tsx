@@ -5,6 +5,7 @@ import type { ComponentProps } from "react";
 
 import { cn } from "../lib/utils";
 import { Button } from "./button";
+import { ScrollArea } from "./scroll-area";
 
 function MessageScrollerProvider(props: ComponentProps<typeof MessageScrollerPrimitive.Provider>) {
   return <MessageScrollerPrimitive.Provider {...props} />;
@@ -28,17 +29,23 @@ function MessageScroller({
 
 function MessageScrollerViewport({
   className,
+  children,
   ...props
 }: ComponentProps<typeof MessageScrollerPrimitive.Viewport>) {
   return (
-    <MessageScrollerPrimitive.Viewport
-      data-slot="message-scroller-viewport"
-      className={cn(
-        "florets-message-scroller-viewport size-full min-h-0 min-w-0 scroll-fade-y scrollbar-thin scrollbar-gutter-stable overflow-y-auto overscroll-contain contain-content data-autoscrolling:scrollbar-thumb-transparent data-autoscrolling:scrollbar-track-transparent data-pending-scroll:invisible",
+    <ScrollArea
+      className="size-full"
+      viewport={
+        <MessageScrollerPrimitive.Viewport data-slot="message-scroller-viewport" {...props} />
+      }
+      viewportClassName={cn(
+        "florets-message-scroller-viewport scroll-fade-y overscroll-contain contain-content data-pending-scroll:invisible",
         className,
       )}
-      {...props}
-    />
+      contentClassName="grid min-h-full grid-cols-1"
+    >
+      {children}
+    </ScrollArea>
   );
 }
 

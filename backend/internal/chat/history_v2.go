@@ -21,6 +21,7 @@ type v2Part struct {
 
 type v2Message struct {
 	ID, Type, Text, Agent, Finish, Summary, Outcome string
+	Status                                          string
 	Model                                           struct{ ProviderID, ID, Variant string }
 	Time                                            struct{ Created, Completed int64 }
 	Error                                           *struct{ Type, Message string }
@@ -123,6 +124,8 @@ func historyV2(session string, rows []json.RawMessage) ([]object, error) {
 			info["finish"] = m.Finish
 			if m.Type == "compaction" {
 				info["summary"] = true
+				// Both a running checkpoint and a completed native compaction can have empty text.
+				info["compactionStatus"] = m.Status
 				parts = append(parts, object{"type": "text", "text": m.Summary})
 			}
 			if m.Error != nil {
@@ -159,10 +162,10 @@ func eventV2(raw []byte) ([]byte, error) {
 	var e struct {
 		Type string
 		Data struct {
-			SessionID, ID, InboxID string
-			Form                   v2Form
-			Error                  json.RawMessage
-			Attempt, At            int64
+			SessionID, ID, InboxID, Title string
+			Form                          v2Form
+			Error                         json.RawMessage
+			Attempt, At                   int64
 		}
 	}
 	if err := json.Unmarshal(raw, &e); err != nil {
@@ -172,6 +175,9 @@ func eventV2(raw []byte) ([]byte, error) {
 	props := object{"sessionID": d.SessionID}
 	kind := "session.status"
 	switch e.Type {
+	case "session.renamed":
+		kind = e.Type
+		props["title"] = d.Title
 	case "session.inbox.delivered":
 		kind = "message.updated"
 		props["info"] = object{"sessionID": d.SessionID, "role": "user", "id": d.InboxID}

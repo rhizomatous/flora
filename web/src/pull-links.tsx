@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from "react";
 
 import {
+  ScrollArea,
   Card,
   HoverCard,
   HoverCardTrigger,
@@ -124,7 +125,7 @@ export function PullList({
   if (summary === undefined) emptyMessage = "Loading pull requests…";
   else if (error !== "") emptyMessage = "Pull requests unavailable.";
   return (
-    <div className="max-h-[60dvh] min-w-0 overflow-y-auto text-xs">
+    <ScrollArea className="text-xs" viewportClassName="max-h-[60dvh]">
       {pulls.length > 0 ? (
         <ul aria-label="Linked pull requests" className="space-y-1">
           {pulls.map((pull) => {
@@ -173,7 +174,7 @@ export function PullList({
           {error}
         </p>
       )}
-    </div>
+    </ScrollArea>
   );
 }
 

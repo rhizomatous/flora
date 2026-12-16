@@ -1,5 +1,44 @@
 import { publicChatID, expect, test } from "./fixtures.ts";
 
+test("mobile chat keeps the side panel button at the edge and leaves room for the title", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/#chats/${await publicChatID(page, "pagination")}`);
+  await page.getByRole("button", { name: "Hide controls", exact: true }).click();
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const size = 44;
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    const panel = button("Open side panel");
+    for (const [name, x] of [
+      ["Menu", 0],
+      ["Chat views", width - 3 * size],
+      ["More chat actions", width - 2 * size],
+      ["Open side panel", width - size],
+    ] as const) {
+      await expect
+        .poll(() => button(name).boundingBox())
+        .toEqual({ x, y: 0, width: size, height: size });
+    }
+    const title = button("Fix duplicate notes between pages");
+    expect(await title.boundingBox()).toMatchObject({ x: size, width: width - 4 * size });
+    await panel.click();
+    const close = button("Close side panel");
+    await expect
+      .poll(() => close.boundingBox())
+      .toEqual({ x: width - size, y: 0, width: size, height: size });
+    await close.click();
+    await expect(title).toBeVisible();
+  }
+  await button("Chat views").click();
+  await page.getByRole("menuitem", { name: "Diffs", exact: true }).click();
+  await expect(page.getByRole("tab", { name: "Diffs", exact: true })).toBeFocused();
+  await expect(page.getByRole("tab", { name: "Fix duplicate notes between pages" })).toBeInViewport(
+    { ratio: 1 },
+  );
+});
+
 test("side panel keeps chat drafts, resizes, and hosts independent diff tabs", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(`/#chats/${await publicChatID(page, "pagination")}`);

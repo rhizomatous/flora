@@ -2,6 +2,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import {
+  ScrollArea,
   ResizablePanelGroup,
   ResizablePanel,
   ResizableHandle,
@@ -17,6 +18,8 @@ import {
   ButtonLink,
   LoadingIndicator,
   Heading,
+  Link,
+  useSidebar,
   Text,
   MessageScrollerProvider,
   MessageScroller,
@@ -57,11 +60,11 @@ import {
 import { ChatSidePanel } from "./chat-side-panel";
 import { chatStatus } from "./chat-status";
 import { Composer } from "./composer";
-import { ConversationMessage, WorkSummary } from "./conversation";
+import { ConversationActivity, ConversationMessage } from "./conversation";
 import { NewChatComposer } from "./new-chat-composer";
 import { PageBreadcrumbs, PageCanvas, PageTitle } from "./page-frame";
 import { PreparationSummary } from "./preparation";
-import { projectSummarySchema, type ProjectSummary } from "./project-schemas";
+import { useProjects } from "./project-state";
 import { pullEvents } from "./pull-events";
 import { QuestionForm } from "./question";
 import { errorMessage, isExpired, request } from "./request";
@@ -122,13 +125,13 @@ export function Chats({
   list: Chat[] | undefined;
   listError: string;
 }) {
-  // Undefined until the project list loads.
-  const [projects, setProjects] = useState<ProjectSummary[]>();
+  const { isMobile } = useSidebar();
+  const directory = useProjects();
   const [detail, setDetail] = useState<Detail>();
   const [activity, setActivity] = useState<Activity[]>([]);
   const [questions, setQuestions] = useState<Question[]>([]);
   const [questionError, setQuestionError] = useState("");
-  const [error, setError] = useState("");
+  const [chatError, setChatError] = useState("");
   const [disconnected, setDisconnected] = useState(false);
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
@@ -139,6 +142,10 @@ export function Chats({
   const readError = useMarkViewed(detail?.chat.ID === id ? detail.chat : undefined);
   const isNew = id === "new" || id.startsWith("new?");
   const invalidReference = !isNew && reference !== "" && !/^[A-Z]+-[1-9]\d*$/u.test(reference);
+  // A newly connected project may be missing from the previous page's list.
+  // Wait for the refresh before choosing a draft for a new chat.
+  const projects = isNew && !directory.current ? undefined : directory.projects;
+  const error = chatError || (projects === undefined ? directory.error : "");
   const projectID = new URLSearchParams(path.split("?")[1]).get("project") ?? "";
   const [selectedProjectID, setSelectedProjectID] = useState(() => {
     if (projectID !== "") return projectID;
@@ -153,7 +160,7 @@ export function Chats({
   const chatPath = `chats/${encodeURIComponent(id)}`;
 
   function report(e: unknown) {
-    setError(errorMessage(e, "Could not load chat."));
+    setChatError(errorMessage(e, "Could not load chat."));
     if (isExpired(e)) onExpired();
   }
   const fail = useEffectEvent(report);
@@ -161,19 +168,6 @@ export function Chats({
 
   useEffect(() => {
     heading.current?.focus();
-    let active = true;
-    const load = async () => {
-      try {
-        const rows = await request(projectSummarySchema.array(), "projects");
-        if (active) setProjects(rows);
-      } catch (e) {
-        if (active) fail(e);
-      }
-    };
-    void load();
-    return () => {
-      active = false;
-    };
   }, []);
 
   useEffect(() => {
@@ -247,7 +241,7 @@ export function Chats({
       try {
         row = activitySchema.parse(JSON.parse(event.data));
       } catch {
-        setError("Could not read saved activity. Reload to reconnect.");
+        setChatError("Could not read saved activity. Reload to reconnect.");
         return;
       }
       setActivity((rows) =>
@@ -302,26 +296,19 @@ export function Chats({
       (message.trim() === "" && attachments.length === 0 && references.length === 0) ||
       new TextEncoder().encode(message).length > messageBytes
     ) {
-      setError(`Enter a message of at most ${messageBytes.toLocaleString()} UTF-8 bytes.`);
+      setChatError(`Enter a message of at most ${messageBytes.toLocaleString()} UTF-8 bytes.`);
       return;
     }
     submitting.current = true;
     setBusy(true);
-    setError("");
+    setChatError("");
     const project = text(fields, "project");
-    const titleInput =
-      message.trim().replaceAll(/\s+/gu, " ") ||
-      (references.length > 0 ? "Referenced context" : "Attached files");
-    // Forty-five Unicode code points fit within the server's 200-byte title limit.
-    // oxlint-disable-next-line typescript/no-misused-spread -- Bound code points to stay below the UTF-8 byte limit without splitting surrogate pairs.
-    const chatTitle = [...titleInput].slice(0, 45).join("");
     const rawExecution = text(fields, "execution");
     const execution = rawExecution ? (JSON.parse(rawExecution) as unknown) : undefined;
     const agentImage = text(fields, "agentImage");
     const environment: unknown = JSON.parse(text(fields, "environment") || "[]");
     const input = isNew
       ? {
-          title: chatTitle,
           text: message,
           attachments,
           references,
@@ -376,7 +363,7 @@ export function Chats({
     if (submitting.current) return;
     submitting.current = true;
     setBusy(true);
-    setError("");
+    setChatError("");
     try {
       await (typeof action === "string"
         ? request(chatSchema, `${chatPath}/${action}`, { method: "POST", body: {} })
@@ -424,7 +411,7 @@ export function Chats({
   if (id === "") {
     return (
       <ChatList
-        list={list}
+        list={projects === undefined && !directory.error ? undefined : list}
         projects={projects}
         error={error || (list === undefined ? listError : "")}
         archived={new URLSearchParams(path.split("?")[1]).get("view") === "archived"}
@@ -441,13 +428,19 @@ export function Chats({
   const titleProject = projects?.find(
     (project) => project.id === (currentChat ?? known)?.ProjectID,
   );
-  const titleParents = titleProject
-    ? [{ label: titleProject.name, href: `#projects/${encodeURIComponent(titleProject.id)}` }]
-    : [];
+  const parent = titleProject && {
+    label: titleProject.name,
+    href: `#projects/${encodeURIComponent(titleProject.id)}`,
+  };
+  const titleParents = !isMobile && parent ? [parent] : [];
+  const projectLink = isMobile && parent && (
+    <Link href={parent.href} className="inline-block py-1 wrap-anywhere text-muted-foreground">
+      {parent.label}
+    </Link>
+  );
   const pulls = list?.find((chat) => chat.ID === id)?.pulls ?? detail?.chat.pulls;
   const existingChat = !isNew && id !== "" && (known !== undefined || detail?.chat.ID === id);
-  const headerLayout =
-    "florets-topbar chat-header max-[560px]:gap-0.5 max-[560px]:[&>[aria-disabled=true]]:hidden flex shrink-0 items-center gap-1 px-3";
+  const headerLayout = "florets-topbar chat-header flex shrink-0 items-center md:gap-1 md:px-3";
   const chatLayout = id === "" ? "mx-auto max-w-4xl min-w-0" : "flex min-h-0 flex-1 flex-col";
 
   function title() {
@@ -529,7 +522,12 @@ export function Chats({
                       tabIndex={-1}
                     >
                       {existingChat ? (
-                        <ChatTitle title={title()} chat={currentChat} pulls={pulls} />
+                        <ChatTitle
+                          title={title()}
+                          chat={currentChat}
+                          pulls={pulls}
+                          projectLink={projectLink}
+                        />
                       ) : (
                         title()
                       )}
@@ -543,6 +541,7 @@ export function Chats({
                       >
                         <ChatTitle
                           title={title()}
+                          projectLink={projectLink}
                           chat={currentChat}
                           pulls={pulls}
                           tabbed
@@ -717,7 +716,7 @@ export function Chats({
                       selectedProject={selectedProject}
                       onProjectChange={(selected) => {
                         setSelectedProjectID(selected);
-                        setError("");
+                        setChatError("");
                         try {
                           sessionStorage.setItem("flora-new-chat-project", selected);
                         } catch {
@@ -725,7 +724,7 @@ export function Chats({
                         }
                       }}
                       onBranchesChange={() => {
-                        setError("");
+                        setChatError("");
                       }}
                       busy={busy}
                       onSend={(event) => {
@@ -880,7 +879,9 @@ function ChatDetail({
   const rows = buildTranscript(detail.messages, chat.Status);
   const runs = new Map(detail.automationRuns.map((run) => [run.messageID, run]));
   const events = pullEvents(detail.messages, pulls?.items ?? []);
-  const visibleActivity = rows.some((row) => row.kind === "work" && row.active);
+  const visibleActivity = rows.some((row) =>
+    row.kind === "work" ? row.active : row.kind === "compaction" && row.status === "running",
+  );
 
   return (
     <ChatPullProvider value={pulls}>
@@ -902,19 +903,14 @@ function ChatDetail({
                   messageId={row.id}
                   scrollAnchor={row.kind === "message" && row.message.Role === "user"}
                 >
-                  {row.kind === "work" ? (
-                    <WorkSummary
-                      steps={row.steps}
-                      active={row.active}
-                      failed={row.failed}
-                      timing={row.timing}
-                    />
-                  ) : (
+                  {row.kind === "message" ? (
                     <ConversationMessage
                       message={row.message}
                       automationRun={runs.get(row.id)}
                       pullEvents={events.get(row.message.ID)}
                     />
+                  ) : (
+                    <ConversationActivity row={row} />
                   )}
                   {preparation && preparation.messageID === row.id && (
                     <div className="mt-4">
@@ -953,10 +949,17 @@ function ChatDetail({
           </MessageScrollerViewport>
           <ChatTurnNavigation rows={rows} />
         </MessageScroller>
-        <div className="chat-composer-dock mx-auto max-h-[70dvh] w-full max-w-[900px] shrink-0 overflow-y-auto pt-2 pb-[env(safe-area-inset-bottom)]">
-          <div className="chat-pending-questions max-h-[50dvh] overflow-y-auto empty:hidden [&_form]:mt-0 [&_form]:mb-3">
+        <ScrollArea
+          className="chat-composer-dock mx-auto w-full max-w-[900px] shrink-0"
+          viewportClassName="max-h-[70dvh] pt-2 pb-[env(safe-area-inset-bottom)]"
+          contentClassName="chat-composer-body"
+        >
+          <ScrollArea
+            viewportClassName="max-h-[50dvh]"
+            contentClassName="chat-pending-questions empty:hidden [&_form]:mt-0 [&_form]:mb-3"
+          >
             {children}
-          </div>
+          </ScrollArea>
           <ChatReviewStrip key={`review-${id}`} pulls={pulls}>
             <MessageScrollerButton
               aria-label="Jump to latest"
@@ -982,7 +985,7 @@ function ChatDetail({
             onSend={onSend}
             onControl={onControl}
           />
-        </div>
+        </ScrollArea>
       </MessageScrollerProvider>
     </ChatPullProvider>
   );

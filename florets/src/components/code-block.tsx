@@ -5,14 +5,15 @@ import { type ComponentProps, useEffect, useState } from "react";
 
 import { cn } from "../lib/utils";
 import { Button } from "./button";
+import { ScrollArea } from "./scroll-area";
 
 const codeBlockVariants = cva(
-  "group/code-block relative flex w-full min-w-0 flex-col overflow-hidden rounded-lg text-sm has-[>[data-slot=code-block-content]:focus-visible]:ring-3 has-[>[data-slot=code-block-content]:focus-visible]:ring-ring/50 data-[size=sm]:text-xs",
+  "group/code-block relative flex w-full min-w-0 flex-col overflow-hidden rounded-lg text-sm has-[[data-slot=code-block-content]:focus-visible]:ring-3 has-[[data-slot=code-block-content]:focus-visible]:ring-ring/50 data-[size=sm]:text-xs",
   {
     variants: {
       variant: {
         default:
-          "border border-border text-foreground has-[>[data-slot=code-block-content]:focus-visible]:border-ring bg-surface-panel",
+          "border border-border text-foreground has-[[data-slot=code-block-content]:focus-visible]:border-ring bg-surface-panel",
         destructive: "border border-destructive/30 text-destructive dark:border-destructive/40",
       },
     },
@@ -149,32 +150,39 @@ function CodeBlockContent({
   startLine?: number;
 }) {
   return (
-    <pre
-      data-slot="code-block-content"
-      data-wrap={wrap || undefined}
-      data-numbered={lineNumbers || undefined}
-      dir="ltr"
-      tabIndex={0}
-      style={{ counterReset: `line ${startLine - 1}`, ...style }}
-      className={cn(
-        "min-h-0 min-w-0 scroll-fade-x scrollbar-thin overflow-auto px-3 py-3 text-start font-mono leading-relaxed outline-none group-has-data-[slot=code-block-footer]/code-block:pb-2 group-has-data-[slot=code-block-header]/code-block:pt-2 group-data-[size=sm]/code-block:px-2.5 group-data-[size=sm]/code-block:py-2 group-data-[size=sm]/code-block:leading-[18px] group-data-[size=sm]/code-block:group-has-data-[slot=code-block-header]/code-block:pt-1.5 data-wrap:scroll-fade-y data-wrap:wrap-break-word data-wrap:whitespace-pre-wrap",
-        className,
-      )}
-      {...props}
+    <ScrollArea
+      className="flex-auto"
+      viewport={
+        <pre
+          data-slot="code-block-content"
+          data-wrap={wrap || undefined}
+          data-numbered={lineNumbers || undefined}
+          dir="ltr"
+          tabIndex={0}
+          style={{ counterReset: `line ${startLine - 1}`, ...style }}
+          className={cn(
+            "min-h-0 min-w-0 scroll-fade-x px-3 py-3 text-start font-mono leading-relaxed outline-none group-has-data-[slot=code-block-footer]/code-block:pb-2 group-has-data-[slot=code-block-header]/code-block:pt-2 group-data-[size=sm]/code-block:px-2.5 group-data-[size=sm]/code-block:py-2 group-data-[size=sm]/code-block:leading-[18px] group-data-[size=sm]/code-block:group-has-data-[slot=code-block-header]/code-block:pt-1.5 data-wrap:scroll-fade-y data-wrap:wrap-break-word data-wrap:whitespace-pre-wrap",
+            className,
+          )}
+          {...props}
+        />
+      }
+      contentClassName={wrap ? "" : "min-w-max!"}
+      contentRender={
+        <code
+          data-slot="code-block-code"
+          className="florets-code-block-code grid min-h-lh content-start in-data-numbered:grid-cols-[auto_1fr]"
+        />
+      }
     >
-      <code
-        data-slot="code-block-code"
-        className="florets-code-block-code grid min-h-lh min-w-max content-start in-data-numbered:grid-cols-[auto_1fr] in-data-wrap:min-w-0"
-      >
-        {lineNumbers && typeof children === "string"
-          ? children
-              .replace(/\n$/, "")
-              .split("\n")
-              // oxlint-disable-next-line react/no-array-index-key -- Code lines are identified by position, including duplicate and empty lines.
-              .map((line, index) => <CodeBlockLine key={index}>{line}</CodeBlockLine>)
-          : children}
-      </code>
-    </pre>
+      {lineNumbers && typeof children === "string"
+        ? children
+            .replace(/\n$/, "")
+            .split("\n")
+            // oxlint-disable-next-line react/no-array-index-key -- Code lines are identified by position, including duplicate and empty lines.
+            .map((line, index) => <CodeBlockLine key={index}>{line}</CodeBlockLine>)
+        : children}
+    </ScrollArea>
   );
 }
 

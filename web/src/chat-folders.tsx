@@ -1,6 +1,14 @@
 import { useCallback, useMemo, useEffect, useRef, useState, type ReactNode } from "react";
 
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
   Button,
   Dialog,
   DialogContent,
@@ -149,11 +157,6 @@ function FolderDialog({
     title = "Rename folder";
     submitLabel = "Save";
   }
-  if (remove) {
-    title = "Remove folder";
-    submitLabel = "Remove folder";
-    description = `Remove “${savedName}”? Its chats will remain available in their projects.`;
-  }
   const missing =
     folder !== undefined && folders !== undefined && !folders.some((row) => row.id === folder.id);
   const missingDestination =
@@ -236,6 +239,7 @@ function FolderDialog({
         setRevision(current.revision);
         setSavedName(current.name);
         if (current.revision !== revision) {
+          if (remove) return "This folder changed elsewhere. Review the new name and try again.";
           return `This folder changed elsewhere and is now called “${current.name}”. Review your change and try again.`;
         }
       }
@@ -252,16 +256,50 @@ function FolderDialog({
     }
     return message;
   }
+  function handleOpenChange(value: boolean) {
+    if (!value && !busy) onClose();
+  }
+  const message = missing ? "This folder no longer exists." : error;
+  const feedback = message && (
+    <p role="alert" className="text-sm text-destructive">
+      {message}
+    </p>
+  );
+  if (remove) {
+    return (
+      <AlertDialog open={open} onOpenChange={handleOpenChange}>
+        <AlertDialogContent
+          finalFocus={finalFocus}
+          className="max-h-[calc(100dvh-2rem)] overflow-y-auto wrap-anywhere"
+        >
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove folder</AlertDialogTitle>
+            <AlertDialogDescription>
+              Remove “{savedName}”? Its chats will remain available in their projects.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {feedback}
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={busy || missing}
+              onClick={() => {
+                void save();
+              }}
+            >
+              {busy ? "Saving…" : "Remove folder"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    );
+  }
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(value) => {
-        if (!value && !busy) onClose();
-      }}
-    >
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent
         finalFocus={finalFocus}
-        initialFocus={!chat && !remove ? input : undefined}
+        initialFocus={chat ? undefined : input}
         showCloseButton={!busy}
       >
         <DialogTitle>{title}</DialogTitle>
@@ -311,7 +349,7 @@ function FolderDialog({
               )}
             </div>
           )}
-          {!remove && (creating || folder) && (
+          {(creating || folder) && (
             <div className="space-y-2">
               <label htmlFor="chat-folder-name" className="block text-sm font-medium">
                 Folder name
@@ -332,29 +370,19 @@ function FolderDialog({
               )}
             </div>
           )}
-          {missing && (
-            <p role="alert" className="text-sm text-destructive">
-              This folder no longer exists.
-            </p>
-          )}
-          {error && (
-            <p role="alert" className="text-sm text-destructive">
-              {error}
-            </p>
-          )}
+          {feedback}
           <DialogFooter>
             <Button variant="outline" disabled={busy} onClick={onClose}>
               Cancel
             </Button>
             <Button
               type="submit"
-              variant={remove ? "destructive" : "default"}
               disabled={
                 busy ||
                 missing ||
                 missingDestination ||
                 (chat !== undefined && folders === undefined) ||
-                (!remove && (creating || folder !== undefined) && !validName)
+                ((creating || folder !== undefined) && !validName)
               }
             >
               {busy ? "Saving…" : submitLabel}

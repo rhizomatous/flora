@@ -42,6 +42,7 @@ export const chatSchema = z.object({
   UpdatedAt: z.string(),
   ImageDigest: z.string(),
   HarnessVersion: z.string(),
+  canRegenerateTitle: z.boolean().optional(),
   StartingCommits: z.record(z.string(), z.string()),
 });
 export type Chat = z.infer<typeof chatSchema>;
@@ -98,7 +99,12 @@ export const partSchema = z.looseObject({
     .optional(),
 });
 export type Part = z.infer<typeof partSchema>;
-const messageInfoSchema = z.object({ error: z.unknown().optional() });
+const messageInfoSchema = z.object({
+  error: z.unknown().optional(),
+  // Older runtimes also use summary for unrelated metadata on user messages.
+  summary: z.unknown().optional(),
+  compactionStatus: z.string().optional(),
+});
 const payloadSchema = z.object({
   command: z.object({ name: z.string(), arguments: z.string(), messageID: z.string() }).optional(),
   references: z.array(messageReferenceSchema).optional(),

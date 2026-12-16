@@ -1,6 +1,6 @@
 import { Fragment } from "react";
 
-import { ScrollArea, ScrollBar } from "@flora/florets/components/scroll-area";
+import { ScrollArea } from "@flora/florets/components/scroll-area";
 import { Separator } from "@flora/florets/components/separator";
 
 import { Example, ExampleWrapper } from "../example";
@@ -53,15 +53,15 @@ function ScrollAreaVertical() {
 function ScrollAreaHorizontal() {
   return (
     <Example title="Horizontal">
-      <ScrollArea className="style-luma:rounded-2xl style-rhea:rounded-2xl mx-auto w-full max-w-96 rounded-md border p-4">
-        <div className="flex gap-4">
+      <ScrollArea className="style-luma:rounded-2xl style-rhea:rounded-2xl mx-auto w-full max-w-96 rounded-md border">
+        <div className="flex w-max gap-4 p-4">
           {works.map((artwork) => (
             <figure key={artwork.artist} className="shrink-0">
               <div className="overflow-hidden rounded-md">
                 <Image
                   src={artwork.art}
                   alt={`Photo by ${artwork.artist}`}
-                  className="aspect-[3/4] h-fit w-fit object-cover"
+                  className="aspect-[3/4] object-cover"
                   width={300}
                   height={400}
                 />
@@ -72,7 +72,6 @@ function ScrollAreaHorizontal() {
             </figure>
           ))}
         </div>
-        <ScrollBar orientation="horizontal" />
       </ScrollArea>
     </Example>
   );

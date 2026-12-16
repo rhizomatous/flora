@@ -56,6 +56,62 @@ func (s *Store) LinkRuntimeMessage(ctx context.Context, chatID, messageID, runti
 	})
 }
 
+// Keep the first 45 characters, ending at a word boundary when possible.
+func chatTitlePreview(text string, referenced bool) string {
+	title := strings.Join(strings.Fields(text), " ")
+	if title == "" {
+		if referenced {
+			return "Referenced context"
+		}
+		return "Attached files"
+	}
+	runes := []rune(title)
+	if len(runes) <= 45 {
+		return title
+	}
+	prefix := string(runes[:45])
+	if runes[45] != ' ' {
+		if end := strings.LastIndexByte(prefix, ' '); end > 0 {
+			prefix = prefix[:end]
+		}
+	}
+	return strings.TrimSpace(prefix) + "…"
+}
+
+// Only the original request can replace a preview with its OpenCode session title.
+func (s *Store) ChatTitlePending(ctx context.Context, chatID, messageID string) (bool, error) {
+	var pending bool
+	err := s.db.QueryRowContext(ctx, `SELECT EXISTS (
+		SELECT 1 FROM chat_title_previews p
+		JOIN chat_requests r ON r.chat_id=p.chat_id
+		JOIN messages m ON m.chat_id=r.chat_id AND m.request_id=r.request_id
+		WHERE p.chat_id=? AND m.id=?)`, chatID, messageID).Scan(&pending)
+	return pending, err
+}
+
+// FinishChatTitle consumes the preview once. A manual rename removes it in the
+// same transaction as the edit, even if the user kept the exact preview text.
+// An empty result leaves the preview as the permanent title.
+func (s *Store) FinishChatTitle(ctx context.Context, chatID, title string) error {
+	if !utf8.ValidString(title) || len(title) > 200 {
+		return ErrInvalid
+	}
+	title = strings.TrimSpace(title)
+	return s.write(ctx, func(tx *sql.Tx) error {
+		result, err := tx.ExecContext(ctx, "DELETE FROM chat_title_previews WHERE chat_id=?", chatID)
+		if err != nil || title == "" {
+			return err
+		}
+		if n, err := result.RowsAffected(); err != nil || n == 0 {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, "UPDATE chats SET title=?,organization_revision=organization_revision+1 WHERE id=?", title, chatID); err != nil {
+			return err
+		}
+		return addActivity(ctx, tx, chatID, id(), "organization", []byte(`{}`))
+	})
+}
+
 // ChatOrganization changes only user-owned navigation metadata. Archiving clears
 // the pin, but leaves execution, messages, and automation links untouched. Runtime
 // status and history updates never write these fields or the user-owned title.
@@ -97,6 +153,9 @@ func (s *Store) OrganizeChat(ctx context.Context, chatID string, in ChatOrganiza
 		}
 		if in.Title != nil {
 			title = strings.TrimSpace(*in.Title)
+			if _, err := tx.ExecContext(ctx, "DELETE FROM chat_title_previews WHERE chat_id=?", chatID); err != nil {
+				return err
+			}
 		}
 		if in.Archived != nil {
 			archived = *in.Archived

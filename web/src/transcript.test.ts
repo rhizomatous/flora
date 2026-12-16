@@ -13,6 +13,65 @@ function tool(id: string, [start, end]: [number, number], status = "completed"):
 }
 const user = message("user", [{ type: "text", text: "Please fix it" }], "user");
 
+test("compaction separates work groups without becoming a reply or a step", () => {
+  const checkpoint = message("checkpoint", [{ type: "text", text: "" }]);
+  checkpoint.Payload.info = { summary: true, compactionStatus: "running" };
+  const before = message("before", [tool("read", [1, 2])]);
+  const messages = [user, before, checkpoint];
+  assert.deepEqual(buildTranscript(messages, "working").at(-1), {
+    kind: "compaction",
+    id: "checkpoint",
+    status: "running",
+    summary: "",
+  });
+  for (const status of ["idle", "failed", "stopped"]) {
+    assert.equal(buildTranscript(messages, status).length, 2);
+  }
+  assert.equal(buildTranscript([...messages, user], "working").length, 3);
+
+  checkpoint.Payload.info.compactionStatus = "completed";
+  checkpoint.Text = "Earlier work";
+  checkpoint.Payload.parts = [{ type: "text", text: checkpoint.Text }, { type: "step-finish" }];
+  const after = message("after", [tool("check", [3, 4])]);
+  const rows = buildTranscript([...messages, after], "working");
+  assert.deepEqual(
+    rows.map((row) => row.kind),
+    ["message", "work", "compaction", "work"],
+  );
+  assert.deepEqual(rows[2], {
+    kind: "compaction",
+    id: "checkpoint",
+    status: "completed",
+    summary: "Earlier work",
+  });
+  assert.deepEqual(
+    rows.filter((row) => row.kind === "work").map((row) => row.active),
+    [false, true],
+  );
+});
+
+test("saved summaries without status never imply success or running work", () => {
+  const checkpoint = message("checkpoint", []);
+  checkpoint.Payload.info = { summary: true };
+  assert.deepEqual(buildTranscript([checkpoint], "working"), []);
+  checkpoint.Text = "Keep this";
+  assert.deepEqual(buildTranscript([checkpoint], "idle"), [
+    { kind: "compaction", id: "checkpoint", status: "unknown", summary: "Keep this" },
+  ]);
+});
+
+test("compaction errors keep the usual message error display", () => {
+  const checkpoint = message("checkpoint", [{ type: "text", text: "" }]);
+  checkpoint.Payload.info = {
+    summary: true,
+    compactionStatus: "failed",
+    error: { name: "compaction.failed" },
+  };
+  const rows = buildTranscript([checkpoint], "failed");
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0]?.id, "error:checkpoint");
+});
+
 test("only the latest saved todo list stays visible across work groups and user turns", () => {
   const first: Part = {
     id: "todos",

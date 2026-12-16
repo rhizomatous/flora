@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { toast } from "sonner";
 
 import {
@@ -16,6 +16,7 @@ import {
   DropdownMenuSeparator,
   PinIcon,
   PencilIcon,
+  RefreshCwIcon,
   ArchiveIcon,
   EllipsisIcon,
   FolderIcon,
@@ -35,11 +36,13 @@ export function ChatOrganizationActions({
   chat,
   label,
   quick = false,
+  triggerRef,
   children,
 }: {
   chat: Chat | undefined;
   label?: string;
   quick?: boolean;
+  triggerRef?: RefObject<HTMLButtonElement | null>;
   children?: ReactNode;
 }) {
   const { openFolder } = useFolders();
@@ -47,10 +50,12 @@ export function ChatOrganizationActions({
   const [title, setTitle] = useState("");
   const [revision, setRevision] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [regenerating, setRegenerating] = useState(false);
   const pending = useRef(false);
   const [error, setError] = useState("");
   const inputID = useId();
-  const trigger = useRef<HTMLButtonElement>(null);
+  const localTrigger = useRef<HTMLButtonElement>(null);
+  const trigger = triggerRef ?? localTrigger;
   const input = useRef<HTMLInputElement>(null);
   const pinned = (chat?.PinnedAt ?? "") !== "";
   const archived = chat?.Archived === true;
@@ -61,6 +66,29 @@ export function ChatOrganizationActions({
     setRevision(chat.OrganizationRevision ?? 0);
     setError("");
     setDialog("rename");
+  }
+  async function regenerateTitle() {
+    if (chat?.canRegenerateTitle !== true || regenerating) return;
+    setRegenerating(true);
+    const notification = toast.loading("Regenerating title…");
+    try {
+      const updated = await request(
+        chatSchema,
+        `chats/${encodeURIComponent(chat.ID)}/regenerate-title`,
+        {
+          method: "POST",
+          body: { revision: chat.OrganizationRevision ?? 0 },
+        },
+      );
+      publishOrganization(updated);
+      toast.dismiss(notification);
+    } catch (cause) {
+      toast.error(errorMessage(cause, "Could not regenerate the chat title. Try again."), {
+        id: notification,
+      });
+    } finally {
+      setRegenerating(false);
+    }
   }
   async function save(
     change: { title?: string; pinned?: boolean; archived?: boolean },
@@ -165,6 +193,15 @@ export function ChatOrganizationActions({
           >
             <PencilIcon />
             Rename
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            disabled={chat?.canRegenerateTitle !== true || regenerating}
+            onClick={() => {
+              void regenerateTitle();
+            }}
+          >
+            <RefreshCwIcon />
+            Regenerate title
           </DropdownMenuItem>
           <DropdownMenuItem
             onClick={() => {

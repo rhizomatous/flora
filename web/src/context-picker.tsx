@@ -11,6 +11,7 @@ import {
 import { z } from "zod";
 
 import {
+  ScrollArea,
   Button,
   FilesIcon,
   MessageSquareIcon,
@@ -22,6 +23,8 @@ import {
   Popover,
   PopoverTrigger,
   PopoverContent,
+  ToggleGroup,
+  ToggleGroupItem,
 } from "@flora/florets";
 
 import { autocompleteKey, type AutocompleteState } from "./composer-autocomplete";
@@ -288,30 +291,29 @@ export function ContextPicker({
         tabIndex={-1}
         aria-label="Add context"
       >
-        <div
-          className="flex items-center gap-1 border-b border-border p-2"
-          aria-label="Context sources"
-        >
-          {kinds.map(({ kind: next, label, icon: Icon }) => (
-            <Button
-              key={next}
-              type="button"
-              size="compact"
-              variant={kind === next ? "secondary" : "ghost"}
-              disabled={adding}
-              aria-pressed={kind === next}
-              onKeyDown={handlePanelKeydown}
-              onClick={() => {
-                setKind(next);
-                setActive(0);
-                if (mention) editor.current?.focus();
-                else search.current?.focus();
-              }}
-            >
-              <Icon />
-              {label}
-            </Button>
-          ))}
+        <div className="flex items-center gap-1 border-b border-border p-2 max-[340px]:px-1">
+          <ToggleGroup
+            aria-label="Context sources"
+            size="sm"
+            spacing={1}
+            disabled={adding}
+            value={kind === "all" ? [] : [kind]}
+            onKeyDown={handlePanelKeydown}
+            onValueChange={(values) => {
+              const selected = kinds.find((source) => source.kind === values[0]);
+              if (selected) setKind(selected.kind);
+              setActive(0);
+              if (mention) editor.current?.focus();
+              else search.current?.focus();
+            }}
+          >
+            {kinds.map(({ kind: next, label, icon: Icon }) => (
+              <ToggleGroupItem key={next} value={next}>
+                <Icon data-icon="inline-start" />
+                {label}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
           <Button
             type="button"
             variant="ghost"
@@ -379,12 +381,17 @@ export function ContextPicker({
             </NativeSelect>
           </div>
         )}
-        <div
-          className="min-h-0 overflow-y-auto p-1.5"
-          id={listID}
-          role="listbox"
-          aria-label="Context results"
-          aria-busy={loading || adding}
+        <ScrollArea
+          viewport={
+            <div
+              id={listID}
+              role="listbox"
+              tabIndex={-1}
+              aria-label="Context results"
+              aria-busy={loading || adding}
+            />
+          }
+          contentClassName="p-1.5"
         >
           {loading ? (
             <p className="px-2 py-4 text-muted-foreground" role="status">
@@ -431,7 +438,7 @@ export function ContextPicker({
               No {(kinds.find((k) => k.kind === kind)?.label ?? "sources").toLowerCase()} found
             </p>
           )}
-        </div>
+        </ScrollArea>
         {(adding || error !== "" || loadError !== "" || (result?.note ?? "") !== "") && (
           <div className="border-t border-border px-3 py-2 text-xs text-muted-foreground">
             {adding && <p role="status">Adding reference…</p>}

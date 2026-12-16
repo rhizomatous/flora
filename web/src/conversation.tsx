@@ -2,9 +2,18 @@
 import { lazy, Suspense, useState } from "react";
 
 import {
+  ScrollArea,
   Alert,
   Button,
+  ChevronRightIcon,
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
   LoadingIndicator,
+  Marker,
+  MarkerContent,
+  MarkerIcon,
+  Spinner,
   CrossCircledIcon,
   CopyIcon,
   CodeBlock,
@@ -68,6 +77,7 @@ import {
   isLivePart,
   isVisiblePart,
   workTiming,
+  type TranscriptRow,
   type WorkStep,
   type WorkTiming,
 } from "./transcript";
@@ -238,7 +248,52 @@ export function ConversationMessage({
   );
 }
 
-export function WorkSummary({
+export function ConversationActivity({
+  row,
+}: {
+  row: Exclude<TranscriptRow, { kind: "message" }>;
+}) {
+  if (row.kind === "work") {
+    return (
+      <WorkSummary steps={row.steps} active={row.active} failed={row.failed} timing={row.timing} />
+    );
+  }
+  if (row.status === "running") {
+    return (
+      <Marker variant="separator" role="status">
+        <MarkerIcon>
+          <Spinner />
+        </MarkerIcon>
+        <MarkerContent>Compacting context</MarkerContent>
+      </Marker>
+    );
+  }
+  const label = row.status === "completed" ? "Context compacted" : "Context summary";
+  if (row.summary === "") {
+    return (
+      <Marker variant="separator">
+        <MarkerContent>{label}</MarkerContent>
+      </Marker>
+    );
+  }
+  return (
+    <Collapsible>
+      <Marker variant="separator">
+        <MarkerContent>
+          <CollapsibleTrigger className="group inline-flex items-center gap-1 rounded-sm px-1 py-1 hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
+            {label}
+            <ChevronRightIcon aria-hidden="true" className="group-aria-expanded:rotate-90" />
+          </CollapsibleTrigger>
+        </MarkerContent>
+      </Marker>
+      <CollapsibleContent className="chat-message-body mt-2 border-s-2 border-border ps-3 text-sm leading-5">
+        <ReplyText>{row.summary}</ReplyText>
+      </CollapsibleContent>
+    </Collapsible>
+  );
+}
+
+function WorkSummary({
   steps,
   active,
   failed,
@@ -550,7 +605,7 @@ function MessagePart({
           </TraceLine>
         </TraceCollapsibleTrigger>
         <TraceCollapsibleContent>
-          <pre className="overflow-auto text-xs break-words whitespace-pre-wrap">
+          <pre className="text-xs break-words whitespace-pre-wrap">
             {JSON.stringify(p, null, 2)}
           </pre>
         </TraceCollapsibleContent>
@@ -591,9 +646,9 @@ function ToolDetails({ part }: { part: Part }) {
                 )}
                 <ChangeCounts additions={file.additions} deletions={file.deletions} />
               </div>
-              <div className="max-h-96 overflow-auto">
+              <ScrollArea viewportClassName="max-h-96">
                 <Diff patch={file.patch} path={file.path} />
-              </div>
+              </ScrollArea>
             </div>
           ))}
           {sections.map((section) => (

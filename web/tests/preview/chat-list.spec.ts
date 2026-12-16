@@ -1,5 +1,59 @@
 import { detailSchema, feedSchema } from "../../src/chat-schemas";
+import { projectSummarySchema } from "../../src/project-schemas";
 import { test, expect } from "./fixtures.ts";
+
+test("All chats keeps project names visible while refreshing them", async ({ page }) => {
+  await page.goto("/#pulls");
+  await page.getByRole("button", { name: "Hide controls", exact: true }).click();
+  const nav = page.getByRole("navigation", { name: "Main", exact: true });
+  await expect(nav.getByRole("region", { name: "Flora", exact: true })).toBeVisible();
+
+  const refresh = Promise.withResolvers<null>();
+  let requests = 0;
+  await page.route("**/api/projects", async (route) => {
+    requests++;
+    await refresh.promise;
+    const response = await route.fetch();
+    const projects = projectSummarySchema.array().parse(await response.json());
+    for (const project of projects) {
+      if (project.name === "Flora") project.name = "Website";
+    }
+    await route.fulfill({ response, json: projects });
+  });
+  await nav.getByRole("link", { name: "All chats", exact: true }).click();
+  const main = page.locator("#main-content");
+  try {
+    await expect(main.getByRole("list", { name: "Flora chats", exact: true })).toBeVisible();
+  } finally {
+    refresh.resolve(null);
+  }
+  await expect(main.getByRole("list", { name: "Website chats", exact: true })).toBeVisible();
+  await expect(nav.getByRole("region", { name: "Website", exact: true })).toBeVisible();
+  expect(requests).toBe(1);
+});
+
+test("All chats recovers project names when the first request fails", async ({ page }) => {
+  const first = Promise.withResolvers<null>();
+  await page.route("**/api/projects", async (route) => {
+    await first.promise;
+    await route.fulfill({ status: 503, json: { error: "Projects unavailable" } });
+  });
+  await page.goto("/#chats");
+  await page.getByRole("button", { name: "Hide controls", exact: true }).click();
+  const main = page.locator("#main-content");
+  const nav = page.getByRole("navigation", { name: "Main", exact: true });
+  await expect(nav.getByRole("status", { name: "Loading chats" })).toHaveCount(0);
+  await expect(main.getByRole("status", { name: "Loading chats" })).toBeVisible();
+  first.resolve(null);
+  await expect(main.getByRole("alert")).toHaveText("Projects unavailable");
+  await expect(
+    main.getByRole("link", { name: "Open chat: Review the workspace changes" }),
+  ).toBeVisible();
+  await page.unroute("**/api/projects");
+  await nav.getByRole("button", { name: "Retry projects" }).click();
+  await expect(main.getByRole("list", { name: "Flora chats", exact: true })).toBeVisible();
+  await expect(main.getByRole("alert")).toHaveCount(0);
+});
 
 test("chats can be filtered, searched, collapsed, and opened on a narrow screen", async ({
   page,

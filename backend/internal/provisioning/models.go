@@ -43,7 +43,6 @@ func (m *Manager) runtimeMetadata(ctx context.Context, credentials storage.Crede
 	configuration := map[string]any{"enabled_providers": []string{credentials.Provider}}
 	if credentials.Model != "" {
 		configuration["model"] = credentials.Provider + "/" + credentials.Model
-		configuration["small_model"] = configuration["model"]
 	}
 	config, _ := json.Marshal(configuration)
 	spec := docker.ContainerSpec{

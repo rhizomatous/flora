@@ -38,16 +38,39 @@ func TestSavedImageUpgradeDocker(t *testing.T) {
 		t.Fatal(err)
 	}
 	var retained atomic.Bool
+	var titles atomic.Int32
+	reply := make(chan struct{})
 	provider := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
 		if strings.Contains(string(body), "original message") && strings.Contains(string(body), "second message") {
 			retained.Store(true)
 		}
+		var request struct{ Model string }
+		if err := json.Unmarshal(body, &request); err != nil {
+			t.Error(err)
+			return
+		}
+		answer := "Done"
+		if strings.HasPrefix(request.Model, "claude-haiku-") {
+			n := titles.Add(1)
+			if !strings.Contains(string(body), "fresh message") || strings.Contains(string(body), "Assistant: Done") != (n == 2) {
+				t.Errorf("unexpected conversation context in title request %d", n)
+			}
+			answer = fmt.Sprintf("Chat title %d", n)
+		} else if strings.Contains(string(body), "fresh message") {
+			select {
+			case <-reply:
+			case <-r.Context().Done():
+				return
+			case <-time.After(10 * time.Second):
+				t.Error("timed out waiting for the automatic title")
+			}
+		}
 		w.Header().Set("Content-Type", "text/event-stream")
 		for _, data := range []string{
 			`{"type":"message_start","message":{"id":"msg_fixture","type":"message","role":"assistant","content":[],"model":"claude-sonnet-4-6","stop_reason":null,"usage":{"input_tokens":10,"output_tokens":0}}}`,
 			`{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}`,
-			`{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Done"}}`,
+			fmt.Sprintf(`{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":%q}}`, answer),
 			`{"type":"content_block_stop","index":0}`,
 			`{"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":2}}`,
 			`{"type":"message_stop"}`,
@@ -97,15 +120,15 @@ func TestSavedImageUpgradeDocker(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	create := func(s *Service, key string) storage.Chat {
-		c, err := s.Create(ctx, project.ID, key, key, key+" message")
+	create := func(s *Service, key, title string) storage.Chat {
+		c, err := s.Create(ctx, project.ID, title, key, key+" message")
 		if err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { _ = engine.ContainerRemove(ctx, "flora-chat-"+c.ID, true) })
-		return waitStatus(t, s, c.ID, storage.Idle)
+		return c
 	}
-	first := create(original, "original")
+	first := waitStatus(t, original, create(original, "original", "original").ID, storage.Idle)
 	if err := original.Stop(ctx, first.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -127,8 +150,27 @@ func TestSavedImageUpgradeDocker(t *testing.T) {
 	if !retained.Load() || second.ImageDigest != first.ImageDigest || second.HarnessVersion != "1.2.27" || second.SessionID != first.SessionID || second.ContainerID != first.ContainerID {
 		t.Fatal("lost original context or changed saved machine")
 	}
-	fresh := create(upgraded, "fresh")
+	fresh := create(upgraded, "fresh", "")
 	if fresh.ImageDigest == first.ImageDigest || fresh.HarnessVersion != "2.5.1" {
 		t.Fatal("new chat used previous image")
+	}
+	for deadline := time.Now().Add(5 * time.Second); fresh.Title == "fresh message" && time.Now().Before(deadline); {
+		time.Sleep(20 * time.Millisecond)
+		fresh, err = upgraded.Store.Chat(ctx, fresh.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	close(reply)
+	if fresh.Title != "Chat title 1" || fresh.Status != storage.Working || titles.Load() != 1 {
+		t.Fatalf("early title %q while %s after %d Haiku requests", fresh.Title, fresh.Status, titles.Load())
+	}
+	fresh = waitStatus(t, upgraded, fresh.ID, storage.Idle)
+	fresh, err = upgraded.RegenerateTitle(ctx, fresh.ID, fresh.OrganizationRevision)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fresh.Title != "Chat title 2" || titles.Load() != 2 {
+		t.Fatalf("title %q after %d Haiku requests", fresh.Title, titles.Load())
 	}
 }

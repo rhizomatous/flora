@@ -9,7 +9,9 @@ for (const width of [1440, 390]) {
       await expect(page.getByRole("textbox", { name: "Name", exact: true })).toBeVisible();
       const main = page.locator("#main-content");
       const header = main.locator(":scope > header");
-      const viewport = main.locator(':scope > [data-slot="page-canvas"] > div');
+      const viewport = main.locator(
+        ':scope > [data-slot="page-canvas"] > [data-slot="scroll-area"] > [data-slot="scroll-area-viewport"]',
+      );
       const headerBounds = await header.boundingBox();
       await expect(main).toHaveCSS("overflow", "hidden");
       await viewport.evaluate((element) => {
