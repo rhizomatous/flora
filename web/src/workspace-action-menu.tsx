@@ -29,6 +29,7 @@ type Props = {
 /** Pass a trigger for the context menu, or omit it for the matching actions button. */
 export function WorkspaceActionMenu({ label, groups, trigger, className }: Props) {
   const target = useRef<HTMLDivElement>(null);
+  const popup = useRef<HTMLDivElement>(null);
   const navigating = useRef(false);
   const Item = trigger ? ContextMenuItem : DropdownMenuItem;
   const Separator = trigger ? ContextMenuSeparator : DropdownMenuSeparator;
@@ -54,13 +55,21 @@ export function WorkspaceActionMenu({ label, groups, trigger, className }: Props
   }
   function finalFocus() {
     if (navigating.current) return false;
+    // A second menu can take focus while the first one is animating out.
+    const active = document.activeElement;
+    if (active !== document.body && popup.current?.contains(active) !== true) return false;
     return trigger ? target.current : true;
   }
   if (trigger) {
     return (
       <ContextMenu onOpenChange={onOpenChange}>
         <ContextMenuTrigger ref={target} render={trigger} />
-        <ContextMenuContent className={menuClass} aria-label={label} finalFocus={finalFocus}>
+        <ContextMenuContent
+          ref={popup}
+          className={menuClass}
+          aria-label={label}
+          finalFocus={finalFocus}
+        >
           {items}
         </ContextMenuContent>
       </ContextMenu>
@@ -82,7 +91,7 @@ export function WorkspaceActionMenu({ label, groups, trigger, className }: Props
           </Button>
         }
       />
-      <DropdownMenuContent align="end" className={menuClass} finalFocus={finalFocus}>
+      <DropdownMenuContent ref={popup} align="end" className={menuClass} finalFocus={finalFocus}>
         {items}
       </DropdownMenuContent>
     </DropdownMenu>
