@@ -3,6 +3,7 @@
 import { FileIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 
+import { Button } from "@flora/florets/components/button";
 import {
   Item,
   ItemActions,
@@ -12,7 +13,6 @@ import {
   ItemTitle,
 } from "@flora/florets/components/item";
 import { Progress, ProgressLabel, ProgressValue } from "@flora/florets/components/progress";
-import { Slider } from "@flora/florets/components/slider";
 
 import { Example, ExampleWrapper } from "../example";
 
@@ -58,16 +58,32 @@ function ProgressControlled() {
   return (
     <Example title="Controlled">
       <div className="flex w-full flex-col gap-4">
-        <Progress value={value} className="w-full" />
-        <Slider
-          value={value}
-          onValueChange={(nextValue) => {
-            setValue(typeof nextValue === "number" ? nextValue : (nextValue[0] ?? 0));
-          }}
-          min={0}
-          max={100}
-          step={1}
-        />
+        <Progress value={value}>
+          <ProgressLabel>Upload progress</ProgressLabel>
+          <ProgressValue />
+        </Progress>
+        <div className="flex gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={value === 0}
+            onClick={() => {
+              setValue(value - 10);
+            }}
+          >
+            −10%
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={value === 100}
+            onClick={() => {
+              setValue(value + 10);
+            }}
+          >
+            +10%
+          </Button>
+        </div>
       </div>
     </Example>
   );

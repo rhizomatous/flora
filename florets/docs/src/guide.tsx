@@ -14,6 +14,7 @@ import {
   lazy,
   Suspense,
   useEffect,
+  useEffectEvent,
   useRef,
   useState,
   type ComponentType,
@@ -22,20 +23,15 @@ import {
 
 import {
   Button,
-  Command,
-  CommandDialog,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
   DropdownMenu,
   DropdownMenuTrigger,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   FlowerMark,
   Input,
   Kbd,
+  rankPaletteGroups,
   Sidebar,
   SidebarProvider,
   SidebarContent,
@@ -281,9 +277,115 @@ function IndexPage({ ai }: { ai: boolean }) {
   );
 }
 
+const searchGroups = sections.map((section) => ({
+  name: section.title,
+  items: section.pages.map((item) => ({
+    ...item,
+    keywords:
+      "importName" in item && typeof item.importName === "string"
+        ? [item.description, item.importName]
+        : [item.description],
+  })),
+}));
+const searchCategories = ["All", ...searchGroups.map((group) => group.name)];
+const modifier = navigator.userAgent.includes("Mac") ? "⌘" : "Ctrl";
+
+function DocumentationSearch() {
+  const [open, setOpen] = useState(false);
+  const [category, setCategory] = useState("All");
+  const [query, setQuery] = useState("");
+  const returnTo = useRef<HTMLElement | null>(null);
+
+  function changeOpen(next: boolean) {
+    if (next) {
+      setCategory("All");
+      setQuery("");
+      returnTo.current = null;
+    }
+    setOpen(next);
+  }
+
+  const keyboard = useEffectEvent((event: KeyboardEvent) => {
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+      event.preventDefault();
+      changeOpen(!open);
+      const { activeElement } = document;
+      if (!open && activeElement instanceof HTMLElement && activeElement !== document.body) {
+        returnTo.current = activeElement;
+      }
+    }
+  });
+  useEffect(() => {
+    window.addEventListener("keydown", keyboard);
+    return () => {
+      window.removeEventListener("keydown", keyboard);
+    };
+  }, []);
+
+  return (
+    <DropdownMenu
+      open={open}
+      onOpenChange={changeOpen}
+      search={{
+        label: "Search documentation",
+        placeholder: "Search documentation…",
+        listLabel: "Documentation pages",
+        query,
+        onQueryChange: setQuery,
+        palette: {
+          categories: searchCategories,
+          current: category,
+          onChange: setCategory,
+          mark: <FlowerMark className="text-base" />,
+          modifier,
+        },
+      }}
+    >
+      <DropdownMenuTrigger
+        aria-keyshortcuts="Control+k Meta+k"
+        render={
+          <Button variant="secondary" className="docs-search" aria-label="Search documentation">
+            <Search className="size-4" />
+            <span>Search documentation…</span>
+            <Kbd>{modifier} K</Kbd>
+          </Button>
+        }
+      />
+      <DropdownMenuContent
+        aria-label="Search documentation"
+        finalFocus={() => returnTo.current ?? true}
+      >
+        {open &&
+          rankPaletteGroups(searchGroups, query)
+            .filter(({ name }) => category === "All" || category === name)
+            .map(({ name, items }) => (
+              <DropdownMenuGroup key={name} label={name}>
+                {items.map((item) => (
+                  <DropdownMenuItem
+                    key={item.route}
+                    value={item.route}
+                    label={item.title}
+                    keywords={item.keywords}
+                    nativeButton={false}
+                    render={<a href={href(item.route)} aria-label={item.title} />}
+                    onClick={(event) => {
+                      if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+                        returnTo.current = document.querySelector<HTMLElement>("#content h1");
+                      }
+                    }}
+                  >
+                    {item.title}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuGroup>
+            ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 export function Guide() {
   const [route, setRoute] = useState(routeFromLocation);
-  const [searchOpen, setSearchOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [dark, setDark] = useState(() => {
     try {
@@ -319,17 +421,9 @@ export function Guide() {
       setCopied(false);
       setCopyError(false);
     }
-    function keyboard(event: KeyboardEvent) {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        setSearchOpen((open) => !open);
-      }
-    }
     window.addEventListener("hashchange", navigate);
-    window.addEventListener("keydown", keyboard);
     return () => {
       window.removeEventListener("hashchange", navigate);
-      window.removeEventListener("keydown", keyboard);
     };
   }, []);
   useEffect(() => {
@@ -569,18 +663,7 @@ export function Guide() {
               ))}
             </nav>
             <div className="ml-auto flex items-center gap-2">
-              <Button
-                variant="secondary"
-                className="docs-search"
-                onClick={() => {
-                  setSearchOpen(true);
-                }}
-                aria-label="Search documentation"
-              >
-                <Search className="size-4" />
-                <span>Search documentation…</span>
-                <Kbd>⌘ K</Kbd>
-              </Button>
+              <DocumentationSearch />
               <Separator orientation="vertical" className="hidden h-4! lg:block" />
               <Button
                 role="link"
@@ -630,7 +713,7 @@ export function Guide() {
             <div className="docs-page-heading">
               <div>
                 <p className="docs-eyebrow">{category}</p>
-                <h1>{title}</h1>
+                <h1 tabIndex={-1}>{title}</h1>
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 <Button
@@ -779,38 +862,6 @@ export function Guide() {
             ))}
           </aside>
         </div>
-        <CommandDialog
-          open={searchOpen}
-          onOpenChange={setSearchOpen}
-          title="Search documentation"
-          description="Find components, AI Elements, and guides."
-        >
-          <Command>
-            <CommandInput placeholder="Search documentation…" />
-            <CommandList>
-              <CommandEmpty>No results found. Try another component or topic.</CommandEmpty>
-              {sections.map((group) => (
-                <CommandGroup key={group.title} heading={group.title}>
-                  {group.pages.map((item) => (
-                    <CommandItem
-                      key={item.route}
-                      value={`${item.route} ${item.title} ${item.description}`}
-                      onSelect={() => {
-                        location.hash = item.route;
-                        setSearchOpen(false);
-                      }}
-                    >
-                      <span>{item.title}</span>
-                      <span className="ml-auto truncate text-xs text-muted-foreground">
-                        {group.title}
-                      </span>
-                    </CommandItem>
-                  ))}
-                </CommandGroup>
-              ))}
-            </CommandList>
-          </Command>
-        </CommandDialog>
       </SidebarProvider>
     </TooltipProvider>
   );

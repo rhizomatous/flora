@@ -6,6 +6,7 @@ import {
   FolderIcon,
   Repeat2Icon,
   GearIcon,
+  rankPaletteGroups,
 } from "@flora/florets";
 
 import type { Automation } from "./automation-schemas";
@@ -81,6 +82,10 @@ function Result({
   );
 }
 
+function group(name: string, items: Entry[], heading = name) {
+  return { name, heading, items };
+}
+
 export function PaletteResults({
   now,
   commands,
@@ -103,23 +108,7 @@ export function PaletteResults({
   const { actions, ordered, current } = commands;
   const names = new Map(projects.map((project) => [project.id, project.name]));
   const others = ordered.filter((chat) => chat !== current);
-  const search = query.trim().toLocaleLowerCase();
-
-  const home = category === "All" && !search;
-
-  // Sort both groups and their items. Ties retain the original order, including chat recency.
-  function rank(entry: Entry) {
-    if (!search) return 0;
-    const title = entry.title.toLocaleLowerCase();
-    if (title === search) return 0;
-    if (title.startsWith(search)) return 1;
-    if (title.includes(search)) return 2;
-    return 3;
-  }
-  function group(name: string, entries: Entry[], heading = name) {
-    const items = search ? entries.toSorted((a, b) => rank(a) - rank(b)) : entries;
-    return { name, heading, items, rank: items[0] ? rank(items[0]) : 4 };
-  }
+  const home = category === "All" && !query.trim();
 
   const groups = [
     group(
@@ -212,9 +201,8 @@ export function PaletteResults({
   ];
   return (
     <>
-      {groups
+      {rankPaletteGroups(groups, query)
         .filter(({ name, items }) => items.length > 0 && (category === "All" || category === name))
-        .toSorted((a, b) => a.rank - b.rank)
         .map(({ name, heading, items }) => (
           <DropdownMenuGroup label={heading} key={name}>
             {items.map((entry) =>

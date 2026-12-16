@@ -35,6 +35,14 @@ function searchOptions(search: boolean | DropdownMenuSearch | undefined) {
 }
 const SearchContext = createContext<DropdownMenuSearch | null>(null);
 
+function matchesPaletteQuery(text: string, query: string) {
+  const label = text.toLocaleLowerCase();
+  return query
+    .toLocaleLowerCase()
+    .split(/\s+/u)
+    .every((word) => label.includes(word));
+}
+
 function FilteredRoot({
   search,
   children,
@@ -48,7 +56,9 @@ function FilteredRoot({
         children
       ) : (
         <MenuPrimitive.FilterProvider
-          filter={search.filter}
+          filter={
+            search.palette && search.filter === undefined ? matchesPaletteQuery : search.filter
+          }
           autoHighlight="always"
           value={search.query}
           onValueChange={(value) => {
@@ -226,6 +236,7 @@ function DropdownMenuContent({
                 }
                 viewportClassName={cn(
                   "max-h-[min(360px,calc(var(--available-height)-44px))] overscroll-contain p-1",
+                  palette && "max-h-none p-1.5 pt-0",
                   search.listClassName,
                 )}
               >

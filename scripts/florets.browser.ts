@@ -39,6 +39,46 @@ try {
     assert.deepEqual(errors, [], name);
   };
 
+  console.log("Florets: checking documentation search");
+  for (const width of [1200, 390]) {
+    await page.setViewportSize({ width, height: 760 });
+    await page.goto(base);
+    if (width === 390) await page.getByRole("button", { name: "Switch to light theme" }).click();
+    const trigger = page.getByRole("button", { name: "Search documentation" });
+    const search = page.getByRole("searchbox", { name: "Search documentation" });
+    const results = page.getByRole("menu", { name: "Documentation pages" });
+    await trigger.click();
+    await expect(search).toBeFocused();
+    const bounds = await results.boundingBox();
+    assert.ok(bounds && bounds.x >= 0 && bounds.x + bounds.width <= width);
+    await search.fill("one-time code");
+    await expect(results.getByRole("menuitem", { name: "Input OTP" })).toBeVisible();
+    await search.fill("AlertDialog");
+    await expect(results.getByRole("menuitem")).toHaveText("Alert Dialog");
+    await search.fill("no matching page");
+    await expect(results.getByText("No matching results.")).toBeVisible();
+    await search.press("Escape");
+    await expect(trigger).toBeFocused();
+
+    const theme = page.getByRole("button", { name: /Switch to .* theme/u });
+    await theme.press("ControlOrMeta+k");
+    await expect(search).toBeFocused();
+    await expect(search).toHaveValue("");
+    await search.press("ArrowLeft");
+    await expect(page.getByRole("button", { name: "AI Elements", pressed: true })).toBeVisible();
+    await search.press("Escape");
+    await expect(theme).toBeFocused();
+
+    await trigger.click();
+    await search.fill("dialog");
+    await expect(results.getByRole("menuitem").first()).toHaveText("Dialog");
+    await search.press("Enter");
+    await expect(page).toHaveURL(/#components\/dialog$/u);
+    await expect(search).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 1, name: "Dialog" })).toBeFocused();
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
+
   await openExample("pagination");
   const links = page.getByRole("region", { name: "Basic", exact: true });
   await expect(links.getByRole("link", { name: "2" })).toHaveAttribute("href", "#");

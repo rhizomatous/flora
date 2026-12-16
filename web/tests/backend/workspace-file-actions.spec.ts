@@ -138,6 +138,9 @@ test.describe("touch", () => {
     const actions = tree.getByRole("button", { name: "Actions for flora/web/README.txt" });
     await expect(actions).toHaveCSS("opacity", "1");
     await actions.tap();
+    // Both menus offer the same actions while the long-press menu is closing.
+    await expect(page.locator('[data-slot="context-menu-content"]')).toHaveCount(0);
+    await expect(page.locator('[data-slot="dropdown-menu-content"]:focus-within')).toBeVisible();
     await expect(background).toBeDisabled();
     await page.getByRole("menuitem", { name: "Open", exact: true }).tap();
     await expect(page.getByRole("button", { name: "Show files" })).toBeVisible();

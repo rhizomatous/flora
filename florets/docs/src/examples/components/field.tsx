@@ -37,7 +37,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@flora/florets/components/select";
-import { Slider } from "@flora/florets/components/slider";
 import { Switch } from "@flora/florets/components/switch";
 import { Textarea } from "@flora/florets/components/textarea";
 
@@ -52,7 +51,6 @@ export function Preview() {
       <CheckboxFields />
       <RadioFields />
       <SwitchFields />
-      <SliderFields />
       <NativeSelectFields />
       <InputOTPFields />
       <HorizontalFields />
@@ -568,107 +566,6 @@ function SwitchFields() {
   );
 }
 
-function SliderFields() {
-  const [volume, setVolume] = useState([50]);
-  const [brightness, setBrightness] = useState([75]);
-  const [temperature, setTemperature] = useState([0.3, 0.7]);
-  const [priceRange, setPriceRange] = useState([25, 75]);
-  const [colorBalance, setColorBalance] = useState([10, 20, 70]);
-
-  return (
-    <Example title="Slider Fields">
-      <FieldGroup>
-        <Field>
-          <FieldLabel htmlFor="slider-volume">Volume</FieldLabel>
-          <Slider
-            id="slider-volume"
-            value={volume}
-            onValueChange={(value) => {
-              setVolume(typeof value === "number" ? [value] : [...value]);
-            }}
-            max={100}
-            step={1}
-          />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="slider-brightness">Screen Brightness</FieldLabel>
-          <Slider
-            id="slider-brightness"
-            value={brightness}
-            onValueChange={(value) => {
-              setBrightness(typeof value === "number" ? [value] : [...value]);
-            }}
-            max={100}
-            step={5}
-          />
-          <FieldDescription>Current brightness: {brightness[0]}%</FieldDescription>
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="slider-quality">Video Quality</FieldLabel>
-          <FieldDescription>Higher quality uses more bandwidth.</FieldDescription>
-          <Slider id="slider-quality" defaultValue={[720]} max={1080} min={360} step={360} />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="slider-temperature">Temperature Range</FieldLabel>
-          <Slider
-            id="slider-temperature"
-            value={temperature}
-            onValueChange={(value) => {
-              setTemperature(typeof value === "number" ? [value] : [...value]);
-            }}
-            min={0}
-            max={1}
-            step={0.1}
-          />
-          <FieldDescription>
-            Range: {(temperature[0] ?? 0).toFixed(1)} - {(temperature[1] ?? 0).toFixed(1)}
-          </FieldDescription>
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="slider-price-range">Price Range</FieldLabel>
-          <Slider
-            id="slider-price-range"
-            value={priceRange}
-            onValueChange={(value) => {
-              setPriceRange(typeof value === "number" ? [value] : [...value]);
-            }}
-            max={100}
-            step={5}
-          />
-          <FieldDescription>
-            ${priceRange[0]} - ${priceRange[1]}
-          </FieldDescription>
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="slider-color-balance">Color Balance</FieldLabel>
-          <Slider
-            id="slider-color-balance"
-            value={colorBalance}
-            onValueChange={(value) => {
-              setColorBalance(typeof value === "number" ? [value] : [...value]);
-            }}
-            max={100}
-            step={10}
-          />
-          <FieldDescription>
-            Red: {colorBalance[0]}%, Green: {colorBalance[1]}%, Blue: {colorBalance[2]}%
-          </FieldDescription>
-        </Field>
-        <Field data-invalid>
-          <FieldLabel htmlFor="slider-invalid">Invalid Slider</FieldLabel>
-          <Slider id="slider-invalid" defaultValue={[30]} max={100} aria-invalid />
-          <FieldDescription>This slider has validation errors.</FieldDescription>
-        </Field>
-        <Field data-disabled>
-          <FieldLabel htmlFor="slider-disabled-field">Disabled Slider</FieldLabel>
-          <Slider id="slider-disabled-field" defaultValue={[50]} max={100} disabled />
-          <FieldDescription>This slider is currently disabled.</FieldDescription>
-        </Field>
-      </FieldGroup>
-    </Example>
-  );
-}
-
 function InputOTPFields() {
   const [value, setValue] = useState("");
   const [pinValue, setPinValue] = useState("");
@@ -834,13 +731,6 @@ function HorizontalFields() {
             <NativeSelectOption value="uk">United Kingdom</NativeSelectOption>
             <NativeSelectOption value="ca">Canada</NativeSelectOption>
           </NativeSelect>
-        </Field>
-        <Field orientation="horizontal">
-          <FieldContent>
-            <FieldLabel htmlFor="horizontal-slider">Volume</FieldLabel>
-            <FieldDescription>Adjust the volume level.</FieldDescription>
-          </FieldContent>
-          <Slider id="horizontal-slider" defaultValue={[50]} max={100} />
         </Field>
       </FieldGroup>
     </Example>

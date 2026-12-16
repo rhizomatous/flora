@@ -1,8 +1,6 @@
 const componentDescriptions: Record<string, string> = {
-  accordion: "Reveal related sections of content one at a time or together.",
   alert: "Call attention to information, warnings, or the outcome of an action.",
   "alert-dialog": "Ask for confirmation before an action that needs a deliberate decision.",
-  "aspect-ratio": "Keep images and other content at a consistent width-to-height ratio.",
   attachment: "Display attached files with previews, details, and actions.",
   avatar: "Represent a person with an image or a fallback.",
   badge: "Label a status, category, or count in a compact space.",
@@ -12,14 +10,10 @@ const componentDescriptions: Record<string, string> = {
   "button-group": "Arrange related buttons into a connected group.",
   calendar: "Browse dates and select a day or a date range.",
   card: "Group related content and actions in a bordered container.",
-  carousel: "Browse a sequence of items with previous and next controls.",
-  chart: "Visualize data with charts, tooltips, and legends built on Recharts.",
   checkbox: "Select an option independently or as part of a set.",
   "code-block": "Display formatted source code with file labels and copy controls.",
   collapsible: "Expand and collapse a section of content.",
   combobox: "Search a list of options and select a value.",
-  command:
-    "Build command palettes and keyboard-selectable lists. Enable search on DropdownMenu for searchable popup menus.",
   "dropdown-menu-search":
     "Enable search on DropdownMenu for a plain search row, keyboard selection, scrolling choices, and empty results.",
   "context-menu": "Offer contextual actions when a user right-clicks an element.",
@@ -41,11 +35,9 @@ const componentDescriptions: Record<string, string> = {
   "loading-indicator": "Indicate activity with four circles that pulse in a clockwise sequence.",
   "madlib-picker": "Choose values inline within a sentence using compact pickers.",
   marker: "Highlight a label with an icon and supporting content.",
-  menubar: "Organize application commands in a row of menus.",
   message: "Compose conversational messages with content and actions.",
   "message-scroller": "Keep a conversation scrollable with controls to return to recent messages.",
   "native-select": "Choose an option using the browser's native select control.",
-  "navigation-menu": "Organize website links in a menu with expandable content.",
   pagination: "Navigate between pages in a collection of results.",
   popover: "Show contextual content in a floating panel beside its trigger.",
   progress: "Show how much of a task has been completed.",
@@ -65,7 +57,6 @@ const componentDescriptions: Record<string, string> = {
   "sidebar-icon": "Collapse sidebar navigation into a compact strip of icons.",
   "sidebar-inset": "Place the main content in an inset panel beside navigation.",
   skeleton: "Reserve space and suggest the shape of content while it loads.",
-  slider: "Choose a number or range by moving a handle along a track.",
   sonner: "Show temporary toast notifications for actions and updates.",
   spinner: "Indicate that an operation is in progress.",
   switch: "Turn a setting on or off.",
@@ -79,7 +70,6 @@ const componentDescriptions: Record<string, string> = {
 };
 
 const importNames: Record<string, string> = {
-  chart: "ChartContainer",
   "dropdown-menu-search": "DropdownMenu",
   direction: "DirectionProvider",
   "input-otp": "InputOTP",
