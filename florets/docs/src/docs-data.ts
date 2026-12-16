@@ -36,7 +36,6 @@ const componentDescriptions: Record<string, string> = {
   "loading-indicator": "Indicate activity with four circles that pulse in a clockwise sequence.",
   "madlib-picker": "Choose values inline within a sentence using compact pickers.",
   marker: "Highlight a label with an icon and supporting content.",
-  menubar: "Organize application commands in a row of menus.",
   message: "Compose conversational messages with content and actions.",
   "message-scroller": "Keep a conversation scrollable with controls to return to recent messages.",
   "native-select": "Choose an option using the browser's native select control.",
