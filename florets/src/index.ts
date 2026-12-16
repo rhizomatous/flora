@@ -117,6 +117,7 @@ export {
   ListBulletsIcon as ListIcon,
   CubeIcon as BoxIcon,
   MonitorIcon,
+  CalendarIcon,
   ClockIcon,
   CheckIcon,
   CloudIcon,
