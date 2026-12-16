@@ -209,6 +209,18 @@ details[open] > .overview-section-heading .overview-section-caret {
 .workspace-tab .chat-diff-tab-trigger {
   max-width: 100%;
 }
+.workspace-tab .workspace-file-tab {
+  padding-inline-end: 52px;
+}
+.workspace-tab .workspace-tab-actions {
+  position: absolute;
+  inset-inline-end: 24px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.workspace-tab:has([data-popup-open]) {
+  background: var(--secondary);
+}
 .workspace-tab[data-active] .chat-diff-tab-close {
   opacity: 1;
   pointer-events: auto;

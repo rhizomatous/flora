@@ -22,8 +22,11 @@ import {
   type ChatChanges,
   type FileChange,
 } from "./changes-schemas";
+import { useChatPanelState } from "./chat-panel-state";
 import { ChangeCounts, DiffFiles } from "./diff-files";
 import { isExpired, request } from "./request";
+import { WorkspaceActionMenu } from "./workspace-action-menu";
+import { copyActions, openActions, revealAction } from "./workspace-actions";
 
 function contentNote(file: FileChange) {
   if (file.binary) return " (Binary)";
@@ -31,7 +34,32 @@ function contentNote(file: FileChange) {
   return "";
 }
 
+function diffSummary(f: FileChange) {
+  return (
+    <summary className="diff-file-heading flex min-h-8 cursor-pointer items-center gap-2 bg-muted/30 py-1 ps-2.5 pe-9 text-[13px] break-all">
+      <ChevronRightIcon
+        aria-hidden="true"
+        className="diff-file-caret size-3 shrink-0 text-muted-foreground"
+      />
+      <span className="inline-flex min-w-0 flex-1 flex-wrap items-center gap-2 align-middle">
+        <FileTypeIcon path={f.path} />
+        <span className="font-medium">{f.path.split("/").at(-1)}</span>
+        <span className="min-w-0 text-xs text-muted-foreground">
+          {f.path.includes("/") ? f.path.slice(0, f.path.lastIndexOf("/") + 1) : ""}
+        </span>
+        {f.status !== "M" && (
+          <span className="text-xs text-muted-foreground">{changeStatus(f.status)}</span>
+        )}
+        {f.previous !== undefined && <>{f.previous} → </>}
+        {contentNote(f)}
+        <ChangeCounts additions={f.additions} deletions={f.deletions} />
+      </span>
+    </summary>
+  );
+}
+
 export function Changes({ chatID, onExpired }: { chatID: string; onExpired: () => void }) {
+  const panel = useChatPanelState(chatID);
   const container = useRef<HTMLElement>(null);
   const [anyExpanded, setAnyExpanded] = useState(true);
   const [review, setReview] = useState<ChatChanges>();
@@ -84,6 +112,33 @@ export function Changes({ chatID, onExpired }: { chatID: string; onExpired: () =
     totals.additions += file.additions ?? 0;
     totals.deletions += file.deletions ?? 0;
   }
+  function diffActions(f: FileChange, i: number) {
+    const file =
+      f.repository !== undefined && !f.status.startsWith("D")
+        ? { repository: f.repository, path: f.path }
+        : undefined;
+    return [
+      [...openActions(panel, file, "Open workspace file"), revealAction(panel[1], file)],
+      copyActions(f.repository, f.path),
+      [
+        {
+          label: "Collapse other files",
+          disabled: snapshot?.files.length === 1,
+          run: () => {
+            const files = container.current?.querySelectorAll<HTMLDetailsElement>(
+              "details[data-file-index]",
+            );
+            if (!files) return;
+            for (const details of files) {
+              details.open = details.dataset.fileIndex === String(i);
+            }
+            files[i]?.querySelector("summary")?.scrollIntoView({ block: "nearest" });
+          },
+        },
+      ],
+    ];
+  }
+
   return (
     <section aria-label="Chat changes" ref={container} className="chat-diffs">
       <Heading level={2} className="sr-only">
@@ -148,7 +203,7 @@ export function Changes({ chatID, onExpired }: { chatID: string; onExpired: () =
               onClick={() => {
                 const files =
                   container.current?.querySelectorAll<HTMLDetailsElement>("details") ?? [];
-                const expand = ![...files].some((file) => file.open);
+                const expand = ![...files].some((details) => details.open);
                 for (const file of files) file.open = expand;
                 setAnyExpanded(expand);
               }}
@@ -167,62 +222,62 @@ export function Changes({ chatID, onExpired }: { chatID: string; onExpired: () =
               </Text>
             )}
             <ul className="space-y-2">
-              {snapshot.files.map((f, i) => (
-                <li key={`${f.repository ?? ""}:${f.previous ?? ""}:${f.path}`} className="min-w-0">
-                  {multipleRepositories &&
-                    (i === 0 || snapshot.files[i - 1]?.repository !== f.repository) && (
-                      <Heading level={3} className="py-2 text-sm">
-                        {f.repository ?? "Repository"}
-                      </Heading>
-                    )}
-                  <details
-                    open
-                    data-file-index={i}
-                    onToggle={() => {
-                      setAnyExpanded(
-                        [
-                          ...(container.current?.querySelectorAll<HTMLDetailsElement>("details") ??
-                            []),
-                        ].some((file) => file.open),
-                      );
-                    }}
-                    className="overflow-hidden rounded-md border border-border"
+              {snapshot.files.map((f, i) => {
+                const label = `Actions for diff ${f.repository === undefined ? "" : `${f.repository}/`}${f.path}`;
+                const groups = diffActions(f, i);
+                return (
+                  <li
+                    key={`${f.repository ?? ""}:${f.previous ?? ""}:${f.path}`}
+                    className="min-w-0"
                   >
-                    <summary className="diff-file-heading flex cursor-pointer items-center gap-2 bg-muted/30 px-2.5 py-1 text-[13px] break-all">
-                      <ChevronRightIcon
-                        aria-hidden="true"
-                        className="diff-file-caret size-3 shrink-0 text-muted-foreground"
-                      />
-                      <span className="inline-flex min-w-0 flex-1 flex-wrap items-center gap-2 align-middle">
-                        <FileTypeIcon path={f.path} />
-                        <span className="font-medium">{f.path.split("/").at(-1)}</span>
-                        <span className="min-w-0 text-xs text-muted-foreground">
-                          {f.path.includes("/") ? f.path.slice(0, f.path.lastIndexOf("/") + 1) : ""}
-                        </span>
-                        {f.status !== "M" && (
-                          <span className="text-xs text-muted-foreground">
-                            {changeStatus(f.status)}
-                          </span>
+                    {multipleRepositories &&
+                      (i === 0 || snapshot.files[i - 1]?.repository !== f.repository) && (
+                        <Heading level={3} className="py-2 text-sm">
+                          {f.repository ?? "Repository"}
+                        </Heading>
+                      )}
+                    <div className="relative">
+                      <details
+                        open
+                        data-file-index={i}
+                        onToggle={() => {
+                          setAnyExpanded(
+                            [
+                              ...(container.current?.querySelectorAll<HTMLDetailsElement>(
+                                "details",
+                              ) ?? []),
+                            ].some((details) => details.open),
+                          );
+                        }}
+                        className="overflow-hidden rounded-md border border-border"
+                      >
+                        <WorkspaceActionMenu
+                          label={label}
+                          groups={groups}
+                          trigger={diffSummary(f)}
+                        />
+                        {f.truncated && (
+                          <Text className="mt-3">
+                            Diff exceeds the configured inline limit ({f.bytes.toLocaleString()}{" "}
+                            bytes).{" "}
+                            <Link
+                              href={`/api/chats/${encodeURIComponent(chatID)}/changes/${i}/diff?snapshot=${encodeURIComponent(snapshot.id)}`}
+                            >
+                              Download full diff
+                            </Link>
+                          </Text>
                         )}
-                        {f.previous !== undefined && <>{f.previous} → </>}
-                        {contentNote(f)}
-                        <ChangeCounts additions={f.additions} deletions={f.deletions} />
-                      </span>
-                    </summary>
-                    {f.truncated && (
-                      <Text className="mt-3">
-                        Diff exceeds the configured inline limit ({f.bytes.toLocaleString()} bytes).{" "}
-                        <Link
-                          href={`/api/chats/${encodeURIComponent(chatID)}/changes/${i}/diff?snapshot=${encodeURIComponent(snapshot.id)}`}
-                        >
-                          Download full diff
-                        </Link>
-                      </Text>
-                    )}
-                    {f.diff !== "" && <Diff patch={f.diff} path={f.path} />}
-                  </details>
-                </li>
-              ))}
+                        {f.diff !== "" && <Diff patch={f.diff} path={f.path} />}
+                      </details>
+                      <WorkspaceActionMenu
+                        label={label}
+                        groups={groups}
+                        className="absolute end-1 top-1 text-muted-foreground pointer-coarse:top-0 pointer-coarse:size-8"
+                      />
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           </ScrollArea>
         </>

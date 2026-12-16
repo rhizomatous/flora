@@ -5,6 +5,8 @@ import { Button, TabsContent, TabsTrigger, FilesIcon, FileTypeIcon, XIcon } from
 import { useChatPanelState, workspaceFileView } from "./chat-panel-state";
 import { fileLabel } from "./file-label";
 import { ShellTabs, ShellPanels } from "./shells";
+import { WorkspaceActionMenu } from "./workspace-action-menu";
+import { copyActions, revealAction, type WorkspaceAction } from "./workspace-actions";
 import { WorkspaceFiles } from "./workspace-files";
 import { WorkspacePreview } from "./workspace-preview";
 
@@ -68,43 +70,95 @@ export function WorkspaceTabs({ chatID }: { chatID: string }) {
           </Button>
         </div>
       )}
-      {state.workspaceTabs.map((file) => {
+      {state.workspaceTabs.map((file, index) => {
         const view = workspaceFileView(file);
+        const label = `Actions for file tab ${file.repository}/${file.path}`;
+        const tabs = state.workspaceTabs;
+        function close(remaining: typeof tabs) {
+          const removedActive = tabs.some(
+            (tab) => workspaceFileView(tab) === state.mainView && !remaining.includes(tab),
+          );
+          const home = state.filesOpen ? "files" : "chat";
+          const fallback = remaining.includes(file) ? view : home;
+          update({ workspaceTabs: remaining, mainView: removedActive ? fallback : state.mainView });
+          focusSelected();
+        }
+        function closeTab() {
+          close(tabs.filter((tab) => tab !== file));
+        }
+        const closing: WorkspaceAction[] = [
+          { label: "Close", movesFocus: true, run: closeTab },
+          {
+            label: "Close other files",
+            movesFocus: true,
+            disabled: tabs.length === 1,
+            run: () => {
+              close([file]);
+            },
+          },
+          {
+            label: "Close files to the right",
+            movesFocus: true,
+            disabled: index === tabs.length - 1,
+            run: () => {
+              close(tabs.slice(0, index + 1));
+            },
+          },
+          {
+            label: "Close all files",
+            movesFocus: true,
+            run: () => {
+              close([]);
+            },
+          },
+        ];
+        const groups = [
+          closing,
+          copyActions(file.repository, file.path),
+          [revealAction(update, file)],
+        ];
         return (
           <div
             key={view}
             className="chat-diff-tab workspace-tab"
             data-active={state.mainView === view || undefined}
           >
-            <TabsTrigger
-              value={view}
-              data-workspace-view={view}
-              variant="control"
-              aria-label={`${file.repository}/${file.path}`}
-              title={`${file.repository}/${file.path}`}
-              render={
-                <Button variant="ghost" size="compact" className="chat-diff-tab-trigger max-w-56" />
+            <WorkspaceActionMenu
+              label={label}
+              groups={groups}
+              trigger={
+                <TabsTrigger
+                  value={view}
+                  data-workspace-view={view}
+                  variant="control"
+                  aria-label={`${file.repository}/${file.path}`}
+                  title={`${file.repository}/${file.path}`}
+                  render={
+                    <Button
+                      variant="ghost"
+                      size="compact"
+                      className="chat-diff-tab-trigger workspace-file-tab max-w-56"
+                    />
+                  }
+                >
+                  <FileTypeIcon path={file.path} />
+                  <span className="florets-control-label truncate">
+                    {fileLabel(file, state.workspaceTabs)}
+                  </span>
+                </TabsTrigger>
               }
-            >
-              <FileTypeIcon path={file.path} />
-              <span className="florets-control-label truncate">
-                {fileLabel(file, state.workspaceTabs)}
-              </span>
-            </TabsTrigger>
+            />
+            <WorkspaceActionMenu
+              label={label}
+              groups={groups}
+              className="workspace-tab-actions text-muted-foreground"
+            />
             <Button
               variant="ghost"
               size="icon-compact"
               className="chat-diff-tab-close"
               aria-label={`Close ${file.repository}/${file.path}`}
-              onClick={() => {
-                const tabs = state.workspaceTabs.filter((tab) => workspaceFileView(tab) !== view);
-                const next = state.filesOpen ? "files" : "chat";
-                update({
-                  workspaceTabs: tabs,
-                  mainView: state.mainView === view ? next : state.mainView,
-                });
-                focusSelected();
-              }}
+              onClick={closeTab}
             >
               <XIcon />
             </Button>
@@ -127,6 +181,7 @@ export function WorkspacePanels({ chatID, onExpired }: { chatID: string; onExpir
           className="chat-view-panel -mx-4 min-h-0 min-w-0 flex-1 sm:-mx-8"
         >
           <WorkspaceFiles
+            key={state.workspaceTreeVersion}
             chatID={chatID}
             active={state.mainView === "files"}
             onExpired={onExpired}
