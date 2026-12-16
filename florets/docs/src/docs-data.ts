@@ -39,7 +39,6 @@ const componentDescriptions: Record<string, string> = {
   message: "Compose conversational messages with content and actions.",
   "message-scroller": "Keep a conversation scrollable with controls to return to recent messages.",
   "native-select": "Choose an option using the browser's native select control.",
-  "navigation-menu": "Organize website links in a menu with expandable content.",
   pagination: "Navigate between pages in a collection of results.",
   popover: "Show contextual content in a floating panel beside its trigger.",
   progress: "Show how much of a task has been completed.",
