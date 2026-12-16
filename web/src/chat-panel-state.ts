@@ -19,7 +19,12 @@ const schema = z.object({
   pullTabs: z.array(z.string()).default([]),
   pullsOpen: z.boolean().default(true),
 });
-export type ChatPanelState = z.infer<typeof schema>;
+export type WorkspaceFile = z.infer<typeof workspaceTabSchema>;
+export type ChatPanelState = z.infer<typeof schema> & {
+  // Consume the navigation request once. Restoring tabs must not steal focus.
+  workspaceReveal?: WorkspaceFile | undefined;
+  workspaceTreeVersion?: number;
+};
 const states = new Map<string, ChatPanelState>();
 const listeners = new Set<() => void>();
 const key = (id: string) => `flora-panel:${id}`;
@@ -39,20 +44,30 @@ function read(id: string): ChatPanelState {
   return state;
 }
 
-export function workspaceFileView(file: { repository: string; path: string }) {
+export function workspaceFileView(file: WorkspaceFile) {
   return `file:${JSON.stringify([file.repository, file.path])}`;
+}
+
+// Expansion keys encode both parts as JSON. A folder boundary keeps src/ distinct from src-old/.
+export function descendantKeys(expanded: string[], repository: string, directory: string) {
+  const prefix = workspaceFileView({
+    repository,
+    path: directory === "." ? "" : `${directory}/`,
+  }).slice(0, -2);
+  return expanded.filter((value) => value.startsWith(prefix));
 }
 
 export function openWorkspaceFile(
   state: ChatPanelState,
-  { repository, path }: ChatPanelState["workspaceTabs"][number],
+  { repository, path }: WorkspaceFile,
+  mode: "foreground" | "background" = "foreground",
 ) {
   const file = { repository, path };
-  const mainView = workspaceFileView(file);
+  const view = workspaceFileView(file);
   const { workspaceTabs } = state;
   return {
-    mainView,
-    workspaceTabs: workspaceTabs.some((tab) => workspaceFileView(tab) === mainView)
+    mainView: mode === "background" ? state.mainView : view,
+    workspaceTabs: workspaceTabs.some((tab) => workspaceFileView(tab) === view)
       ? workspaceTabs
       : [...workspaceTabs, file],
   };
@@ -72,9 +87,13 @@ export function useChatPanelState(id: string) {
   ) {
     const current = read(id);
     const next = { ...current, ...(typeof patch === "function" ? patch(current) : patch) };
+    if (next.mainView !== "files") next.workspaceReveal = undefined;
     states.set(id, next);
     try {
-      sessionStorage.setItem(key(id), JSON.stringify(next));
+      sessionStorage.setItem(
+        key(id),
+        JSON.stringify({ ...next, workspaceReveal: undefined, workspaceTreeVersion: undefined }),
+      );
     } catch {
       // Keep the controls usable when browser storage is blocked.
     }

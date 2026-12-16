@@ -64,7 +64,7 @@ import { ConversationMessage, WorkSummary } from "./conversation";
 import { NewChatComposer } from "./new-chat-composer";
 import { PageBreadcrumbs, PageCanvas, PageTitle } from "./page-frame";
 import { PreparationSummary } from "./preparation";
-import { projectSummarySchema, type ProjectSummary } from "./project-schemas";
+import { useProjects } from "./project-state";
 import { pullEvents } from "./pull-events";
 import { QuestionForm } from "./question";
 import { errorMessage, isExpired, request } from "./request";
@@ -126,13 +126,12 @@ export function Chats({
   listError: string;
 }) {
   const { isMobile } = useSidebar();
-  // Undefined until the project list loads.
-  const [projects, setProjects] = useState<ProjectSummary[]>();
+  const directory = useProjects();
   const [detail, setDetail] = useState<Detail>();
   const [activity, setActivity] = useState<Activity[]>([]);
   const [questions, setQuestions] = useState<Question[]>([]);
   const [questionError, setQuestionError] = useState("");
-  const [error, setError] = useState("");
+  const [chatError, setChatError] = useState("");
   const [disconnected, setDisconnected] = useState(false);
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
@@ -143,6 +142,10 @@ export function Chats({
   const readError = useMarkViewed(detail?.chat.ID === id ? detail.chat : undefined);
   const isNew = id === "new" || id.startsWith("new?");
   const invalidReference = !isNew && reference !== "" && !/^[A-Z]+-[1-9]\d*$/u.test(reference);
+  // A newly connected project may be missing from the previous page's list.
+  // Wait for the refresh before choosing a draft for a new chat.
+  const projects = isNew && !directory.current ? undefined : directory.projects;
+  const error = chatError || (projects === undefined ? directory.error : "");
   const projectID = new URLSearchParams(path.split("?")[1]).get("project") ?? "";
   const [selectedProjectID, setSelectedProjectID] = useState(() => {
     if (projectID !== "") return projectID;
@@ -157,7 +160,7 @@ export function Chats({
   const chatPath = `chats/${encodeURIComponent(id)}`;
 
   function report(e: unknown) {
-    setError(errorMessage(e, "Could not load chat."));
+    setChatError(errorMessage(e, "Could not load chat."));
     if (isExpired(e)) onExpired();
   }
   const fail = useEffectEvent(report);
@@ -165,19 +168,6 @@ export function Chats({
 
   useEffect(() => {
     heading.current?.focus();
-    let active = true;
-    const load = async () => {
-      try {
-        const rows = await request(projectSummarySchema.array(), "projects");
-        if (active) setProjects(rows);
-      } catch (e) {
-        if (active) fail(e);
-      }
-    };
-    void load();
-    return () => {
-      active = false;
-    };
   }, []);
 
   useEffect(() => {
@@ -251,7 +241,7 @@ export function Chats({
       try {
         row = activitySchema.parse(JSON.parse(event.data));
       } catch {
-        setError("Could not read saved activity. Reload to reconnect.");
+        setChatError("Could not read saved activity. Reload to reconnect.");
         return;
       }
       setActivity((rows) =>
@@ -306,12 +296,12 @@ export function Chats({
       (message.trim() === "" && attachments.length === 0 && references.length === 0) ||
       new TextEncoder().encode(message).length > messageBytes
     ) {
-      setError(`Enter a message of at most ${messageBytes.toLocaleString()} UTF-8 bytes.`);
+      setChatError(`Enter a message of at most ${messageBytes.toLocaleString()} UTF-8 bytes.`);
       return;
     }
     submitting.current = true;
     setBusy(true);
-    setError("");
+    setChatError("");
     const project = text(fields, "project");
     const rawExecution = text(fields, "execution");
     const execution = rawExecution ? (JSON.parse(rawExecution) as unknown) : undefined;
@@ -373,7 +363,7 @@ export function Chats({
     if (submitting.current) return;
     submitting.current = true;
     setBusy(true);
-    setError("");
+    setChatError("");
     try {
       await (typeof action === "string"
         ? request(chatSchema, `${chatPath}/${action}`, { method: "POST", body: {} })
@@ -421,7 +411,7 @@ export function Chats({
   if (id === "") {
     return (
       <ChatList
-        list={list}
+        list={projects === undefined && !directory.error ? undefined : list}
         projects={projects}
         error={error || (list === undefined ? listError : "")}
         archived={new URLSearchParams(path.split("?")[1]).get("view") === "archived"}
@@ -726,7 +716,7 @@ export function Chats({
                       selectedProject={selectedProject}
                       onProjectChange={(selected) => {
                         setSelectedProjectID(selected);
-                        setError("");
+                        setChatError("");
                         try {
                           sessionStorage.setItem("flora-new-chat-project", selected);
                         } catch {
@@ -734,7 +724,7 @@ export function Chats({
                         }
                       }}
                       onBranchesChange={() => {
-                        setError("");
+                        setChatError("");
                       }}
                       busy={busy}
                       onSend={(event) => {

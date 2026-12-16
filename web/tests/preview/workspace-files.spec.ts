@@ -41,7 +41,7 @@ test("page through a workspace folder with the tree keyboard controls", async ({
   await expect(tree.getByText("file-500.ts", { exact: true })).toBeVisible();
   await page.setViewportSize({ width: 320, height: 640 });
   await folder.press("ArrowRight");
-  await expect(tree.getByRole("button", { name: "file-500.ts" })).toBeFocused();
+  await expect(tree.getByRole("button", { name: "file-500.ts", exact: true })).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await expect(previous).toBeFocused();
   await expect(pages.getByRole("list")).toBeInViewport({ ratio: 1 });

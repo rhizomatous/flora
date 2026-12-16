@@ -1,9 +1,7 @@
 import { z } from "zod";
 
-import { FileTypeIcon } from "@flora/florets";
-
-import { openWorkspaceFile, useChatPanelState } from "./chat-panel-state";
 import { useWorkspaceResource, workspaceURL } from "./workspace-data";
+import { WorkspaceFileRow } from "./workspace-file-row";
 
 const searchSchema = z.object({ paths: z.array(z.string()), truncated: z.boolean() });
 
@@ -20,7 +18,6 @@ export function WorkspaceSearch({
   active: boolean;
   onExpired: () => void;
 }) {
-  const [state, update] = useChatPanelState(chatID);
   const url = `${workspaceURL(chatID, { repository, path: "." })}&action=search&query=${encodeURIComponent(query)}`;
   const { data, error } = useWorkspaceResource(searchSchema, url, {
     active,
@@ -44,19 +41,7 @@ export function WorkspaceSearch({
         <p className="py-2 text-sm text-muted-foreground">No matching files.</p>
       )}
       {data?.paths.map((path) => (
-        <button
-          type="button"
-          key={path}
-          className="workspace-tree-row px-2!"
-          onClick={() => {
-            update(openWorkspaceFile(state, { repository, path }));
-          }}
-        >
-          <FileTypeIcon path={path} />
-          <span className="truncate" title={path}>
-            {path}
-          </span>
-        </button>
+        <WorkspaceFileRow key={path} chatID={chatID} repository={repository} path={path} />
       ))}
       {data?.truncated === true && (
         <p role="status" className="py-2 text-xs text-muted-foreground">

@@ -209,13 +209,35 @@ details[open] > .overview-section-heading .overview-section-caret {
 .workspace-tab .chat-diff-tab-trigger {
   max-width: 100%;
 }
+.workspace-tab .workspace-file-tab {
+  padding-inline-end: 52px;
+}
+.workspace-tab .workspace-tab-actions {
+  position: absolute;
+  inset-inline-end: 24px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.workspace-tab:has([data-popup-open]) {
+  background: var(--secondary);
+}
 .workspace-tab[data-active] .chat-diff-tab-close {
   opacity: 1;
   pointer-events: auto;
 }
+@media (hover: hover) and (pointer: fine) {
+  :is(.workspace-tree-item, .workspace-tab, .diff-file):not(
+      :hover,
+      :focus-within,
+      :has([data-popup-open])
+    )
+    > button[aria-haspopup="menu"] {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
 .workspace-tree-row {
   display: flex;
-  width: 100%;
   min-width: 0;
   min-height: 25px;
   align-items: center;
@@ -226,8 +248,11 @@ details[open] > .overview-section-heading .overview-section-caret {
   font-size: 13px;
   color: var(--foreground);
 }
-.workspace-tree-row:hover:not(:disabled) {
-  background: var(--control-hover);
+/* Keep the full row clickable while the actions button sits beside the name. */
+.workspace-tree-item .workspace-tree-row::after {
+  content: "";
+  position: absolute;
+  inset: 0;
 }
 .workspace-tree-row:focus-visible {
   outline: 1px solid var(--ring);
@@ -235,6 +260,7 @@ details[open] > .overview-section-heading .overview-section-caret {
   background: var(--control-hover);
 }
 .workspace-tree-row:disabled {
+  width: 100%;
   color: var(--muted-foreground);
 }
 .workspace-tree-caret {

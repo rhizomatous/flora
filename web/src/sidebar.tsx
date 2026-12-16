@@ -1,5 +1,4 @@
-/* oxlint-disable import/max-dependencies -- Workspace navigation shares chat groups and keyboard commands with the palette. */
-import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import {
   Button,
@@ -27,8 +26,7 @@ import {
 import type { Chat } from "./chat-schemas";
 import { CommandPalette } from "./command-palette";
 import { ConnectionIndicator } from "./connection-indicator";
-import { projectSummarySchema, type ProjectSummary } from "./project-schemas";
-import { errorMessage, isExpired, request } from "./request";
+import { useProjects } from "./project-state";
 import { ShortcutHint, ShortcutTooltip } from "./shortcut-controls";
 import { shortcuts, ariaShortcut } from "./shortcuts";
 import { useSidebarChatGroups } from "./sidebar-chat-groups";
@@ -51,9 +49,8 @@ export function Sidebar({
   children: ReactNode;
 }) {
   const [searching, setSearching] = useState(false);
-  const [projects, setProjects] = useState<ProjectSummary[]>([]);
-  const [projectsReady, setProjectsReady] = useState(false);
-  const [error, setError] = useState("");
+  const { projects: summaries, error, retry } = useProjects();
+  const projects = summaries ?? [];
   const { open, isMobile, openMobile, setOpenMobile } = useSidebar();
   const sidebarVisible = isMobile ? openMobile : open;
   const mobileToggle = useRef<HTMLButtonElement>(null);
@@ -63,8 +60,6 @@ export function Sidebar({
   useEffect(() => {
     if (openMobile && openedPath.current === undefined) openedPath.current = path;
   }, [openMobile, path]);
-  const [retry, setRetry] = useState(0);
-  const expire = useEffectEvent(onExpired);
   useEffect(() => {
     if (
       openedPath.current !== undefined &&
@@ -75,30 +70,7 @@ export function Sidebar({
     }
     setOpenMobile(false);
   }, [path, setOpenMobile]);
-  useEffect(() => {
-    let active = true;
-    async function load() {
-      try {
-        const rows = await request(projectSummarySchema.array(), "projects");
-        if (active) {
-          setProjects(rows);
-          setProjectsReady(true);
-          setError("");
-        }
-      } catch (reason) {
-        if (!active) return;
-        setError(errorMessage(reason, "Could not load projects."));
-        if (isExpired(reason)) expire();
-      }
-    }
-    void load();
-    return () => {
-      active = false;
-    };
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Reload after project edits and explicit retries.
-  }, [path, retry]);
-
-  const list = useSidebarChatGroups(projects, projectsReady, chats);
+  const list = useSidebarChatGroups(projects, summaries !== undefined, chats);
 
   // The mobile sheet unmounts when closed. Keep the keyboard shortcut available on the canvas.
   const palette = (
@@ -301,12 +273,7 @@ export function Sidebar({
                 <Text size="xs" role="status">
                   {error}
                 </Text>
-                <Button
-                  variant="link"
-                  onClick={() => {
-                    setRetry(retry + 1);
-                  }}
-                >
+                <Button variant="link" onClick={retry}>
                   Retry projects
                 </Button>
               </SidebarGroup>
