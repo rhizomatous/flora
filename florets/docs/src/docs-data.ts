@@ -58,7 +58,6 @@ const componentDescriptions: Record<string, string> = {
   "sidebar-icon": "Collapse sidebar navigation into a compact strip of icons.",
   "sidebar-inset": "Place the main content in an inset panel beside navigation.",
   skeleton: "Reserve space and suggest the shape of content while it loads.",
-  slider: "Choose a number or range by moving a handle along a track.",
   sonner: "Show temporary toast notifications for actions and updates.",
   spinner: "Indicate that an operation is in progress.",
   switch: "Turn a setting on or off.",
