@@ -13,12 +13,6 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@flora/florets/components/accordion";
 import { Button } from "@flora/florets/components/button";
 import {
   Drawer,
@@ -41,7 +35,6 @@ export function Preview() {
       <MarkerExample />
       <MarkerBorder />
       <MarkerSeparator />
-      <MarkerAccordion />
       <MarkerDrawer />
     </ExampleWrapper>
   );
@@ -181,31 +174,6 @@ function MarkerSeparator() {
           </Button>
         </MarkerContent>
       </Marker>
-    </Example>
-  );
-}
-
-function MarkerAccordion() {
-  return (
-    <Example title="Accordion" containerClassName="min-h-72">
-      <Accordion>
-        <AccordionItem value="1">
-          <AccordionTrigger>
-            <Marker>
-              <MarkerIcon>
-                <ClockIcon />
-              </MarkerIcon>
-              <MarkerContent>Worked for 42s</MarkerContent>
-            </Marker>
-          </AccordionTrigger>
-          <AccordionContent>
-            <p className="text-sm text-muted-foreground">
-              The user asked for a list of all the files in the current directory. The assistant
-              responded with a list of all the files in the current directory.
-            </p>
-          </AccordionContent>
-        </AccordionItem>
-      </Accordion>
     </Example>
   );
 }

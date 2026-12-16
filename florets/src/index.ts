@@ -2,7 +2,6 @@
 export { codePalette } from "./lib/code-palette";
 export { rankPaletteGroups } from "./lib/palette";
 export { cn } from "./lib/utils";
-export * from "./components/accordion";
 export * from "./components/alert-dialog";
 export * from "./components/alert";
 export * from "./components/attachment";
