@@ -16,15 +16,16 @@
   border-radius: 9px;
   box-shadow: 0 12px 24px #00000012;
 }
+.composer-scroll {
+  max-height: 320px;
+}
 .composer-textarea {
   position: relative;
-  overflow-y: auto;
   white-space: break-spaces;
   overflow-wrap: anywhere;
   cursor: text;
   outline: none;
   min-height: 80px;
-  max-height: 320px;
   padding: 15px 15px 9px;
   font-size: 14px;
   line-height: 1.5;
@@ -151,9 +152,11 @@
 }
 
 /* Chat reuses the start-screen controls in a shorter input with a wider reading column. */
+.follow-up-composer .composer-scroll {
+  max-height: 25dvh;
+}
 .follow-up-composer .composer-textarea {
   min-height: 42px;
-  max-height: 25dvh;
   padding: 12px 14px 6px;
 }
 .follow-up-composer .composer-bottom-bar {

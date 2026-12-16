@@ -2,6 +2,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import {
+  ScrollArea,
   ResizablePanelGroup,
   ResizablePanel,
   ResizableHandle,
@@ -17,6 +18,8 @@ import {
   ButtonLink,
   LoadingIndicator,
   Heading,
+  Link,
+  useSidebar,
   Text,
   MessageScrollerProvider,
   MessageScroller,
@@ -122,6 +125,7 @@ export function Chats({
   list: Chat[] | undefined;
   listError: string;
 }) {
+  const { isMobile } = useSidebar();
   // Undefined until the project list loads.
   const [projects, setProjects] = useState<ProjectSummary[]>();
   const [detail, setDetail] = useState<Detail>();
@@ -434,13 +438,19 @@ export function Chats({
   const titleProject = projects?.find(
     (project) => project.id === (currentChat ?? known)?.ProjectID,
   );
-  const titleParents = titleProject
-    ? [{ label: titleProject.name, href: `#projects/${encodeURIComponent(titleProject.id)}` }]
-    : [];
+  const parent = titleProject && {
+    label: titleProject.name,
+    href: `#projects/${encodeURIComponent(titleProject.id)}`,
+  };
+  const titleParents = !isMobile && parent ? [parent] : [];
+  const projectLink = isMobile && parent && (
+    <Link href={parent.href} className="inline-block py-1 wrap-anywhere text-muted-foreground">
+      {parent.label}
+    </Link>
+  );
   const pulls = list?.find((chat) => chat.ID === id)?.pulls ?? detail?.chat.pulls;
   const existingChat = !isNew && id !== "" && (known !== undefined || detail?.chat.ID === id);
-  const headerLayout =
-    "florets-topbar chat-header max-[560px]:gap-0.5 max-[560px]:[&>[aria-disabled=true]]:hidden flex shrink-0 items-center gap-1 px-3";
+  const headerLayout = "florets-topbar chat-header flex shrink-0 items-center md:gap-1 md:px-3";
   const chatLayout = id === "" ? "mx-auto max-w-4xl min-w-0" : "flex min-h-0 flex-1 flex-col";
 
   function title() {
@@ -522,7 +532,12 @@ export function Chats({
                       tabIndex={-1}
                     >
                       {existingChat ? (
-                        <ChatTitle title={title()} chat={currentChat} pulls={pulls} />
+                        <ChatTitle
+                          title={title()}
+                          chat={currentChat}
+                          pulls={pulls}
+                          projectLink={projectLink}
+                        />
                       ) : (
                         title()
                       )}
@@ -536,6 +551,7 @@ export function Chats({
                       >
                         <ChatTitle
                           title={title()}
+                          projectLink={projectLink}
                           chat={currentChat}
                           pulls={pulls}
                           tabbed
@@ -946,10 +962,17 @@ function ChatDetail({
           </MessageScrollerViewport>
           <ChatTurnNavigation rows={rows} />
         </MessageScroller>
-        <div className="chat-composer-dock mx-auto max-h-[70dvh] w-full max-w-[900px] shrink-0 overflow-y-auto pt-2 pb-[env(safe-area-inset-bottom)]">
-          <div className="chat-pending-questions max-h-[50dvh] overflow-y-auto empty:hidden [&_form]:mt-0 [&_form]:mb-3">
+        <ScrollArea
+          className="chat-composer-dock mx-auto w-full max-w-[900px] shrink-0"
+          viewportClassName="max-h-[70dvh] pt-2 pb-[env(safe-area-inset-bottom)]"
+          contentClassName="chat-composer-body"
+        >
+          <ScrollArea
+            viewportClassName="max-h-[50dvh]"
+            contentClassName="chat-pending-questions empty:hidden [&_form]:mt-0 [&_form]:mb-3"
+          >
             {children}
-          </div>
+          </ScrollArea>
           <ChatReviewStrip key={`review-${id}`} pulls={pulls}>
             <MessageScrollerButton
               aria-label="Jump to latest"
@@ -975,7 +998,7 @@ function ChatDetail({
             onSend={onSend}
             onControl={onControl}
           />
-        </div>
+        </ScrollArea>
       </MessageScrollerProvider>
     </ChatPullProvider>
   );

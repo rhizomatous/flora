@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { toast } from "sonner";
 
 import {
@@ -36,11 +36,13 @@ export function ChatOrganizationActions({
   chat,
   label,
   quick = false,
+  triggerRef,
   children,
 }: {
   chat: Chat | undefined;
   label?: string;
   quick?: boolean;
+  triggerRef?: RefObject<HTMLButtonElement | null>;
   children?: ReactNode;
 }) {
   const { openFolder } = useFolders();
@@ -52,7 +54,8 @@ export function ChatOrganizationActions({
   const pending = useRef(false);
   const [error, setError] = useState("");
   const inputID = useId();
-  const trigger = useRef<HTMLButtonElement>(null);
+  const localTrigger = useRef<HTMLButtonElement>(null);
+  const trigger = triggerRef ?? localTrigger;
   const input = useRef<HTMLInputElement>(null);
   const pinned = (chat?.PinnedAt ?? "") !== "";
   const archived = chat?.Archived === true;

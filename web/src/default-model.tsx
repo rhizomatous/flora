@@ -153,7 +153,8 @@ export function DefaultModel({
           <DialogContent
             finalFocus={manualButton}
             showCloseButton={!busy}
-            className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md"
+            scrollable
+            className="sm:max-w-md"
           >
             <DialogHeader>
               <DialogTitle>Set default model</DialogTitle>

@@ -1,6 +1,7 @@
 import { useId } from "react";
 
 import {
+  ScrollArea,
   GitBranchIcon,
   ChevronRightIcon,
   CheckIcon,
@@ -38,10 +39,9 @@ export function PullOverview({
   const heading = useId();
   const checks = useId();
   return (
-    <section
-      aria-labelledby={heading}
-      className="min-h-0 flex-1 overflow-y-auto"
-      data-pull-overview={pull.url}
+    <ScrollArea
+      className="flex-1"
+      viewport={<section aria-labelledby={heading} data-pull-overview={pull.url} />}
     >
       <PullActions pull={pull} />
       <div className="mx-auto w-full max-w-3xl px-5 pt-2 pb-6 sm:px-6 sm:pt-3">
@@ -215,6 +215,6 @@ export function PullOverview({
           </div>
         )}
       </div>
-    </section>
+    </ScrollArea>
   );
 }

@@ -7,10 +7,11 @@
   position: relative;
   pointer-events: none;
 }
-.chat-composer-dock:has(> .chat-pending-questions:empty) {
+.chat-composer-dock:has(.chat-pending-questions:empty) {
   margin-top: -42px;
 }
-.chat-composer-dock > * {
+.chat-composer-dock > [data-slot="scroll-area-scrollbar"],
+.chat-composer-body > * {
   pointer-events: auto;
 }
 .chat-composer-dock .follow-up-composer,
@@ -39,7 +40,7 @@
   flex-direction: column;
   height: 100%;
   min-width: 0;
-  overflow: auto;
+  overflow: hidden;
 }
 
 .chat-view-panel[hidden] {
@@ -64,8 +65,23 @@
   font-weight: 400;
   letter-spacing: normal;
 }
-.chat-header > [data-slot="breadcrumb"] {
-  flex: 0 1 auto;
+@media (width >= 768px) {
+  .chat-header > [data-slot="breadcrumb"] {
+    flex: 0 1 auto;
+  }
+}
+@media (width < 768px) {
+  .chat-header > button {
+    width: var(--topbar-height);
+    height: var(--topbar-height);
+  }
+  .chat-header .chat-title {
+    height: var(--topbar-height);
+  }
+  /* Keep the start of the title in view beside a single Diffs or Files tab. */
+  .chat-view-tabs .chat-title:has(+ .chat-diff-tab:last-child) {
+    width: min(100%, 3.5rem);
+  }
 }
 .chat-view-tabs::-webkit-scrollbar {
   display: none;
@@ -246,11 +262,6 @@ details[open] > .overview-section-heading .overview-section-caret {
 @media (max-width: 560px) {
   .workspace-tree-row {
     min-height: 30px;
-  }
-}
-@media (max-width: 560px) {
-  .chat-header:has(.workspace-tab) [aria-label="Estimated chat cost"] {
-    display: none;
   }
 }
 .chat-view-tabs:has(.workspace-tab) {

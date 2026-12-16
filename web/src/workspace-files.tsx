@@ -1,6 +1,7 @@
 import { useRef, useState, type KeyboardEvent } from "react";
 
 import {
+  ScrollArea,
   Button,
   EmptyStatus,
   FilesIcon,
@@ -264,7 +265,7 @@ export function WorkspaceFiles({
           <RefreshCwIcon />
         </Button>
       </div>
-      <div className="flex min-h-0 flex-1 flex-col overflow-auto px-3 py-2 sm:px-4">
+      <ScrollArea className="flex-1" contentClassName="flex min-h-full flex-col px-3 py-2 sm:px-4">
         <div className="mb-1.5 flex min-h-7 items-center gap-2 text-[13px]">
           <ServerIcon className="size-3.5 text-muted-foreground" />
           <span className="min-w-0 flex-1 truncate">Workspace</span>
@@ -339,7 +340,7 @@ export function WorkspaceFiles({
               onExpired={onExpired}
             />
           ))}
-      </div>
+      </ScrollArea>
     </section>
   );
 }

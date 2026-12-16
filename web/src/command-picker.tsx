@@ -11,7 +11,7 @@ import {
 import { toast } from "sonner";
 import { z } from "zod";
 
-import { Popover, PopoverTrigger, PopoverContent, SparkleIcon } from "@flora/florets";
+import { ScrollArea, Popover, PopoverTrigger, PopoverContent, SparkleIcon } from "@flora/florets";
 
 import { autocompleteKey, commandQuery, type AutocompleteState } from "./composer-autocomplete";
 import type { ContextPickerHandle } from "./context-picker";
@@ -142,7 +142,10 @@ export function CommandPicker({
         initialFocus={false}
         finalFocus={false}
       >
-        <div id={listID} role="listbox" aria-label="Commands" className="max-h-60 overflow-y-auto">
+        <ScrollArea
+          viewport={<div id={listID} role="listbox" aria-label="Commands" tabIndex={-1} />}
+          viewportClassName="max-h-60"
+        >
           {items.map((item, index) => (
             <button
               type="button"
@@ -169,7 +172,7 @@ export function CommandPicker({
               </span>
             </button>
           ))}
-        </div>
+        </ScrollArea>
       </PopoverContent>
     </Popover>
   );
