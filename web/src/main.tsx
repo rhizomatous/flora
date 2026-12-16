@@ -27,6 +27,7 @@ import { useNotifications } from "./notifications";
 import { Onboarding } from "./onboarding";
 import { onboardingSchema, type OnboardingState } from "./onboarding-state";
 import { PageCanvas, PageFrame } from "./page-frame";
+import { ProjectProvider } from "./project-provider";
 import { Projects } from "./projects";
 import { PullRequests } from "./pull-requests-page";
 import { errorMessage, request } from "./request";
@@ -366,7 +367,9 @@ function App() {
   );
   return (
     <FolderProvider enabled={ready}>
-      <ShortcutProvider>{layout}</ShortcutProvider>
+      <ProjectProvider path={path} onExpired={onExpired}>
+        <ShortcutProvider>{layout}</ShortcutProvider>
+      </ProjectProvider>
     </FolderProvider>
   );
 }
