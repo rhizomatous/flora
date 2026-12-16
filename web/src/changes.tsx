@@ -236,7 +236,7 @@ export function Changes({ chatID, onExpired }: { chatID: string; onExpired: () =
                           {f.repository ?? "Repository"}
                         </Heading>
                       )}
-                    <div className="relative">
+                    <div className="diff-file relative">
                       <details
                         open
                         data-file-index={i}

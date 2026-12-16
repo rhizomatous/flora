@@ -6,18 +6,14 @@ import { useChatPanelState, workspaceFileView } from "./chat-panel-state";
 import { fileLabel } from "./file-label";
 import { ShellTabs, ShellPanels } from "./shells";
 import { WorkspaceActionMenu } from "./workspace-action-menu";
-import { copyActions, revealAction, type WorkspaceAction } from "./workspace-actions";
+import {
+  copyActions,
+  focusSelectedTab,
+  revealAction,
+  type WorkspaceAction,
+} from "./workspace-actions";
 import { WorkspaceFiles } from "./workspace-files";
 import { WorkspacePreview } from "./workspace-preview";
-
-function focusSelected() {
-  requestAnimationFrame(() => {
-    const selected =
-      document.querySelector<HTMLButtonElement>('.chat-main-pane [role="tab"][data-active]') ??
-      document.querySelector<HTMLButtonElement>(".chat-main-pane .chat-title");
-    selected?.focus();
-  });
-}
 
 export function WorkspaceTabs({ chatID }: { chatID: string }) {
   const [state, update] = useChatPanelState(chatID);
@@ -63,7 +59,7 @@ export function WorkspaceTabs({ chatID }: { chatID: string }) {
                 filesOpen: false,
                 mainView: state.mainView === "files" ? "chat" : state.mainView,
               });
-              focusSelected();
+              focusSelectedTab();
             }}
           >
             <XIcon />
@@ -81,7 +77,7 @@ export function WorkspaceTabs({ chatID }: { chatID: string }) {
           const home = state.filesOpen ? "files" : "chat";
           const fallback = remaining.includes(file) ? view : home;
           update({ workspaceTabs: remaining, mainView: removedActive ? fallback : state.mainView });
-          focusSelected();
+          focusSelectedTab();
         }
         function closeTab() {
           close(tabs.filter((tab) => tab !== file));

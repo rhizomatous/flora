@@ -78,6 +78,7 @@ test("copying either path keeps the file closed and preserves tree keyboard navi
   await file.press("Tab");
   const actions = api.getByRole("button", { name: "Actions for flora/api/src/navigation.ts" });
   await expect(actions).toBeFocused();
+  await expect(actions).toHaveCSS("opacity", "1");
   await actions.press("Enter");
   await page.getByRole("menuitem", { name: "Copy path with repository" }).click();
   await expect
@@ -134,7 +135,9 @@ test.describe("touch", () => {
       "aria-selected",
       "true",
     );
-    await tree.getByRole("button", { name: "Actions for flora/web/README.txt" }).tap();
+    const actions = tree.getByRole("button", { name: "Actions for flora/web/README.txt" });
+    await expect(actions).toHaveCSS("opacity", "1");
+    await actions.tap();
     await expect(background).toBeDisabled();
     await page.getByRole("menuitem", { name: "Open", exact: true }).tap();
     await expect(page.getByRole("button", { name: "Show files" })).toBeVisible();
@@ -160,8 +163,11 @@ test("file tab actions operate on the clicked tab and leave other views alone", 
     "flora/api/package.json",
   ] as const;
   async function addFile(path: string) {
-    await page.getByRole("button", { name: `Actions for ${path}`, exact: true }).click();
+    const actions = page.getByRole("button", { name: `Actions for ${path}`, exact: true });
+    await page.locator(".workspace-tree-item").filter({ has: actions }).hover();
+    await actions.click();
     await item("Open in background tab").click();
+    await expect(actions).toBeFocused();
     await expect(tab(path)).toHaveCount(1);
   }
   await addFile(readme);
@@ -208,7 +214,9 @@ test("folder actions collapse only descendants and reveal restores the exact nes
   const btn = (name: string) => web.getByRole("button", { name, exact: true });
   const item = (name: string) => page.getByRole("menuitem", { name, exact: true });
   const path = "flora/web/.github/workflows/check.yml";
+  const actions = btn("Actions for flora/web/.github");
   await btn("src").click();
+  await expect(actions).toHaveCSS("opacity", "0");
   await btn(".github").click();
   await btn("workflows").click();
   await btn("check.yml").click({ button: "right" });
@@ -218,7 +226,9 @@ test("folder actions collapse only descendants and reveal restores the exact nes
   await expect
     .poll(() => page.evaluate(() => navigator.clipboard.readText()))
     .toBe(".github/workflows");
-  await btn("Actions for flora/web/.github").click();
+  await btn(".github").hover();
+  await expect(actions).toHaveCSS("opacity", "1");
+  await actions.click();
   await item("Collapse descendants").click();
   await expect(btn("workflows")).toHaveAttribute("aria-expanded", "false");
   await expect(btn("src")).toHaveAttribute("aria-expanded", "true");
@@ -307,6 +317,13 @@ test("diff header actions use workspace files, keep the diff open, and skip dele
       .getByRole("region", { name: "flora/api", exact: true })
       .getByRole("button", { name: "navigation.ts", exact: true }),
   ).toBeFocused();
+  await tab(path).click();
+  await page.getByRole("button", { name: "Open side panel" }).click();
+  await page.getByRole("button", { name: "Side panel views" }).click();
+  await item("Diffs").click();
+  await header.click({ button: "right" });
+  await item("Open workspace file").click();
+  await expect(tab(path)).toBeFocused();
 });
 
 test("reveal finds later pages and reports files removed from the workspace", async ({

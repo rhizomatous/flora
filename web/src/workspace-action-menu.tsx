@@ -73,7 +73,9 @@ export function WorkspaceActionMenu({ label, groups, trigger, className }: Props
           <Button
             variant="ghost"
             size="icon-xs"
-            className={className ?? "text-muted-foreground max-sm:size-8 pointer-coarse:size-8"}
+            className={
+              className ?? "relative text-muted-foreground max-sm:size-8 pointer-coarse:size-8"
+            }
             aria-label={label}
           >
             <EllipsisIcon className="size-4" />

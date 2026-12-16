@@ -15,6 +15,15 @@ export type WorkspaceAction = {
   run: () => void;
 };
 
+export function focusSelectedTab() {
+  requestAnimationFrame(() => {
+    const selected =
+      document.querySelector<HTMLButtonElement>('.chat-main-pane [role="tab"][data-active]') ??
+      document.querySelector<HTMLButtonElement>(".chat-main-pane .chat-title");
+    selected?.focus();
+  });
+}
+
 async function copyPath(path: string) {
   try {
     await navigator.clipboard.writeText(path);
@@ -56,6 +65,8 @@ export function openActions(
       movesFocus: true,
       run: () => {
         if (!file) return;
+        // Reopening the active preview from a side panel won't rerun its focus effect.
+        if (state.mainView === workspaceFileView(file)) focusSelectedTab();
         update((current) => ({
           ...openWorkspaceFile(current, file),
           open: current.open && !window.matchMedia("(max-width: 900px)").matches,

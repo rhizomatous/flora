@@ -55,7 +55,7 @@ function FileRow({ chatID, repository, path, name, folder = false, extra }: RowP
   if (name === undefined) rowClass = "workspace-tree-row px-2!";
   const groups = [actions, copyActions(repository, path)];
   return (
-    <div className="flex min-w-0 items-center gap-1 rounded-md has-data-[popup-open]:bg-control-hover">
+    <div className="workspace-tree-item relative flex min-w-0 items-center rounded-md hover:bg-control-hover has-data-[popup-open]:bg-control-hover">
       <WorkspaceActionMenu
         label={label}
         groups={groups}
