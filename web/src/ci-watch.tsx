@@ -25,7 +25,7 @@ export function CIWatch({ pull, children }: { pull: Pull; children?: ReactNode }
   }
   const labels = {
     watching: "Watching CI",
-    repairing: `Fixing CI · Attempt ${watch?.attempts ?? 0}`,
+    repairing: `Fixing CI (attempt ${watch?.attempts ?? 0})`,
     passed: "CI passed",
     attention: "CI needs attention",
     stopped: "",
@@ -68,7 +68,6 @@ export function CIWatch({ pull, children }: { pull: Pull; children?: ReactNode }
           {active ? "Stop watching" : "Watch and fix CI"}
         </Button>
       )}
-      {watch?.reason !== undefined && <p className="basis-full wrap-anywhere">{watch.reason}</p>}
     </div>
   );
 }

@@ -43,7 +43,6 @@ export function useNotifications(authenticated: boolean, sound: boolean, onExpir
       notificationTitle(event.Kind) + (ci && number !== undefined ? ` on PR #${number}` : "");
     if (ci && document.visibilityState === "visible") {
       toast(title, {
-        description: event.Payload?.reason ?? event.title,
         action: {
           label: "Open chat",
           onClick: () => {

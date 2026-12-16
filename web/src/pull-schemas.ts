@@ -34,7 +34,6 @@ export const pullSchema = z.object({
       revision: z.string(),
       state: z.enum(["watching", "repairing", "passed", "attention", "stopped"]),
       attempts: z.number().int(),
-      reason: z.string().optional(),
     })
     .optional(),
   authorAvatar: z.string().optional(),

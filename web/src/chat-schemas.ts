@@ -47,7 +47,7 @@ export const chatSchema = z.object({
 });
 export type Chat = z.infer<typeof chatSchema>;
 const completionSchema = z.object({
-  Payload: z.object({ url: z.string().optional(), reason: z.string().optional() }).optional(),
+  Payload: z.object({ url: z.string().optional() }).optional(),
   ChatID: z.string(),
   Sequence: z.number().int().nonnegative(),
   Kind: z
