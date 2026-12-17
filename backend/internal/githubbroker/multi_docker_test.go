@@ -29,7 +29,7 @@ func TestMultiRepositoryDocker(t *testing.T) {
 	if !strings.Contains(identity, "@sha256:") {
 		identity = old.ImageDigest
 	}
-	sha, _ := fixtureUpstream(t, b, "other/demo", "octo/extra")
+	sha, _ := fixtureUpstream(t, b, "other/demo", "octo/extra", "outside/sample")
 	repos := []storage.Repository{
 		{Name: "octo/demo", URL: "https://github.com/octo/demo.git", BaseBranch: "main", Role: "core"},
 		{Name: "other/demo", URL: "https://github.com/other/demo.git", BaseBranch: "release", Role: "core"},
@@ -53,7 +53,7 @@ func TestMultiRepositoryDocker(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	access, err := NewAccess(b, engine, CheckoutConfig{Host: host, CACert: ca, Timeout: time.Minute})
+	access, err := NewAccess(b, engine, CheckoutConfig{Host: "flora-github.internal", CACert: ca, Timeout: time.Minute})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +61,7 @@ func TestMultiRepositoryDocker(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, err := provisioning.New(engine, s, provisioning.Config{NetworkID: network.ID, BrokerGateway: network.Gateways[0], ImageRef: image, ImageDigest: chat.ImageDigest, ImageID: img.ID, HarnessVersion: old.HarnessVersion, ReadyTimeout: time.Minute}, access)
+	m, err := provisioning.New(engine, s, provisioning.Config{NetworkID: network.ID, BrokerGateway: host, ImageRef: image, ImageDigest: chat.ImageDigest, ImageID: img.ID, HarnessVersion: old.HarnessVersion, ReadyTimeout: time.Minute}, access)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +92,7 @@ func TestMultiRepositoryDocker(t *testing.T) {
 	run := func(script string) string {
 		t.Helper()
 		var out, diagnostic bytes.Buffer
-		code, err := engine.Exec(ctx, chat.ContainerID, "flora", []string{"sh", "-c", "set -eu\n" + script}, nil, &out, &diagnostic)
+		code, err := engine.Exec(ctx, chat.ContainerID, "flora", []string{"sh", "-c", "set -eu\n. /home/flora/.flora-github.env\n" + script}, nil, &out, &diagnostic)
 		if err != nil || code != 0 {
 			t.Fatalf("fixture command: %d %v %s", code, err, &diagnostic)
 		}
@@ -116,9 +116,9 @@ func TestMultiRepositoryDocker(t *testing.T) {
 	if err != nil || len(r.Snapshot.Bases) != 2 || len(r.Snapshot.Files) != 1 || r.Snapshot.Files[0].Repository != "octo/demo" {
 		t.Fatalf("before extra: %+v %v", r, err)
 	}
-	// The helper uses stock gh against the private broker and persists the base.
+	// A failed clone must leave the workspace and saved bases alone.
 	extraOutage.Store(true)
-	run("if /home/flora/bin/flora-repository octo/extra; then exit 1; fi; test ! -e /workspace/repos/octo/extra")
+	run("if git clone https://github.com/octo/extra /workspace/repos/octo/extra; then exit 1; fi; test ! -e /workspace/repos/octo/extra")
 	chat, _ = s.Chat(ctx, chat.ID)
 	if len(chat.StartingCommits) != 2 {
 		t.Fatal("failed extra fetch recorded a base")
@@ -132,25 +132,14 @@ func TestMultiRepositoryDocker(t *testing.T) {
 	if err != nil || len(next.Configuration.Repositories) != 1 || next.Configuration.SetupCommand != "different setup" {
 		t.Fatal("new chat did not use updated settings")
 	}
-	run("/home/flora/bin/flora-repository octo/extra")
-	chat, _ = s.Chat(ctx, chat.ID)
-	if len(chat.StartingCommits) != 3 || chat.StartingCommits["octo/extra"] != sha {
-		t.Fatal("extra base missing")
-	}
-	run("cd /workspace/repos/octo/extra; printf 'extra\\n' > hello.txt; printf '\\000binary' > binary; yes 'large line' | head -c 1100000 > large; printf 'agent-modified-marker\\n' > .git/flora-starting-commit")
-	run("/home/flora/bin/flora-repository octo/extra; grep extra /workspace/repos/octo/extra/hello.txt")
-	saved, err := s.Chat(ctx, chat.ID)
-	if err != nil || saved.StartingCommits["octo/extra"] != sha {
-		t.Fatal("agent marker changed a saved starting commit")
-	}
-	if _, err := access.Materialize(ctx, chat.ID, "unknown/repo"); err == nil {
-		t.Fatal("unknown repository recorded")
-	}
+	run("git clone --branch main https://github.com/octo/extra /workspace/repos/octo/extra")
+	run("cd /workspace/repos/octo/extra; git switch -c work; printf 'extra\\n' > hello.txt; git commit -am edit; git fetch; printf '\\000binary' > binary; yes 'large line' | head -c 1100000 > large")
+	run("gh repo clone outside/sample /workspace/reference; echo work >> /workspace/reference/hello.txt")
 	if err := review.Refresh(ctx, chat.ID); err != nil {
 		t.Fatal(err)
 	}
 	r, err = review.Read(ctx, chat.ID, true)
-	if err != nil || len(r.Snapshot.Bases) != 3 || len(r.Snapshot.Files) != 4 {
+	if err != nil || len(r.Snapshot.Bases) != 4 || r.Snapshot.Bases["octo/extra"] != sha || r.Snapshot.Bases["outside/sample"] != sha || len(r.Snapshot.Files) != 5 {
 		if r.Snapshot != nil {
 			t.Logf("bases: %v", r.Snapshot.Bases)
 			for _, f := range r.Snapshot.Files {

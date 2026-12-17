@@ -144,20 +144,30 @@ func (s *Service) capture(ctx context.Context, c storage.Chat) (*Snapshot, error
 	defer cancel()
 	combined := &Snapshot{CapturedAt: time.Now().UTC().Format(time.RFC3339Nano), Bases: map[string]string{}, Files: []File{}}
 	bytes := 0
-	for _, r := range c.Configuration.Repositories {
+	if err := s.discoverClones(ctx, c); err != nil {
+		return nil, err
+	}
+	repos, err := s.Store.WorkspaceRepositories(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range repos {
 		if ctx.Err() != nil {
 			return nil, errCapture
 		}
-		base := c.StartingCommits[r.Name]
+		base := r.Base
 		if base == "" && r.Role == "extra" {
 			continue
 		}
 		if !hash.MatchString(base) {
 			return nil, errCapture
 		}
-		snap, err := s.captureRepository(ctx, c, r, base)
+		snap, err := s.captureRepository(ctx, c, r, cloneExclusions(r, repos))
 		if err != nil {
 			return nil, err
+		}
+		if snap == nil {
+			continue
 		}
 		combined.Bases[r.Name] = base
 		if len(combined.Files)+len(snap.Files) > 10000 {
@@ -171,8 +181,8 @@ func (s *Service) capture(ctx context.Context, c storage.Chat) (*Snapshot, error
 		}
 		combined.Files = append(combined.Files, snap.Files...)
 	}
-	if len(c.Configuration.Repositories) == 1 {
-		combined.Base = c.StartingCommits[c.Configuration.Repositories[0].Name]
+	if len(combined.Bases) == 1 {
+		combined.Base = combined.Bases[repos[0].Name]
 	}
 	digest := sha256.New()
 	budget := &budgetWriter{w: digest, remaining: snapshotLimit - 4096}
@@ -189,12 +199,9 @@ func (s *Service) capture(ctx context.Context, c storage.Chat) (*Snapshot, error
 	return combined, nil
 }
 
-func (s *Service) captureRepository(ctx context.Context, c storage.Chat, r storage.Repository, base string) (*Snapshot, error) {
+func (s *Service) captureRepository(ctx context.Context, c storage.Chat, r storage.WorkspaceRepository, exclusions string) (*Snapshot, error) {
 	command := func(script string) ([]byte, error) {
-		if storage.RepositoryPath(c.Configuration, r) == "/workspace" {
-			return s.command(ctx, c, script)
-		}
-		return s.command(ctx, c, "cd "+quote(storage.RepositoryPath(c.Configuration, r))+"\n"+script)
+		return s.command(ctx, c, checkoutScript(r)+script)
 	}
 	// Git uses the index timestamp to detect same-size edits made immediately
 	// after checkout. A newer copy could incorrectly treat those files as clean.
@@ -204,17 +211,20 @@ cp -p -- "$(git rev-parse --git-path index)" "$idx"
 export GIT_INDEX_FILE="$idx"
 git ls-files -z | git update-index --no-assume-unchanged -z --stdin
 git ls-files -z | git update-index --no-skip-worktree -z --stdin
-git -c core.fsmonitor=false add -A -- .
+` + exclusions + `GIT_LITERAL_PATHSPECS=0 git -c core.fsmonitor=false add -A -- . "$@"
 git write-tree
 `)
 	if err != nil {
 		return nil, err
 	}
 	tree := strings.TrimSpace(string(out))
+	if tree == "" && r.Role == "extra" {
+		return nil, nil
+	}
 	if !hash.MatchString(tree) {
 		return nil, errCapture
 	}
-	args := "GIT_ATTR_SOURCE=" + quote(tree) + " git -c core.quotePath=true diff --no-ext-diff --no-textconv --no-color --no-relative --line-prefix= --find-renames " + quote(base) + " " + quote(tree)
+	args := "GIT_ATTR_SOURCE=" + quote(tree) + " git -c core.quotePath=true diff --no-ext-diff --no-textconv --no-color --no-relative --line-prefix= --find-renames " + quote(r.Base) + " " + quote(tree)
 	raw, err := command(args + " --raw -z --\n")
 	if err != nil {
 		return nil, err
