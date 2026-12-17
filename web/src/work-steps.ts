@@ -4,7 +4,6 @@ const fileTools = new Set(["read", "glob", "grep", "list"]);
 
 const internalPlumbingPrefixes = [
   "/home/flora/.flora-",
-  "/usr/local/bin/flora",
   "/home/flora/.config/gh",
   "/var/lib/flora-checkout.ready",
 ];

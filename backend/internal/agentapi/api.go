@@ -2,11 +2,6 @@
 package agentapi
 
 import (
-	"context"
-	"encoding/json"
-	"errors"
-	"io"
-	"log/slog"
 	"net/http"
 	"strings"
 	"time"
@@ -16,14 +11,9 @@ import (
 
 const Host = "flora.internal"
 
-type API struct {
-	store       *storage.Store
-	materialize func(context.Context, string, string) (string, error)
-}
+type API struct{ store *storage.Store }
 
-func New(store *storage.Store, materialize func(context.Context, string, string) (string, error)) *API {
-	return &API{store: store, materialize: materialize}
-}
+func New(store *storage.Store) *API { return &API{store: store} }
 
 func (b *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	credential, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
@@ -45,39 +35,5 @@ func (b *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		b.readChat(w, r, chatID, credential)
 		return
 	}
-	if path == "/repositories" {
-		if r.Method != http.MethodPost {
-			w.WriteHeader(http.StatusMethodNotAllowed)
-			return
-		}
-		var in struct {
-			Repository string `json:"repository"`
-		}
-		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1024))
-		if err != nil || json.Unmarshal(body, &in) != nil || in.Repository == "" {
-			http.Error(w, "Provide a repository as OWNER/REPO.", http.StatusBadRequest)
-			return
-		}
-		if b.materialize == nil {
-			http.Error(w, "repository fetching unavailable", http.StatusServiceUnavailable)
-			return
-		}
-		p, err := b.materialize(r.Context(), chatID, in.Repository)
-		if err != nil {
-			if errors.Is(err, storage.ErrInvalid) {
-				http.Error(w, "This chat has no matching repository.", http.StatusBadRequest)
-			} else {
-				// Do not log raw executor/storage errors or request input: either
-				// may contain credentials or host paths.
-				slog.Warn("Repository materialization unavailable; check storage, Docker, repository and token permissions", "chat", chatID)
-				http.Error(w, "Repository fetch unavailable. Check storage, Docker, repository and token permissions, then retry.", http.StatusServiceUnavailable)
-			}
-			return
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]string{"path": p})
-		return
-	}
-
 	http.NotFound(w, r)
 }

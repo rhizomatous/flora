@@ -221,7 +221,7 @@ func TestDeploymentEngine(t *testing.T) {
 		time.Sleep(200 * time.Millisecond)
 	}
 	for script, want := range map[string]string{
-		"flora repository fetch octo/demo":     "/workspace",
+		"flora --help | grep -o 'flora chat read'": "flora chat read",
 		"id -u":                                fmt.Sprint(d.AgentUID),
 		"gh api repos/octo/demo --jq .private": "true",
 		"curl --silent --show-error --cacert /home/flora/.flora-github-ca.pem --output /dev/null --write-out '%{http_code}' https://flora-github.internal/": "401",

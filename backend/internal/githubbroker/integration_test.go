@@ -116,6 +116,10 @@ func fixtureUpstream(t *testing.T, broker *Broker, additional ...string) (string
 			mutations.Add(1)
 			io.WriteString(w, `{"data":{"createPullRequest":{"pullRequest":{"id":"pr-1","number":1,"isDraft":true,"url":"https://host.docker.internal/octo/demo/pull/1"}}}}`)
 		case strings.Contains(body.Query, "repository"):
+			if string(body.Variables["owner"]) == `"outside"` {
+				io.WriteString(w, `{"data":{"repository":{"id":"repo-2","name":"sample","nameWithOwner":"outside/sample","owner":{"login":"outside"},"defaultBranchRef":{"name":"main"},"url":"https://flora-github.internal/outside/sample"}}}`)
+				return
+			}
 			io.WriteString(w, `{"data":{"repository":{"id":"repo-1","name":"demo","nameWithOwner":"octo/demo","owner":{"login":"octo"},"isPrivate":true,"viewerPermission":"ADMIN","defaultBranchRef":{"name":"main"},"parent":null,"url":"https://host.docker.internal/octo/demo","pullRequests":{"nodes":[]}}}}`)
 		default:
 			io.WriteString(w, `{"data":{"viewer":{"login":"flora"}}}`)
@@ -183,7 +187,7 @@ exec socat TCP-LISTEN:443,fork TCP:host.docker.internal:`+port)
 	if err != nil {
 		t.Fatal(err)
 	}
-	cert := &x509.Certificate{SerialNumber: big.NewInt(time.Now().UnixNano()), Subject: pkix.Name{CommonName: host}, DNSNames: []string{"flora.internal"}, IPAddresses: []net.IP{net.ParseIP(host)}, NotBefore: time.Now().Add(-time.Minute), NotAfter: time.Now().Add(time.Hour), KeyUsage: x509.KeyUsageDigitalSignature | x509.KeyUsageCertSign, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, IsCA: true, BasicConstraintsValid: true}
+	cert := &x509.Certificate{SerialNumber: big.NewInt(time.Now().UnixNano()), Subject: pkix.Name{CommonName: host}, DNSNames: []string{"flora-github.internal", "flora.internal"}, IPAddresses: []net.IP{net.ParseIP(host)}, NotBefore: time.Now().Add(-time.Minute), NotAfter: time.Now().Add(time.Hour), KeyUsage: x509.KeyUsageDigitalSignature | x509.KeyUsageCertSign, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, IsCA: true, BasicConstraintsValid: true}
 	der, err := x509.CreateCertificate(rand.Reader, cert, cert, &key.PublicKey, key)
 	if err != nil {
 		t.Fatal(err)

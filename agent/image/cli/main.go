@@ -5,7 +5,6 @@ import (
 	"bytes"
 	"crypto/tls"
 	"crypto/x509"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -18,10 +17,9 @@ import (
 )
 
 const usage = `Usage:
-  flora repository fetch OWNER/REPO
   flora chat read CHAT_ID [--before CURSOR]
 
-Fetch prints the checkout path. Read prints a JSON page of referenced chat messages.`
+Prints a JSON page of referenced chat messages.`
 
 func main() {
 	if err := run(os.Args[1:], os.Stdout, "/home/flora"); err != nil {
@@ -60,48 +58,24 @@ func run(args []string, out io.Writer, home string) error {
 	return execute(client, req, out)
 }
 
-var (
-	chatID     = regexp.MustCompile("^[a-zA-Z0-9_-]+$")
-	repository = regexp.MustCompile("^[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+$")
-)
+var chatID = regexp.MustCompile("^[a-zA-Z0-9_-]+$")
 
 func request(args []string) (*http.Request, error) {
-	const origin = "https://flora.internal"
-	invalid := errors.New(usage)
-	if len(args) < 3 {
-		return nil, invalid
+	if len(args) < 3 || args[0] != "chat" || args[1] != "read" || !chatID.MatchString(args[2]) {
+		return nil, errors.New(usage)
 	}
-	switch {
-	case args[0] == "repository" && args[1] == "fetch" && len(args) == 3:
-		if !repository.MatchString(args[2]) {
-			return nil, invalid
+	path := "https://flora.internal/chats/" + args[2]
+	if len(args) != 3 {
+		if len(args) != 5 || args[3] != "--before" {
+			return nil, errors.New(usage)
 		}
-		data, err := json.Marshal(map[string]string{"repository": args[2]})
-		if err != nil {
-			return nil, err
+		n, err := strconv.ParseInt(args[4], 10, 64)
+		if err != nil || n <= 0 {
+			return nil, errors.New("--before requires a positive message cursor")
 		}
-		req, err := http.NewRequest(http.MethodPost, origin+"/repositories", bytes.NewReader(data))
-		if err != nil {
-			return nil, err
-		}
-		req.Header.Set("Content-Type", "application/json")
-		return req, nil
-	case args[0] == "chat" && args[1] == "read" && chatID.MatchString(args[2]):
-		path := "/chats/" + args[2]
-		if len(args) != 3 {
-			if len(args) != 5 || args[3] != "--before" {
-				return nil, invalid
-			}
-			n, err := strconv.ParseInt(args[4], 10, 64)
-			if err != nil || n <= 0 {
-				return nil, errors.New("--before requires a positive message cursor")
-			}
-			path += "?before=" + strconv.FormatInt(n, 10)
-		}
-		return http.NewRequest(http.MethodGet, origin+path, nil)
-	default:
-		return nil, invalid
+		path += "?before=" + strconv.FormatInt(n, 10)
 	}
+	return http.NewRequest(http.MethodGet, path, nil)
 }
 
 func execute(client *http.Client, req *http.Request, out io.Writer) error {
@@ -114,14 +88,6 @@ func execute(client *http.Client, req *http.Request, out io.Writer) error {
 		message, _ := io.ReadAll(io.LimitReader(resp.Body, 1024))
 		return fmt.Errorf("Flora returned %s: %s", resp.Status, bytes.TrimSpace(message))
 	}
-	if req.URL.Path == "/repositories" {
-		var result struct{ Path string }
-		if err := json.NewDecoder(resp.Body).Decode(&result); err != nil || result.Path == "" {
-			return errors.New("Flora returned an invalid checkout path")
-		}
-		_, err = fmt.Fprintln(out, result.Path)
-	} else {
-		_, err = io.Copy(out, resp.Body)
-	}
+	_, err = io.Copy(out, resp.Body)
 	return err
 }

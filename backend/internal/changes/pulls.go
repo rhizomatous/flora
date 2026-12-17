@@ -126,7 +126,7 @@ func githubRepository(raw string) string {
 		}
 	}
 	u, err := url.Parse(raw)
-	if err != nil || !strings.EqualFold(u.Hostname(), "github.com") || (u.Scheme != "https" && u.Scheme != "ssh") || u.RawQuery != "" || u.Fragment != "" {
+	if err != nil || (!strings.EqualFold(u.Hostname(), "github.com") && u.Hostname() != "flora-github.internal") || (u.Scheme != "https" && u.Scheme != "ssh") || u.RawQuery != "" || u.Fragment != "" {
 		return ""
 	}
 	if port := u.Port(); port != "" && !((u.Scheme == "https" && port == "443") || (u.Scheme == "ssh" && port == "22")) {
@@ -209,8 +209,12 @@ func (s *Service) observeBranches(ctx context.Context, c storage.Chat, state *Pu
 	for i, b := range state.Branches {
 		seen[b.key()] = i
 	}
-	for _, r := range c.Configuration.Repositories {
-		base := c.StartingCommits[r.Name]
+	repos, err := s.Store.WorkspaceRepositories(ctx, c)
+	if err != nil {
+		return true
+	}
+	for _, r := range repos {
+		base := r.Base
 		if base == "" && r.Role == "extra" {
 			continue
 		}
@@ -219,7 +223,7 @@ func (s *Service) observeBranches(ctx context.Context, c storage.Chat, state *Pu
 			continue
 		}
 		// NUL separators preserve spaces and shell punctuation in branch names.
-		out, err := s.command(ctx, c, "cd "+quote(storage.RepositoryPath(c.Configuration, r))+`
+		out, err := s.command(ctx, c, checkoutScript(r)+`
 git for-each-ref --format='%(refname:short)%00%(objectname)%00%(upstream:remotename)%00%(push:remotename)%00' refs/heads/
 `)
 		if err != nil {
@@ -239,7 +243,7 @@ git for-each-ref --format='%(refname:short)%00%(objectname)%00%(upstream:remoten
 			if remote == "" || remote == "." {
 				remote = "origin"
 			}
-			out, err = s.command(ctx, c, "cd "+quote(storage.RepositoryPath(c.Configuration, r))+"\ngit remote get-url --push -- "+quote(remote)+"\n")
+			out, err = s.command(ctx, c, checkoutScript(r)+"git remote get-url --push -- "+quote(remote)+"\n")
 			if err != nil {
 				failed = true
 				continue

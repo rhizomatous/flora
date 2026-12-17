@@ -5,6 +5,7 @@ package githubbroker
 import (
 	"errors"
 	"io"
+	"io/fs"
 	"log"
 	"log/slog"
 	"net/http"
@@ -31,7 +32,7 @@ func New(store *storage.Store) *Broker {
 	return &Broker{store: store, transport: transport, connection: githubapp.New(store)}
 }
 
-var gitPath = regexp.MustCompile(`^/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\.git/(info/refs|git-upload-pack|git-receive-pack)$`)
+var gitPath = regexp.MustCompile("^/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/(info/refs|git-upload-pack|git-receive-pack)$")
 
 func (b *Broker) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	credential := ""
@@ -64,10 +65,16 @@ func (b *Broker) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	gitRoute := gitPath.FindStringSubmatch(path)
 	origin := "https://api.github.com"
 	git := false
 	switch {
-	case gitPath.MatchString(path) && path == escaped:
+	case path == escaped && gitRoute != nil && fs.ValidPath(gitRoute[1]) && !strings.HasPrefix(path, "/api/v3/"):
+		// Git accepts HTTPS clone URLs with or without the .git suffix.
+		if !strings.HasSuffix(gitRoute[1], ".git") {
+			path = "/" + gitRoute[1] + ".git/" + gitRoute[2]
+			escaped = path
+		}
 		origin, git = "https://github.com", true
 	case path == "/api/graphql" && escaped == path:
 		path, escaped = "/graphql", "/graphql"
@@ -136,6 +143,14 @@ func (b *Broker) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			resp.ContentLength = -1
 			resp.Body = &noTrailerBody{ReadCloser: newRedactedBody(resp.Body, secrets), response: resp}
 			if r.Method == http.MethodPost {
+				if git && resp.StatusCode == http.StatusOK && strings.HasSuffix(path, "/git-upload-pack") {
+					// The client still has to receive the pack and check out the files.
+					// Never wait on Docker here or treat this request as a completed clone.
+					repo := strings.TrimSuffix(strings.TrimPrefix(path, "/"), ".git/git-upload-pack")
+					if err := b.store.ObserveFetch(r.Context(), chatID, repo); err != nil {
+						slog.Warn("Could not record Git fetch", "chat", chatID, "error", err)
+					}
+				}
 				if branch != "" && resp.StatusCode == 200 {
 					repo := strings.ToLower(strings.TrimSuffix(strings.TrimPrefix(path, "/"), ".git/git-receive-pack"))
 					if err := b.store.RecordCIPush(r.Context(), chatID, repo, branch, head); err != nil {

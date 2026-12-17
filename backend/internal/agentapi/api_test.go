@@ -35,7 +35,7 @@ func fixture(t *testing.T) (*storage.Store, storage.Chat, *API) {
 	if err := s.ReplaceMachineCapabilities(ctx, chat.ID, "github-"+fixtureCapability, fixtureCapability, time.Now().Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
-	return s, chat, New(s, nil)
+	return s, chat, New(s)
 }
 
 func request(b *API, method, path, body, credential string) *httptest.ResponseRecorder {
@@ -44,4 +44,13 @@ func request(b *API, method, path, body, credential string) *httptest.ResponseRe
 	w := httptest.NewRecorder()
 	b.ServeHTTP(w, r)
 	return w
+}
+
+func TestChatReadRequiresFloraCredential(t *testing.T) {
+	_, _, b := fixture(t)
+	for _, token := range []string{"", "invalid", "github-" + fixtureCapability} {
+		if w := request(b, "GET", "/chats/source", "", token); w.Code != 401 {
+			t.Fatalf("accepted wrong credential: %d", w.Code)
+		}
+	}
 }

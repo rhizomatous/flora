@@ -260,49 +260,6 @@ func (a *Access) checkoutOne(ctx context.Context, chat storage.Chat, r storage.R
 	return nil
 }
 
-// Materialize fetches a configured repository using the chat's frozen settings.
-// This helper records review bases; ordinary git/gh access remains token-wide.
-func (a *Access) Materialize(ctx context.Context, chatID, name string) (string, error) {
-	ctx, cancel := context.WithTimeout(ctx, a.cfg.Timeout)
-	defer cancel()
-	unlock, err := a.lockChat(ctx, chatID)
-	if err != nil {
-		return "", err
-	}
-	defer unlock()
-	chat, err := a.store.Chat(ctx, chatID)
-	if err != nil {
-		return "", err
-	}
-	paths, err := a.store.Paths(ctx, chatID)
-	if err != nil {
-		return "", err
-	}
-	info, err := os.Stat(paths.Workspace)
-	if err != nil {
-		return "", err
-	}
-	user, err := workspaceUser(info)
-	if err != nil {
-		return "", err
-	}
-	for _, r := range chat.Configuration.Repositories {
-		if !strings.EqualFold(r.Name, name) {
-			continue
-		}
-		err := a.checkoutOne(ctx, chat, r, func(script string) (string, error) {
-			var out tailBuffer
-			code, err := a.engine.Exec(ctx, chat.ContainerID, user, []string{"sh", "-s"}, strings.NewReader(script), &out, io.Discard)
-			if err != nil || code != 0 {
-				return "", errors.New("repository fetch failed; check repository, branch, Docker and token permissions, then retry")
-			}
-			return strings.TrimSpace(string(out.data)), nil
-		})
-		return storage.RepositoryPath(chat.Configuration, r), err
-	}
-	return "", storage.ErrInvalid
-}
-
 func workspaceUser(info os.FileInfo) (string, error) {
 	stat, ok := info.Sys().(*syscall.Stat_t)
 	if !ok || stat.Uid == 0 {

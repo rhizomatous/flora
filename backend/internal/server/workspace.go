@@ -36,12 +36,17 @@ func (a *api) workspaceRoutes(mux *http.ServeMux) {
 		}
 		// Repository identity and checkout location always come from the saved chat.
 		// The request can choose a repository, never a host or container root.
-		if !r.URL.Query().Has("repository") {
-			jsonResponse(w, 200, map[string]any{"repositories": c.Configuration.Repositories})
+		repos, err := a.settings.Store.WorkspaceRepositories(r.Context(), c)
+		if err != nil {
+			chatError(w, err)
 			return
 		}
-		var selected *storage.Repository
-		for _, repo := range c.Configuration.Repositories {
+		if !r.URL.Query().Has("repository") {
+			jsonResponse(w, 200, map[string]any{"repositories": repos})
+			return
+		}
+		var selected *storage.WorkspaceRepository
+		for _, repo := range repos {
 			if repo.Name == r.URL.Query().Get("repository") {
 				selected = &repo
 				break
@@ -62,7 +67,7 @@ func (a *api) workspaceRoutes(mux *http.ServeMux) {
 			return
 		}
 		defer root.Close()
-		relative := strings.TrimPrefix(storage.RepositoryPath(c.Configuration, *selected), "/workspace")
+		relative := strings.TrimPrefix(selected.CheckoutPath, "/workspace")
 		if relative != "" {
 			repo, err := root.OpenRoot(strings.TrimPrefix(relative, "/"))
 			if err != nil {

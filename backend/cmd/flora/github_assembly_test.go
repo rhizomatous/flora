@@ -17,9 +17,8 @@ import (
 )
 
 type assemblyExecutor struct {
-	mu           sync.Mutex
-	credential   string
-	fetchedExtra bool
+	mu         sync.Mutex
+	credential string
 }
 
 func (e *assemblyExecutor) Exec(_ context.Context, id, _ string, _ []string, in io.Reader, out, _ io.Writer) (int, error) {
@@ -34,15 +33,12 @@ func (e *assemblyExecutor) Exec(_ context.Context, id, _ string, _ []string, in 
 		if id != "fixture-container" {
 			return 1, nil
 		}
-		if strings.Contains(script, "owner/extra") {
-			e.fetchedExtra = true
-		}
 		_, _ = io.WriteString(out, strings.Repeat("b", 40))
 	}
 	return 0, nil
 }
 
-func TestPrivateAPIProductionAssemblyMaterializesExtra(t *testing.T) {
+func TestPrivateAPIProductionAssemblyReadsReferencedChat(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	store, err := storage.Open(ctx, t.TempDir())
@@ -52,7 +48,6 @@ func TestPrivateAPIProductionAssemblyMaterializesExtra(t *testing.T) {
 	defer store.Close()
 	project, err := store.CreateProject(ctx, "fixture", storage.Configuration{Repositories: []storage.Repository{
 		{Name: "owner/core", URL: "https://github.com/owner/core.git", BaseBranch: "main", Role: "core"},
-		{Name: "owner/extra", URL: "https://github.com/owner/extra.git", BaseBranch: "next", Role: "extra"},
 	}})
 	if err != nil {
 		t.Fatal(err)
@@ -96,7 +91,7 @@ func TestPrivateAPIProductionAssemblyMaterializesExtra(t *testing.T) {
 		server, host, path string
 		want               int
 	}{
-		{"flora.internal", brokerName, "/repositories", 421},
+		{"flora.internal", brokerName, "/chats/source", 421},
 		{brokerName, brokerName, "/api/v3/user", 401},
 		{"flora.internal", "flora.internal", "/api/v3/user", 404},
 	} {
@@ -112,8 +107,18 @@ func TestPrivateAPIProductionAssemblyMaterializesExtra(t *testing.T) {
 			t.Fatalf("%s as %s: %d", tc.server, tc.host, resp.StatusCode)
 		}
 	}
-	req, _ := http.NewRequestWithContext(ctx, "POST", "https://flora.internal/repositories", strings.NewReader(`{"repository":"owner/extra"}`))
-
+	source, err := store.CreateChat(ctx, project.ID, "Source", chat.ImageDigest, chat.HarnessVersion)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.AcceptMessageWithContext(ctx, source.ID, "source", "Referenced message", nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	refs := []storage.ContextReference{{Kind: "chat", Label: source.Title, ChatID: source.ID}}
+	if _, err := store.AcceptMessageWithContext(ctx, chat.ID, "read", "Review", nil, refs); err != nil {
+		t.Fatal(err)
+	}
+	req, _ := http.NewRequestWithContext(ctx, "GET", "https://flora.internal/chats/"+source.PublicID, nil)
 	req.Header.Set("Authorization", "Bearer "+credential)
 	response, err := client.Do(req)
 	if err != nil {
@@ -121,16 +126,7 @@ func TestPrivateAPIProductionAssemblyMaterializesExtra(t *testing.T) {
 	}
 	defer response.Body.Close()
 	body, _ := io.ReadAll(response.Body)
-	if response.StatusCode != 200 || !strings.Contains(string(body), "/workspace/repos/owner/extra") {
-		t.Fatalf("materialize: %d %s", response.StatusCode, body)
-	}
-	saved, err := store.Chat(ctx, chat.ID)
-	if err != nil || len(saved.StartingCommits) != 2 || saved.StartingCommits["owner/extra"] != strings.Repeat("b", 40) {
-		t.Fatalf("extra base: %+v %v", saved.StartingCommits, err)
-	}
-	engine.mu.Lock()
-	defer engine.mu.Unlock()
-	if !engine.fetchedExtra {
-		t.Fatal("Flora API did not execute checkout callback")
+	if response.StatusCode != 200 || !strings.Contains(string(body), "Referenced message") {
+		t.Fatalf("chat read: %d %s", response.StatusCode, body)
 	}
 }

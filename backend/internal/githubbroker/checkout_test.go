@@ -188,7 +188,7 @@ func TestCheckoutUsesSavedAuthorAfterSettingsChange(t *testing.T) {
 	}
 }
 
-func TestCheckoutCoreCountsAndExtraMaterialization(t *testing.T) {
+func TestCheckoutOnlyClonesCoreRepositories(t *testing.T) {
 	s, fixtureChat, _ := fixture(t)
 	ctx := context.Background()
 	var scripts []string
@@ -239,21 +239,7 @@ func TestCheckoutCoreCountsAndExtraMaterialization(t *testing.T) {
 					t.Fatal("extra cloned eagerly")
 				}
 			}
-			if _, err := a.Materialize(ctx, chat.ID, "octo/extra"); err != nil {
-				t.Fatal(err)
-			}
-			for _, script := range scripts {
-				if strings.Contains(script, "clone --single-branch") && (!strings.Contains(script, "checkout -b "+quote("flora/"+chat.PublicID)) || strings.Contains(script, chat.ID)) {
-					t.Fatal("core and extra branches must use the public chat reference", script)
-				}
-			}
-			saved, _ = s.Chat(ctx, chat.ID)
-			if len(saved.StartingCommits) != count+1 {
-				t.Fatal("extra base not recorded")
-			}
-			if _, err := a.Materialize(ctx, chat.ID, "other/repo"); err == nil {
-				t.Fatal("unknown repository materialized")
-			}
+
 		})
 	}
 }
