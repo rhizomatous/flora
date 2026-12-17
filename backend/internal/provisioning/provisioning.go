@@ -13,12 +13,14 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"syscall"
 	"time"
 
+	"github.com/rhizomatous/flora/backend/internal/agentapi"
 	"github.com/rhizomatous/flora/backend/internal/agentfiles"
 	"github.com/rhizomatous/flora/backend/internal/docker"
 	"github.com/rhizomatous/flora/backend/internal/preparation"
@@ -575,7 +577,7 @@ func (m *Manager) validateOwned(info docker.ContainerInfo, chat storage.Chat, pa
 			return errors.New("provisioning: container network identity changed; refusing access")
 		}
 	}
-	if len(info.HostConfig.ExtraHosts) != 1 || info.HostConfig.ExtraHosts[0] != "flora-github.internal:"+m.cfg.BrokerGateway {
+	if !slices.Equal(info.HostConfig.ExtraHosts, m.brokerHosts()) {
 		return errors.New("provisioning: container broker host mapping changed; refusing access")
 	}
 	return nil
@@ -672,7 +674,7 @@ func (m *Manager) containerSpec(chat storage.Chat, paths storage.Paths, imageID,
 }
 
 func (m *Manager) brokerHosts() []string {
-	return []string{"flora-github.internal:" + m.cfg.BrokerGateway}
+	return []string{"flora-github.internal:" + m.cfg.BrokerGateway, agentapi.Host + ":" + m.cfg.BrokerGateway}
 }
 
 // awaitReady polls until the runtime answers authenticated health checks, the

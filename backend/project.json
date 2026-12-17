@@ -27,7 +27,7 @@
           "target": "build"
         }
       ],
-      "command": "go -C backend test -race -count=1 ./internal/storage ./internal/settings ./internal/auth ./internal/server ./internal/provisioning ./internal/chat ./internal/changes ./internal/githubbroker"
+      "command": "go -C backend test -race -count=1 ./internal/storage ./internal/settings ./internal/auth ./internal/server ./internal/provisioning ./internal/chat ./internal/changes ./internal/agentapi ./internal/githubbroker"
     },
     "binary": {
       "inputs": [

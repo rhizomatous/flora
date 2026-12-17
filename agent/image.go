@@ -11,7 +11,7 @@ import (
 
 // Keep the build context independent of the server's working directory.
 //
-//go:embed builder/Dockerfile image/Dockerfile image/entrypoint.sh image/instructions.txt image/opencode.json image/flora/bashrc image/flora/install.sh image/flora/devcontainer-feature.json
+//go:embed builder/Dockerfile image/Dockerfile image/cli/main.go image/entrypoint.sh image/instructions.txt image/opencode.json image/flora/bashrc image/flora/install.sh image/flora/devcontainer-feature.json
 var files embed.FS
 
 func BuildContext() (io.Reader, error)   { return contextArchive("image") }

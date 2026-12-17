@@ -9,7 +9,7 @@ import (
 )
 
 func TestCheckoutLocksOnlyItsOwnChat(t *testing.T) {
-	s, first, b := fixture(t)
+	s, first, _ := fixture(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	second, err := s.CreateChat(ctx, first.ProjectID, "independent", first.ImageDigest, first.HarnessVersion)
@@ -25,7 +25,7 @@ func TestCheckoutLocksOnlyItsOwnChat(t *testing.T) {
 	entered, release := make(chan struct{}), make(chan struct{})
 	defer close(release)
 	ready := false
-	a, err := NewAccess(b, execFunc(func(ctx context.Context, id, user string, _ []string, in io.Reader, out, _ io.Writer) (int, error) {
+	a, err := NewAccess(s, execFunc(func(ctx context.Context, id, user string, _ []string, in io.Reader, out, _ io.Writer) (int, error) {
 		raw, _ := io.ReadAll(in)
 		script := string(raw)
 		if id == "first" && strings.Contains(script, "oauth_token:") {

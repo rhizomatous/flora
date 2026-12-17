@@ -17,8 +17,8 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// Values includes host credentials and the current revocable git/gh capability.
-// Read only the known private file, with a maintained YAML decoder; never expose
+// Values includes host credentials and both current machine credentials.
+// Read only the known private files and never expose
 // its contents or errors to HTTP clients or logs.
 func Values(ctx context.Context, store *storage.Store, chatID string, extra ...string) []string {
 	values := append([]string{}, extra...)
@@ -56,6 +56,9 @@ func Values(ctx context.Context, store *storage.Store, chatID string, extra ...s
 			return values
 		}
 		defer root.Close()
+		if raw, err := agentfiles.Read(root, ".flora-token", 256); err == nil {
+			values = append(values, strings.TrimSpace(string(raw)))
+		}
 		if raw, err := agentfiles.Read(root, ".config/gh/hosts.yml", 65536); err == nil {
 			var hosts map[string]struct {
 				Token string `yaml:"oauth_token"`

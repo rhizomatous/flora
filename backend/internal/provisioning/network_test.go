@@ -7,7 +7,7 @@ import (
 )
 
 func TestOwnedNetworkLifecycleAndDrift(t *testing.T) {
-	for _, drift := range []string{"mode", "mapping", "missing-mapping"} {
+	for _, drift := range []string{"mode", "github-mapping", "flora-mapping", "missing-mapping"} {
 		for _, operation := range []string{"start", "stop", "recover"} {
 			t.Run(drift+"/"+operation, func(t *testing.T) {
 				engine := newFakeEngine()
@@ -20,7 +20,7 @@ func TestOwnedNetworkLifecycleAndDrift(t *testing.T) {
 					t.Fatal(err)
 				}
 				spec := engine.created[0]
-				if spec.NetworkID != network || len(spec.ExtraHosts) != 1 || spec.ExtraHosts[0] != "flora-github.internal:172.29.80.1" {
+				if spec.NetworkID != network || len(spec.ExtraHosts) != 2 || spec.ExtraHosts[0] != "flora-github.internal:172.29.80.1" || spec.ExtraHosts[1] != "flora.internal:172.29.80.1" {
 					t.Fatal("network settings not passed to Docker")
 				}
 				if err := manager.Stop(ctx, chat.ID); err != nil {
@@ -36,8 +36,10 @@ func TestOwnedNetworkLifecycleAndDrift(t *testing.T) {
 				switch drift {
 				case "mode":
 					c.networkID = strings.Repeat("b", 64)
-				case "mapping":
-					c.extraHosts = []string{"flora-github.internal:172.17.0.1"}
+				case "github-mapping":
+					c.extraHosts[0] = "flora-github.internal:172.17.0.1"
+				case "flora-mapping":
+					c.extraHosts[1] = "flora.internal:172.17.0.1"
 				case "missing-mapping":
 					c.extraHosts = nil
 				}

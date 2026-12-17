@@ -34,17 +34,15 @@ type CheckoutConfig struct {
 }
 
 type Access struct {
-	broker *Broker
+	store  *storage.Store
 	engine Executor
 	cfg    CheckoutConfig
 	locks  sync.Map
 }
 
-// NewAccess wires the broker's repository helper. Call it before serving the
-// broker; the same broker must handle the container's git and gh requests.
-func NewAccess(broker *Broker, engine Executor, cfg CheckoutConfig) (*Access, error) {
+func NewAccess(store *storage.Store, engine Executor, cfg CheckoutConfig) (*Access, error) {
 	u, err := url.Parse("https://" + cfg.Host)
-	if err != nil || u.Host != cfg.Host || u.Hostname() == "" || u.Port() != "" || u.User != nil || u.Path != "" || u.RawQuery != "" || strings.ContainsAny(cfg.Host, "\r\n\t '") || cfg.CACert == "" || broker == nil || engine == nil {
+	if err != nil || u.Host != cfg.Host || u.Hostname() == "" || u.Port() != "" || u.User != nil || u.Path != "" || u.RawQuery != "" || strings.ContainsAny(cfg.Host, "\r\n\t '") || cfg.CACert == "" || store == nil || engine == nil {
 		return nil, errors.New("GitHub access requires a private TLS hostname on port 443, CA certificate and Docker executor")
 	}
 	if cfg.AuthorName == "" {
@@ -56,13 +54,11 @@ func NewAccess(broker *Broker, engine Executor, cfg CheckoutConfig) (*Access, er
 	if cfg.Timeout <= 0 {
 		cfg.Timeout = 2 * time.Minute
 	}
-	a := &Access{broker: broker, engine: engine, cfg: cfg}
-	broker.materialize = a.Materialize
-	return a, nil
+	return &Access{store: store, engine: engine, cfg: cfg}, nil
 }
 
 func (a *Access) Revoke(ctx context.Context, chatID string) error {
-	return a.broker.Revoke(ctx, chatID)
+	return a.store.RevokeMachineCapabilities(ctx, chatID)
 }
 
 func (a *Access) lockChat(ctx context.Context, id string) (func(), error) {
@@ -89,7 +85,7 @@ func (b *tailBuffer) Write(p []byte) (int, error) {
 	return n, nil
 }
 
-// Checkout configures ordinary git/gh, resolves all core repositories in
+// Checkout configures flora, git and gh, resolves all core repositories in
 // the container, saves their immutable bases, then allows setup to start. Existing
 // repositories are never reset on retry, even if the remote branch has moved.
 func (a *Access) Checkout(ctx context.Context, chat storage.Chat, paths storage.Paths, containerID string) (err error) {
@@ -105,13 +101,14 @@ func (a *Access) Checkout(ctx context.Context, chat storage.Chat, paths storage.
 			return err
 		}
 	}
-	credential := rand.Text() + rand.Text()
-	if err := a.broker.store.ReplaceGitHubCapability(ctx, chat.ID, credential, time.Now().Add(7*24*time.Hour)); err != nil {
+	credential, agentToken := rand.Text()+rand.Text(), rand.Text()+rand.Text()
+	if err := a.store.ReplaceMachineCapabilities(ctx, chat.ID, credential, agentToken, time.Now().Add(7*24*time.Hour)); err != nil {
 		return err
 	}
 	var diagnostics tailBuffer
+	redactDiagnostics := strings.NewReplacer(credential, "[redacted]", agentToken, "[redacted]")
 	defer func() {
-		preparation.Report(ctx, "Checking out repository", strings.ReplaceAll(string(diagnostics.data), credential, "[redacted]"))
+		preparation.Report(ctx, "Checking out repository", redactDiagnostics.Replace(string(diagnostics.data)))
 	}()
 	defer func() {
 		if err == nil {
@@ -119,12 +116,12 @@ func (a *Access) Checkout(ctx context.Context, chat storage.Chat, paths storage.
 		}
 		clean := context.WithoutCancel(ctx)
 		_ = a.Revoke(clean, chat.ID)
-		tail := strings.ReplaceAll(string(diagnostics.data), credential, "[redacted]")
+		tail := redactDiagnostics.Replace(string(diagnostics.data))
 		_ = os.WriteFile(filepath.Join(paths.Logs, "checkout.log"), []byte(tail), 0600)
 		payload, _ := json.Marshal(map[string]string{"error": err.Error(), "output_tail": tail, "log": "checkout.log"})
-		_ = a.broker.store.AppendActivity(clean, chat.ID, "checkout-"+rand.Text(), "checkout", payload)
+		_ = a.store.AppendActivity(clean, chat.ID, "checkout-"+rand.Text(), "checkout", payload)
 	}()
-	// Only the revocable credential enters the container. GitHub's token is
+	// Only the revocable credentials enter the container. GitHub's token is
 	// retrieved by the host proxy, never included in scripts, env or config.
 	authorName, authorEmail := a.cfg.AuthorName, a.cfg.AuthorEmail
 	if a.cfg.UseChatAuthor {
@@ -153,9 +150,9 @@ func (a *Access) Checkout(ctx context.Context, chat storage.Chat, paths storage.
 	if err != nil {
 		return err
 	}
-	helper := "#!/bin/sh\nset -eu\n. /home/flora/.flora-github.env\ntest \"$#\" = 1 || { printf 'Usage: flora-repository OWNER/REPO\\n' >&2; exit 2; }\nexec gh api --hostname " + quote(a.cfg.Host) + " /flora/repositories -f repository=\"$1\"\n"
-	config += "mkdir -p /home/flora/bin\nprintf '%s\\n' " + quote(string(data)) + " > /home/flora/.flora-repositories.json\n" +
-		"printf '%s' " + quote(helper) + " > /home/flora/bin/flora-repository\nchmod 700 /home/flora/bin/flora-repository\n"
+	config += "printf '%s\\n' " + quote(string(data)) + " > /home/flora/.flora-repositories.json\n" +
+		"printf '%s\\n' " + quote(a.cfg.CACert) + " > /home/flora/.flora-ca.pem\n" +
+		"printf '%s\\n' " + quote(agentToken) + " > /home/flora/.flora-token\n"
 	var output tailBuffer
 	run := func(user, script string) error {
 		output.data = nil
@@ -257,7 +254,7 @@ func (a *Access) checkoutOne(ctx context.Context, chat storage.Chat, r storage.R
 	if r.BuildCommit != "" && sha != r.BuildCommit {
 		return errors.New("checkout does not match the devcontainer build commit")
 	}
-	if err := a.broker.store.RecordStartingCommit(ctx, chat.ID, r.Name, sha); err != nil {
+	if err := a.store.RecordStartingCommit(ctx, chat.ID, r.Name, sha); err != nil {
 		return fmt.Errorf("save resolved checkout commit: %w", err)
 	}
 	return nil
@@ -273,11 +270,11 @@ func (a *Access) Materialize(ctx context.Context, chatID, name string) (string, 
 		return "", err
 	}
 	defer unlock()
-	chat, err := a.broker.store.Chat(ctx, chatID)
+	chat, err := a.store.Chat(ctx, chatID)
 	if err != nil {
 		return "", err
 	}
-	paths, err := a.broker.store.Paths(ctx, chatID)
+	paths, err := a.store.Paths(ctx, chatID)
 	if err != nil {
 		return "", err
 	}
@@ -303,12 +300,8 @@ func (a *Access) Materialize(ctx context.Context, chatID, name string) (string, 
 		})
 		return storage.RepositoryPath(chat.Configuration, r), err
 	}
-	return "", &MaterializeValidationError{"repository is not in this chat's configuration; use ordinary git/gh for other token-authorized repositories"}
+	return "", storage.ErrInvalid
 }
-
-type MaterializeValidationError struct{ Message string }
-
-func (e *MaterializeValidationError) Error() string { return e.Message }
 
 func workspaceUser(info os.FileInfo) (string, error) {
 	stat, ok := info.Sys().(*syscall.Stat_t)

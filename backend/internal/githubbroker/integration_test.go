@@ -183,7 +183,7 @@ exec socat TCP-LISTEN:443,fork TCP:host.docker.internal:`+port)
 	if err != nil {
 		t.Fatal(err)
 	}
-	cert := &x509.Certificate{SerialNumber: big.NewInt(time.Now().UnixNano()), Subject: pkix.Name{CommonName: host}, IPAddresses: []net.IP{net.ParseIP(host)}, NotBefore: time.Now().Add(-time.Minute), NotAfter: time.Now().Add(time.Hour), KeyUsage: x509.KeyUsageDigitalSignature | x509.KeyUsageCertSign, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, IsCA: true, BasicConstraintsValid: true}
+	cert := &x509.Certificate{SerialNumber: big.NewInt(time.Now().UnixNano()), Subject: pkix.Name{CommonName: host}, DNSNames: []string{"flora.internal"}, IPAddresses: []net.IP{net.ParseIP(host)}, NotBefore: time.Now().Add(-time.Minute), NotAfter: time.Now().Add(time.Hour), KeyUsage: x509.KeyUsageDigitalSignature | x509.KeyUsageCertSign, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, IsCA: true, BasicConstraintsValid: true}
 	der, err := x509.CreateCertificate(rand.Reader, cert, cert, &key.PublicKey, key)
 	if err != nil {
 		t.Fatal(err)
@@ -232,7 +232,7 @@ func TestCheckoutDocker(t *testing.T) {
 	var expected string
 	var mutations *atomic.Int32
 	if live {
-		if err := b.Revoke(ctx, chat.ID); err != nil {
+		if err := s.RevokeMachineCapabilities(ctx, chat.ID); err != nil {
 			t.Fatal(err)
 		}
 		if err := s.SaveCredentials(ctx, storage.Credentials{GitHubToken: liveToken, Provider: "anthropic", Model: "fixture", ProviderKey: "unused-fixture"}); err != nil {
@@ -271,7 +271,7 @@ func TestCheckoutDocker(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	access, err := NewAccess(b, engine, CheckoutConfig{Host: host, CACert: ca, UseChatAuthor: true, Timeout: time.Minute})
+	access, err := NewAccess(s, engine, CheckoutConfig{Host: host, CACert: ca, UseChatAuthor: true, Timeout: time.Minute})
 	if err != nil {
 		t.Fatal(err)
 	}

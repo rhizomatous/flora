@@ -95,6 +95,12 @@ func TestPrivateBrokerTrust(t *testing.T) {
 	if _, err := cert.Leaf.Verify(x509.VerifyOptions{Roots: roots, DNSName: brokerName}); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := cfg.GetCertificate(&tls.ClientHelloInfo{ServerName: "flora.internal"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cert.Leaf.Verify(x509.VerifyOptions{Roots: roots, DNSName: "flora.internal"}); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := cfg.GetCertificate(&tls.ClientHelloInfo{ServerName: browserDomain}); err == nil {
 		t.Error("broker accepted browser SNI")
 	}

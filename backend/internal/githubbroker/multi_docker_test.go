@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/rhizomatous/flora/backend/internal/agentapi"
 	"github.com/rhizomatous/flora/backend/internal/changes"
 	"github.com/rhizomatous/flora/backend/internal/docker"
 	"github.com/rhizomatous/flora/backend/internal/provisioning"
@@ -43,7 +44,9 @@ func TestMultiRepositoryDocker(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ca, host := privateTLS(t, b, image)
+	mux := http.NewServeMux()
+	mux.Handle("/", b)
+	ca, host := privateTLS(t, mux, image)
 	engine, err := docker.New("")
 	if err != nil {
 		t.Fatal(err)
@@ -53,15 +56,16 @@ func TestMultiRepositoryDocker(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	access, err := NewAccess(b, engine, CheckoutConfig{Host: host, CACert: ca, Timeout: time.Minute})
+	access, err := NewAccess(s, engine, CheckoutConfig{Host: host, CACert: ca, Timeout: time.Minute})
 	if err != nil {
 		t.Fatal(err)
 	}
+	mux.Handle("flora.internal/", agentapi.New(s, access.Materialize))
 	network, err := engine.NetworkInspect(ctx, "bridge")
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, err := provisioning.New(engine, s, provisioning.Config{NetworkID: network.ID, BrokerGateway: network.Gateways[0], ImageRef: image, ImageDigest: chat.ImageDigest, ImageID: img.ID, HarnessVersion: old.HarnessVersion, ReadyTimeout: time.Minute}, access)
+	m, err := provisioning.New(engine, s, provisioning.Config{NetworkID: network.ID, BrokerGateway: host, ImageRef: image, ImageDigest: chat.ImageDigest, ImageID: img.ID, HarnessVersion: old.HarnessVersion, ReadyTimeout: time.Minute}, access)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,9 +120,19 @@ func TestMultiRepositoryDocker(t *testing.T) {
 	if err != nil || len(r.Snapshot.Bases) != 2 || len(r.Snapshot.Files) != 1 || r.Snapshot.Files[0].Repository != "octo/demo" {
 		t.Fatalf("before extra: %+v %v", r, err)
 	}
-	// The helper uses stock gh against the private broker and persists the base.
+	// The CLI must work without gh configuration and only read authorized chats.
+	run("flora --help | grep 'chat read'; test $(stat -c %a /home/flora/.flora-token) = 600")
+	run("if flora chat read " + old.ID + "; then exit 1; fi")
+	refs := []storage.ContextReference{{Kind: "chat", Label: old.Title, ChatID: old.ID}}
+	if _, err := s.AcceptMessageWithContext(ctx, chat.ID, "read-source", "Review", nil, refs); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.AcceptMessageWithContext(ctx, old.ID, "source", "Hello from a referenced chat", nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	run("GH_HOST=invalid.invalid flora chat read " + old.PublicID + " | grep 'Hello from a referenced chat'")
 	extraOutage.Store(true)
-	run("if /home/flora/bin/flora-repository octo/extra; then exit 1; fi; test ! -e /workspace/repos/octo/extra")
+	run("if flora repository fetch octo/extra; then exit 1; fi; test ! -e /workspace/repos/octo/extra")
 	chat, _ = s.Chat(ctx, chat.ID)
 	if len(chat.StartingCommits) != 2 {
 		t.Fatal("failed extra fetch recorded a base")
@@ -132,13 +146,13 @@ func TestMultiRepositoryDocker(t *testing.T) {
 	if err != nil || len(next.Configuration.Repositories) != 1 || next.Configuration.SetupCommand != "different setup" {
 		t.Fatal("new chat did not use updated settings")
 	}
-	run("/home/flora/bin/flora-repository octo/extra")
+	run("test $(flora repository fetch octo/extra) = /workspace/repos/octo/extra")
 	chat, _ = s.Chat(ctx, chat.ID)
 	if len(chat.StartingCommits) != 3 || chat.StartingCommits["octo/extra"] != sha {
 		t.Fatal("extra base missing")
 	}
 	run("cd /workspace/repos/octo/extra; printf 'extra\\n' > hello.txt; printf '\\000binary' > binary; yes 'large line' | head -c 1100000 > large; printf 'agent-modified-marker\\n' > .git/flora-starting-commit")
-	run("/home/flora/bin/flora-repository octo/extra; grep extra /workspace/repos/octo/extra/hello.txt")
+	run("flora repository fetch octo/extra; grep extra /workspace/repos/octo/extra/hello.txt")
 	saved, err := s.Chat(ctx, chat.ID)
 	if err != nil || saved.StartingCommits["octo/extra"] != sha {
 		t.Fatal("agent marker changed a saved starting commit")

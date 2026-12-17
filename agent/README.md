@@ -2,7 +2,7 @@
 
 This directory owns Flora's agent container image and runtime integration.
 
-`image/` builds the OpenCode 2.5.1 agent image (git, GitHub CLI, passwordless
+`image/` builds the OpenCode 2.5.1 agent image (Flora CLI, git, GitHub CLI, passwordless
 sudo, setup-once entrypoint). The application builds no image at bootstrap;
 release builds publish the image and record its digest for provisioning. The
 provisioning service in `backend/internal/provisioning` creates and manages
@@ -119,16 +119,27 @@ during setup and runs it through both OpenCode and an interactive terminal.
 The mixed-image check stops Alpine and TypeScript chats, reopens the store
 and verifies that each chat retains its container, workspace and toolchain.
 
-## GitHub transport and checkout
+## Private agent commands
 
-The host-side `githubbroker` package holds the administrator GitHub token outside
-containers. Each chat receives a separate seven-day bearer credential. Every valid
-credential can exercise all permissions of the saved token. GitHub enforces those
-permissions; project repository selection only chooses what to check out.
+The image installs `flora` in `/usr/local/bin`. Run `flora --help` inside the machine.
+
+- `flora repository fetch OWNER/REPO` checks out a repository from the chat's
+  saved configuration and prints its path. Repeating the command preserves local edits.
+- `flora chat read CHAT_ID` prints the latest messages as JSON. The user must
+  have referenced that chat in the current conversation. If the response contains
+  `before`, pass its value to `flora chat read CHAT_ID --before CURSOR` for older messages.
+
+The CLI sends `POST /repositories` and `GET /chats/{id}` to `https://flora.internal`.
+Checkout gives each chat separate seven-day credentials for the Flora API and
+the GitHub broker. The CLI trusts the private CA and reads its credential from
+`/home/flora/.flora-token`. Git and `gh` use `flora-github.internal` and the
+credential in `gh`'s configuration. Only the host has the upstream GitHub token.
+GitHub enforces the permissions of the configured connection. The project
+repository list controls which repositories Flora checks out.
 
 Every startup creates or validates an app-owned labeled bridge, private CA and
 device-bound TLS broker on its inspected gateway port 443. Each agent joins exactly
-that bridge and receives `flora-github.internal:GATEWAY` in its hosts file and the
+that bridge and receives hosts entries for both names pointing to the gateway and the
 public CA. No daemon DNS or public domain is needed. Network/alias drift blocks
 adoption, restart, stop and recovery; missing saved networks are never silently
 recreated. The online CA signer renews broker leaves under the same saved trust.
@@ -139,7 +150,7 @@ existing proxy. That choice does not change private runtime management. Linux ro
 or `CAP_NET_RAW` plus `CAP_NET_BIND_SERVICE` is still needed for the private broker.
 See [installation instructions](../INSTALL.md).
 
-Construct `githubbroker.NewAccess` with the broker, Docker client, private hostname,
+Construct `githubbroker.NewAccess` with the store, Docker client, private hostname,
 CA PEM, and optional commit author override, then pass it to `provisioning.New`.
 This is the provisioning checkout callback used by browser chat startup.
 It clones core repositories into separate directories under `/workspace`, creates
@@ -148,7 +159,7 @@ persistence succeeds. Checkout failure stops the container and retains bounded o
 chat's host-side `logs/checkout.log` and activity records. Retrying preserves a
 completed checkout, its original starting SHA, and local edits.
 Projects require at least one core repository. Extra repositories are materialized
-on demand through the authenticated broker; each chat retains its original
+on demand through the Flora API. Each chat retains its original
 repository configuration. A project with only one repository uses `/workspace`
 directly; multi-repository projects use `/workspace/repos/OWNER/REPO`.
 
@@ -164,14 +175,14 @@ two hours. You can stop a watch on the PR card. SSH, Git LFS, and
 external asset downloads are not provided by this transport. Outbound container
 network access is otherwise unchanged.
 
-Explicitly stopping a chat or failing checkout revokes its credential. Starting
-renews it; token replacement in installation settings takes effect on the next upstream
+Explicitly stopping a chat or failing checkout revokes both credentials. Starting
+renews them. GitHub token replacement in installation settings takes effect on the next upstream
 request without replacing container credentials. Saved credential digests survive
 host process restart. There is no automatic renewal while a container runs. Expiry
 requires an explicit start to renew. Every `Start`, even for an already running
-container, replaces its credential, so callers must first quiesce git/gh work.
+container, replaces both credentials. Wait for running Flora and GitHub commands to finish first.
 Use `Endpoint` to retrieve a running container's address without rotating access.
-Revocation blocks new requests, not already accepted upstream work. A stolen chat
+Revocation blocks new requests, not already accepted upstream work. A stolen GitHub broker
 credential grants the same GitHub authority until revoked or expired.
 External daemon stops are not monitored by this service and do not themselves
 revoke a credential.

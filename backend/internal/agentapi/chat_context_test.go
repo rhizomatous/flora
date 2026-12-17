@@ -1,12 +1,13 @@
-package githubbroker
+package agentapi
 
 import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/rhizomatous/flora/backend/internal/storage"
 	"strings"
 	"testing"
+
+	"github.com/rhizomatous/flora/backend/internal/storage"
 )
 
 func TestAgentReadsOnlyReferencedChatsAndGetsCurrentMessages(t *testing.T) {
@@ -16,7 +17,7 @@ func TestAgentReadsOnlyReferencedChatsAndGetsCurrentMessages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	endpoint := "/api/v3/flora/chats/" + target.ID
+	endpoint := "/chats/" + target.ID
 	if w := request(b, "GET", endpoint, "", fixtureCapability); w.Code != 404 {
 		t.Fatal("unreferenced chat exposed", w.Code)
 	}
@@ -63,7 +64,7 @@ func TestAgentReadsOnlyReferencedChatsAndGetsCurrentMessages(t *testing.T) {
 	if w := request(b, "GET", endpoint+"?before=oops", "", fixtureCapability); w.Code != 400 {
 		t.Fatal(w.Code)
 	}
-	if err := b.Revoke(ctx, reader.ID); err != nil {
+	if err := b.store.RevokeMachineCapabilities(ctx, reader.ID); err != nil {
 		t.Fatal(err)
 	}
 	if w := request(b, "GET", endpoint, "", fixtureCapability); w.Code != 401 {

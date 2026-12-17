@@ -3,9 +3,10 @@ package main
 import (
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"io"
+	"net"
 	"net/http"
-	"net/http/httptest"
 	"regexp"
 	"strings"
 	"sync"
@@ -26,7 +27,7 @@ func (e *assemblyExecutor) Exec(_ context.Context, id, _ string, _ []string, in 
 	defer e.mu.Unlock()
 	raw, _ := io.ReadAll(in)
 	script := string(raw)
-	if match := regexp.MustCompile(`oauth_token: ([A-Z2-7]+)`).FindStringSubmatch(script); len(match) == 2 {
+	if match := regexp.MustCompile(`'([A-Z2-7]+)' > /home/flora/\.flora-token`).FindStringSubmatch(script); len(match) == 2 {
 		e.credential = match[1]
 	}
 	if strings.Contains(script, "git cat-file") {
@@ -41,7 +42,7 @@ func (e *assemblyExecutor) Exec(_ context.Context, id, _ string, _ []string, in 
 	return 0, nil
 }
 
-func TestGitHubProductionAssemblyMaterializesExtra(t *testing.T) {
+func TestPrivateAPIProductionAssemblyMaterializesExtra(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	store, err := storage.Open(ctx, t.TempDir())
@@ -67,11 +68,14 @@ func TestGitHubProductionAssemblyMaterializesExtra(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fixture := httptest.NewTLSServer(http.NotFoundHandler())
-	cert := fixture.TLS.Certificates[0]
-	fixture.Close()
+	public, ca, key, err := brokerAuthority(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	roots := x509.NewCertPool()
+	roots.AppendCertsFromPEM(public)
 	engine := &assemblyExecutor{}
-	access, addr, err := startGitHub(ctx, store, engine, githubbroker.CheckoutConfig{Host: "github.internal", CACert: "fixture-ca"}, "127.0.0.1:0", brokerListenerConfig{TLS: &tls.Config{MinVersion: tls.VersionTLS12, Certificates: []tls.Certificate{cert}}})
+	access, addr, err := startPrivateAPI(ctx, store, engine, githubbroker.CheckoutConfig{Host: brokerName, CACert: string(public)}, "127.0.0.1:0", brokerListenerConfig{TLS: brokerTLS(ca, key)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,9 +85,35 @@ func TestGitHubProductionAssemblyMaterializesExtra(t *testing.T) {
 	engine.mu.Lock()
 	credential := engine.credential
 	engine.mu.Unlock()
-	client := &http.Client{Transport: &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}}
+	client := &http.Client{Transport: &http.Transport{
+		TLSClientConfig: &tls.Config{RootCAs: roots},
+		DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
+			return (&net.Dialer{}).DialContext(ctx, network, addr.String())
+		},
+	}}
 	defer client.CloseIdleConnections()
-	req, _ := http.NewRequestWithContext(ctx, "POST", "https://"+addr.String()+"/api/v3/flora/repositories", strings.NewReader(`{"repository":"owner/extra"}`))
+	for _, tc := range []struct {
+		server, host, path string
+		want               int
+	}{
+		{"flora.internal", brokerName, "/repositories", 421},
+		{brokerName, brokerName, "/api/v3/user", 401},
+		{"flora.internal", "flora.internal", "/api/v3/user", 404},
+	} {
+		req, _ := http.NewRequestWithContext(ctx, "GET", "https://"+tc.server+tc.path, nil)
+		req.Host = tc.host
+		req.Header.Set("Authorization", "Bearer "+credential)
+		resp, err := client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != tc.want {
+			t.Fatalf("%s as %s: %d", tc.server, tc.host, resp.StatusCode)
+		}
+	}
+	req, _ := http.NewRequestWithContext(ctx, "POST", "https://flora.internal/repositories", strings.NewReader(`{"repository":"owner/extra"}`))
+
 	req.Header.Set("Authorization", "Bearer "+credential)
 	response, err := client.Do(req)
 	if err != nil {
@@ -101,6 +131,6 @@ func TestGitHubProductionAssemblyMaterializesExtra(t *testing.T) {
 	engine.mu.Lock()
 	defer engine.mu.Unlock()
 	if !engine.fetchedExtra {
-		t.Fatal("served broker did not execute checkout callback")
+		t.Fatal("Flora API did not execute checkout callback")
 	}
 }

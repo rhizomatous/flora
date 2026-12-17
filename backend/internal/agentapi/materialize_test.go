@@ -1,4 +1,4 @@
-package githubbroker
+package agentapi
 
 import (
 	"bytes"
@@ -8,6 +8,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/rhizomatous/flora/backend/internal/storage"
 )
 
 func TestMaterializationRequiresChatCapability(t *testing.T) {
@@ -30,8 +32,9 @@ func TestMaterializationRequiresChatCapability(t *testing.T) {
 			t.Fatalf("%s %s: %d %s", method, path, w.Code, w.Body)
 		}
 	}
-	path := "/api/v3/flora/repositories"
+	path := "/repositories"
 	request("POST", path, "invalid", `{"repository":"octo/demo"}`, 401)
+	request("POST", path, "github-"+fixtureCapability, "{}", 401)
 	request("GET", path, fixtureCapability, "", 405)
 	request("POST", path, fixtureCapability, `{}`, 400)
 	request("POST", path, fixtureCapability, strings.Repeat("x", 1025), 400)
@@ -42,7 +45,7 @@ func TestMaterializationRequiresChatCapability(t *testing.T) {
 	if calls != 1 {
 		t.Fatal("helper not invoked")
 	}
-	if err := b.Revoke(context.Background(), chat.ID); err != nil {
+	if err := b.store.RevokeMachineCapabilities(context.Background(), chat.ID); err != nil {
 		t.Fatal(err)
 	}
 	request("POST", path, fixtureCapability, `{"repository":"octo/demo"}`, 401)
@@ -62,10 +65,10 @@ func TestMaterializationErrorsAreSafe(t *testing.T) {
 		status int
 	}{
 		{errors.New("open /private/host/credential-SECRET: permission denied"), 503},
-		{&MaterializeValidationError{"repository is not in this chat's configuration"}, 400},
+		{storage.ErrInvalid, 400},
 	} {
 		b.materialize = func(context.Context, string, string) (string, error) { return "", tc.err }
-		r := httptest.NewRequest("POST", "/api/v3/flora/repositories", strings.NewReader(`{"repository":"octo/demo"}`))
+		r := httptest.NewRequest("POST", "/repositories", strings.NewReader(`{"repository":"octo/demo"}`))
 		r.Header.Set("Authorization", "Bearer "+fixtureCapability)
 		w := httptest.NewRecorder()
 		b.ServeHTTP(w, r)

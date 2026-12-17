@@ -40,7 +40,7 @@ func fixture(t *testing.T) (*storage.Store, storage.Chat, *Broker) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.ReplaceGitHubCapability(ctx, chat.ID, fixtureCapability, time.Now().Add(time.Hour)); err != nil {
+	if err := s.ReplaceMachineCapabilities(ctx, chat.ID, fixtureCapability, "agent-"+fixtureCapability, time.Now().Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	return s, chat, New(s)
@@ -129,12 +129,12 @@ func TestCredentialAndDestinationBoundary(t *testing.T) {
 	s, chat, b := fixture(t)
 	hits := 0
 	b.transport = roundTripFunc(func(r *http.Request) (*http.Response, error) { hits++; return response(r, 200, "ok"), nil })
-	for _, credential := range []string{"", fixtureToken, "unknown"} {
+	for _, credential := range []string{"", fixtureToken, "unknown", "agent-" + fixtureCapability} {
 		if w := request(b, "GET", "/api/v3/user", "", credential); w.Code != 401 {
 			t.Fatalf("accepted invalid credential: %d", w.Code)
 		}
 	}
-	for _, path := range []string{"https://attacker.test/api/v3/user", "/api/%76%33/user", "/%61pi/graphql", "/api/v3evil/user", "/owner/repo.git/../../attacker"} {
+	for _, path := range []string{"https://attacker.test/api/v3/user", "/api/%76%33/user", "/%61pi/graphql", "/api/v3evil/user", "/api/v3/flora/chats/private", "/api/v3/flora/repositories", "/owner/repo.git/../../attacker"} {
 		if w := request(b, "GET", path, "", fixtureCapability); w.Code < 400 {
 			t.Fatalf("accepted route %s", path)
 		}
@@ -145,20 +145,20 @@ func TestCredentialAndDestinationBoundary(t *testing.T) {
 	if hits != 0 {
 		t.Fatal("invalid requests reached upstream")
 	}
-	if err := b.Revoke(context.Background(), chat.ID); err != nil {
+	if err := s.RevokeMachineCapabilities(context.Background(), chat.ID); err != nil {
 		t.Fatal(err)
 	}
 	if w := request(b, "GET", "/api/v3/user", "", fixtureCapability); w.Code != 401 {
 		t.Fatal("revocation failed")
 	}
-	if err := s.ReplaceGitHubCapability(context.Background(), chat.ID, fixtureCapability, time.Now().Add(time.Second)); err != nil {
+	if err := s.ReplaceMachineCapabilities(context.Background(), chat.ID, fixtureCapability, "agent-"+fixtureCapability, time.Now().Add(time.Second)); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.GitHubCapability(context.Background(), fixtureCapability, time.Now().Add(2*time.Second)); err == nil {
 		t.Fatal("expiry failed")
 	}
 	newCredential := fixtureCapability + "new"
-	if err := s.ReplaceGitHubCapability(context.Background(), chat.ID, newCredential, time.Now().Add(time.Hour)); err != nil {
+	if err := s.ReplaceMachineCapabilities(context.Background(), chat.ID, newCredential, "agent-"+newCredential, time.Now().Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	if w := request(b, "GET", "/api/v3/user", "", fixtureCapability); w.Code != 401 {
@@ -172,10 +172,10 @@ func TestCredentialAndDestinationBoundary(t *testing.T) {
 		t.Fatal(err)
 	}
 	otherCredential := fixtureCapability + "other"
-	if err := s.ReplaceGitHubCapability(context.Background(), other.ID, otherCredential, time.Now().Add(time.Hour)); err != nil {
+	if err := s.ReplaceMachineCapabilities(context.Background(), other.ID, otherCredential, "agent-"+otherCredential, time.Now().Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
-	if err := b.Revoke(context.Background(), chat.ID); err != nil {
+	if err := s.RevokeMachineCapabilities(context.Background(), chat.ID); err != nil {
 		t.Fatal(err)
 	}
 	if w := request(b, "GET", "/api/v3/user", "", otherCredential); w.Code != 200 {
