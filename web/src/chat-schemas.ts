@@ -47,10 +47,18 @@ export const chatSchema = z.object({
 });
 export type Chat = z.infer<typeof chatSchema>;
 const completionSchema = z.object({
+  Payload: z.object({ url: z.string().optional() }).optional(),
   ChatID: z.string(),
   Sequence: z.number().int().nonnegative(),
   Kind: z
-    .enum(["turn.completed", "turn.failed", "notification.question", "notification.approval"])
+    .enum([
+      "turn.completed",
+      "turn.failed",
+      "notification.question",
+      "notification.approval",
+      "notification.ci.passed",
+      "notification.ci.attention",
+    ])
     .default("turn.completed"),
 });
 export type Completion = z.infer<typeof completionSchema>;
@@ -112,6 +120,7 @@ const payloadSchema = z.object({
   info: messageInfoSchema.optional(),
 });
 export const messageSchema = z.object({
+  RequestID: z.string().optional(),
   ID: z.string(),
   Role: z.string(),
   Text: z.string(),

@@ -57,10 +57,11 @@ type Review struct {
 	Stale    bool      `json:"stale"`
 }
 type Service struct {
-	connection *githubapp.Service
-	Store      *storage.Store
-	Engine     Executor
-	mu         sync.Mutex
+	SubmitRepair func(context.Context, string, string, string, ...string) (storage.Acceptance, error)
+	connection   *githubapp.Service
+	Store        *storage.Store
+	Engine       Executor
+	mu           sync.Mutex
 }
 
 func New(store *storage.Store, engine Executor) *Service {

@@ -154,8 +154,13 @@ directly; multi-repository projects use `/workspace/repos/OWNER/REPO`.
 
 Git remotes and configuration contain only the broker hostname and revocable
 credential. Normal HTTPS Git and `gh` REST/GraphQL traffic goes to fixed GitHub
-destinations without query rewriting or operation restrictions. The broker blocks
-redirects rather than forwarding credentials to download hosts. SSH, Git LFS, and
+destinations without query rewriting or operation restrictions. The broker follows one HTTPS
+redirect for GitHub Actions job logs on supported download hosts without sending
+credentials. It rejects other redirects. During an active turn, it records PR
+creation responses and Git branch pushes for CI monitoring. The host checks
+GitHub for the current head and check results before resuming a chat to repair
+a failure. Watches end after success, closure, three unsuccessful repairs or
+two hours. You can stop a watch on the PR card. SSH, Git LFS, and
 external asset downloads are not provided by this transport. Outbound container
 network access is otherwise unchanged.
 

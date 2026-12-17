@@ -94,6 +94,11 @@ func (s *Service) Interrupt(ctx context.Context, chatID string) error {
 	return s.control(ctx, chatID, false, false)
 }
 
+// InterruptRepair never interrupts a follow-up that won the race with a stop.
+func (s *Service) InterruptRepair(ctx context.Context, chatID, messageID string) error {
+	return s.controlObserved(ctx, storage.Chat{ID: chatID, ActiveMessageID: messageID}, false, false)
+}
+
 // Stop keeps the existing container and both persistent mounts. Only a confirmed
 // Docker stop releases admission; an uncertain stop remains blocked for retry.
 func (s *Service) Stop(ctx context.Context, chatID string) error {

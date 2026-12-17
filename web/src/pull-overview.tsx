@@ -15,7 +15,7 @@ import { Markdown } from "@flora/florets/ai";
 
 import { pullStatus } from "./pull";
 import { PullActions } from "./pull-actions";
-import { PullChecksDetails, PullChecksLabel } from "./pull-checks";
+import { PullChecksDetails, PullChecksLabel, CIWatch } from "./pull-checks";
 import { PullHeader } from "./pull-header";
 import { PullLineCounts, PullStatusIcon } from "./pull-links";
 import { PullPerson } from "./pull-person";
@@ -118,7 +118,7 @@ export function PullOverview({
                 <CheckIcon className="size-3.5" />
                 Checks
               </dt>
-              <dd>
+              <dd className="min-w-0 space-y-1">
                 <a
                   href={`#${checks}`}
                   aria-describedby={`${checks}-revision`}
@@ -137,6 +137,7 @@ export function PullOverview({
                   PR head {pull.headSHA ?? "unavailable"}. Saved checks for{" "}
                   {pull.checks?.sha ?? "unavailable"}.
                 </span>
+                <CIWatch pull={pull} />
               </dd>
               <dt className="flex items-center gap-2 text-muted-foreground">
                 <MessageSquareIcon className="size-3.5" />

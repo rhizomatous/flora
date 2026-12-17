@@ -11,6 +11,40 @@ import (
 
 func (a *api) changesRoutes(mux *http.ServeMux) {
 	review := changes.New(a.settings.Store, nil)
+	mux.HandleFunc("POST /api/chats/{id}/ci-watch", func(w http.ResponseWriter, r *http.Request) {
+		var in struct{ URL, Head, Revision, Action string }
+		if !decodeChat(w, r, &in) {
+			return
+		}
+		ctx, id := r.Context(), r.PathValue("id")
+		for _, p := range review.ReadPulls(ctx, id).Items {
+			if p.URL != in.URL {
+				continue
+			}
+			var err error
+			switch {
+			case in.Action == "stop" && p.Watch != nil && p.Watch.Active() && p.Watch.Revision == in.Revision:
+				watch := *p.Watch
+				watch.State = "stopped"
+				err = review.Store.SaveCIWatch(ctx, id, watch)
+				if err == nil && p.Watch.State == "repairing" && a.chats != nil {
+					err = a.chats.InterruptRepair(ctx, id, watch.MessageID)
+				}
+			case in.Action == "start" && p.State == "open" && p.HeadSHA != "" && p.HeadSHA == in.Head && p.HeadRef != "" && p.Repository != "" && p.HeadRepository == p.Repository:
+				err = review.Store.StartCIWatch(ctx, id, p.URL, p.HeadSHA, p.HeadRef, in.Revision)
+			default:
+				failure(w, 409, "This pull request changed. Check its current status.")
+				return
+			}
+			if err != nil {
+				chatError(w, err)
+				return
+			}
+			jsonResponse(w, 200, true)
+			return
+		}
+		failure(w, 404, "Linked pull request not found.")
+	})
 	mux.HandleFunc("GET /api/chats/{id}/changes", func(w http.ResponseWriter, r *http.Request) {
 		data, err := review.Read(r.Context(), r.PathValue("id"), true)
 		if err != nil {

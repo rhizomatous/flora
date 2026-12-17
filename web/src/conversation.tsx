@@ -166,6 +166,16 @@ export function ConversationMessage({
     }
   }
 
+  if (m.Role === "user" && m.RequestID?.startsWith("ci-repair:") === true) {
+    return (
+      <details className="min-w-0 text-xs text-muted-foreground">
+        <summary className="w-fit cursor-pointer rounded-sm focus-visible:outline-2 focus-visible:outline-ring">
+          Automatic CI repair
+        </summary>
+        <p className="mt-2 wrap-anywhere whitespace-pre-wrap">{m.Text}</p>
+      </details>
+    );
+  }
   const sender = delegated ? "Parent agent" : "You";
   const copyButton = copyText !== "" && (
     <Button

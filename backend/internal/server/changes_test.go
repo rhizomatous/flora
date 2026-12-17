@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -158,5 +159,52 @@ func TestChatPullSummaries(t *testing.T) {
 	retained := changes.New(store, nil).ReadPulls(context.Background(), c.ID)
 	if retained.ErrorKind != "refresh" || !reflect.DeepEqual(retained.Items, expected.Items) {
 		t.Fatalf("failed refresh lost saved PRs or failure kind: %+v", retained)
+	}
+}
+
+func TestCIWatchRequiresLinkedHeadAndCurrentRevision(t *testing.T) {
+	store, svc, auth, token, project, cleanup := chatAPI(t)
+	defer cleanup()
+	c := savedReview(t, store, project)
+	ctx := t.Context()
+	paths, err := store.Paths(ctx, c.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const link = "https://github.com/example/core/pull/7"
+	const head = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	data, err := json.Marshal(changes.Pulls{Items: []changes.Pull{{URL: link, Repository: "example/core", HeadRepository: "example/core", State: "open", HeadRef: "test", HeadSHA: head}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(filepath.Join(paths.Artifacts, "pulls.json"), data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	h := New(webassets.FS(), auth, settings.New(store), "https://flora.test", svc)
+	call := func(action, url, sha, revision string, want int) {
+		t.Helper()
+		body, _ := json.Marshal(map[string]string{"action": action, "url": url, "head": sha, "revision": revision})
+		r := httptest.NewRequest("POST", "/api/chats/"+c.ID+"/ci-watch", bytes.NewReader(body))
+		r.Header.Set("Origin", "https://flora.test")
+		r.Header.Set("Content-Type", "application/json")
+		r.AddCookie(&http.Cookie{Name: cookieName, Value: token})
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != want {
+			t.Fatalf("want %d got %d: %s", want, w.Code, w.Body)
+		}
+	}
+	call("start", link+"8", head, "", 404)
+	call("start", link, "wrong", "", 409)
+	call("start", link, head, "", 200)
+	call("start", link, head, "", 409)
+	watch := changes.New(store, nil).ReadPulls(ctx, c.ID).Items[0].Watch
+	if watch == nil || watch.State != "watching" {
+		t.Fatalf("%+v", watch)
+	}
+	call("stop", link, head, "old", 409)
+	call("stop", link, head, watch.Revision, 200)
+	if got := changes.New(store, nil).ReadPulls(ctx, c.ID).Items[0].Watch; got.State != "stopped" {
+		t.Fatalf("%+v", got)
 	}
 }

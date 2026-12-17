@@ -125,6 +125,10 @@ func (b *Broker) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	upstream, _ := url.Parse(origin)
+	var branch, head string
+	if git && r.Method == http.MethodPost && strings.HasSuffix(path, "/git-receive-pack") {
+		branch, head = pushTarget(r)
+	}
 	proxy := &httputil.ReverseProxy{
 		Transport: &authenticatedTransport{base: b.transport, token: upstreamToken, origin: origin, git: git},
 		Rewrite: func(p *httputil.ProxyRequest) {
@@ -139,6 +143,11 @@ func (b *Broker) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			p.Out.Header.Set("Accept-Encoding", "identity")
 		},
 		ModifyResponse: func(resp *http.Response) error {
+			if resp.StatusCode == http.StatusFound && r.Method == http.MethodGet && jobLogs.MatchString(path) && path == escaped && r.URL.RawQuery == "" {
+				if err := b.downloadJobLog(r.Context(), resp); err != nil {
+					return err
+				}
+			}
 			if resp.StatusCode == http.StatusUnauthorized {
 				b.connection.Invalidate()
 			}
@@ -166,6 +175,15 @@ func (b *Broker) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			resp.Header.Del("Content-Length")
 			resp.ContentLength = -1
 			resp.Body = &noTrailerBody{ReadCloser: newRedactedBody(resp.Body, secrets), response: resp}
+			if r.Method == http.MethodPost {
+				if branch != "" && resp.StatusCode == 200 {
+					repo := strings.ToLower(strings.TrimSuffix(strings.TrimPrefix(path, "/"), ".git/git-receive-pack"))
+					if err := b.store.RecordCIPush(r.Context(), chatID, repo, branch, head); err != nil {
+						slog.Error("Could not record CI push", "error", err)
+					}
+				}
+				return b.observeCreation(r.Context(), chatID, path, resp)
+			}
 			return nil
 		},
 		ErrorHandler: func(w http.ResponseWriter, _ *http.Request, _ error) {

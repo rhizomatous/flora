@@ -105,6 +105,11 @@ func (s *Store) AcceptMessageWithCommand(ctx context.Context, chatID, requestID,
 		if err := insertMessage(ctx, tx, m); err != nil {
 			return err
 		}
+		if revision, ok := strings.CutPrefix(requestID, "ci-repair:"); ok {
+			if err := claimCIRepair(ctx, tx, chatID, revision, m.ID); err != nil {
+				return err
+			}
+		}
 		files, err := reserveAttachments(ctx, tx, project, chatID, m.ID, attachments)
 		if err != nil {
 			return err
@@ -293,6 +298,11 @@ func (s *Store) transition(ctx context.Context, chatID, expectedMessageID string
 			}
 		}
 		if active != "" {
+			if !completed && (status == Stopped || status == Idle) {
+				if _, err := tx.ExecContext(ctx, "UPDATE ci_watches SET state='stopped' WHERE chat_id=? AND message_id=? AND state IN ('watching','repairing')", chatID, active); err != nil {
+					return err
+				}
+			}
 			runStatus := string(status)
 			if completed {
 				runStatus = "completed"
@@ -308,6 +318,15 @@ func (s *Store) transition(ctx context.Context, chatID, expectedMessageID string
 			return err
 		}
 		if completed {
+			// Record the decision at completion. The next repair replaces the
+			// watch's message ID before a disconnected client may read this event.
+			var watching bool
+			if err := tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM ci_watches WHERE chat_id=? AND message_id=? AND state IN ('watching','repairing'))", chatID, active).Scan(&watching); err != nil {
+				return err
+			}
+			if watching {
+				payload, _ = json.Marshal(map[string]string{"status": string(status), "reason": reason, "message_id": active, "ci": "pending"})
+			}
 			return addActivity(ctx, tx, chatID, "completed:"+active, "turn.completed", payload)
 		}
 		if status == Failed && previous != Failed {
@@ -348,7 +367,8 @@ func (s *Store) notificationFeed(ctx context.Context, after *int64, attention bo
 	}
 	kinds := "kind='turn.completed'"
 	if attention {
-		kinds = "kind IN ('turn.completed','turn.failed','notification.question','notification.approval')"
+		kinds = `(kind IN ('turn.failed','notification.question','notification.approval','notification.ci.passed','notification.ci.attention')
+ OR (kind='turn.completed' AND json_extract(payload,'$.ci') IS NULL))`
 	}
 	rows, err := s.db.QueryContext(ctx, "SELECT sequence,chat_id,event_id,kind,payload,created_at FROM activity WHERE sequence>? AND sequence<=? AND "+kinds+" ORDER BY sequence LIMIT 100", *after, upper)
 	if err != nil {

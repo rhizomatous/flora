@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"os"
@@ -22,27 +23,29 @@ import (
 )
 
 type Pull struct {
-	AuthorAvatar  string         `json:"authorAvatar,omitempty"`
-	CreatedAt     string         `json:"createdAt,omitempty"`
-	Reviewers     []PullReviewer `json:"reviewers,omitempty"`
-	Labels        []string       `json:"labels,omitempty"`
-	MetadataKnown bool           `json:"metadataKnown,omitempty"`
-	Issues        *PullIssues    `json:"issues,omitempty"`
-	Body          string         `json:"body,omitempty"`
-	Author        string         `json:"author,omitempty"`
-	HeadRef       string         `json:"headRef,omitempty"`
-	BaseRef       string         `json:"baseRef,omitempty"`
-	HeadSHA       string         `json:"headSHA,omitempty"`
-	HeadCheckedAt string         `json:"headCheckedAt,omitempty"`
-	Checks        *PullChecks    `json:"checks,omitempty"`
-	Title         string         `json:"title,omitempty"`
-	Additions     *int           `json:"additions,omitempty"`
-	Deletions     *int           `json:"deletions,omitempty"`
-	Repository    string         `json:"repository,omitempty"`
-	URL           string         `json:"url"`
-	Number        int            `json:"number"`
-	State         string         `json:"state"`
-	Draft         bool           `json:"draft"`
+	Watch          *storage.CIWatch `json:"watch,omitempty"`
+	HeadRepository string           `json:"headRepository,omitempty"`
+	AuthorAvatar   string           `json:"authorAvatar,omitempty"`
+	CreatedAt      string           `json:"createdAt,omitempty"`
+	Reviewers      []PullReviewer   `json:"reviewers,omitempty"`
+	Labels         []string         `json:"labels,omitempty"`
+	MetadataKnown  bool             `json:"metadataKnown,omitempty"`
+	Issues         *PullIssues      `json:"issues,omitempty"`
+	Body           string           `json:"body,omitempty"`
+	Author         string           `json:"author,omitempty"`
+	HeadRef        string           `json:"headRef,omitempty"`
+	BaseRef        string           `json:"baseRef,omitempty"`
+	HeadSHA        string           `json:"headSHA,omitempty"`
+	HeadCheckedAt  string           `json:"headCheckedAt,omitempty"`
+	Checks         *PullChecks      `json:"checks,omitempty"`
+	Title          string           `json:"title,omitempty"`
+	Additions      *int             `json:"additions,omitempty"`
+	Deletions      *int             `json:"deletions,omitempty"`
+	Repository     string           `json:"repository,omitempty"`
+	URL            string           `json:"url"`
+	Number         int              `json:"number"`
+	State          string           `json:"state"`
+	Draft          bool             `json:"draft"`
 }
 
 // PullSummary contains saved links and their last discovery result without scan bookkeeping.
@@ -71,6 +74,20 @@ func (s *Service) ReadPulls(ctx context.Context, id string) PullSummary {
 	}
 	if result.Items == nil {
 		result.Items = []Pull{}
+	}
+	if len(result.Items) > 0 {
+		watches, err := s.Store.CIWatches(ctx, id)
+		if err != nil {
+			return PullSummary{Items: result.Items, Error: "CI watches unavailable.", ErrorKind: "load"}
+		}
+		for i, p := range result.Items {
+			if w, ok := watches[p.URL]; ok {
+				if w.State == "passed" && !watchesGreenHead(w, p) {
+					w.State = "stopped"
+				}
+				result.Items[i].Watch = &w
+			}
+		}
 	}
 	if result.Error != "" {
 		result.ErrorKind = "refresh"
@@ -304,7 +321,7 @@ func (remote GitHubPull) Detail(repo string, number int) (Pull, bool) {
 		Repository: strings.ToLower(repo), URL: link, Number: number,
 		State: remote.State, Draft: remote.Draft, Title: remote.Title, Body: remote.Body,
 		Author: remote.User.Login, AuthorAvatar: githubAvatar(remote.User.Avatar), CreatedAt: remote.CreatedAt,
-		HeadRef: remote.Head.Ref, BaseRef: remote.Base.Ref, HeadSHA: remote.Head.SHA,
+		HeadRepository: strings.ToLower(remote.Head.Repo.FullName), HeadRef: remote.Head.Ref, BaseRef: remote.Base.Ref, HeadSHA: remote.Head.SHA,
 		Additions: remote.Additions, Deletions: remote.Deletions,
 		MetadataKnown: remote.RequestedReviewers != nil && remote.Labels != nil,
 	}
@@ -364,7 +381,16 @@ func (s *Service) verifyPulls(ctx context.Context, c storage.Chat, client *http.
 		_ = save(root, "pulls.json", state)
 		return
 	}
+	watches, err := s.Store.CIWatches(ctx, c.ID)
+	if err != nil {
+		return
+	}
 	links := map[string]bool{}
+	for link, w := range watches {
+		if w.Active() {
+			links[link] = true
+		}
+	}
 	pendingLinks := map[string]bool{}
 	for _, link := range state.Candidates {
 		links[link] = true
@@ -588,5 +614,15 @@ func (s *Service) verifyPulls(ctx context.Context, c storage.Chat, client *http.
 		}
 	}
 	state.Candidates = pending
-	_ = save(root, "pulls.json", state)
+	if err := save(root, "pulls.json", state); err != nil {
+		return
+	}
+	for link, w := range watches {
+		if !w.Active() {
+			continue
+		}
+		if err := s.advanceCI(ctx, c, w, known[link], state.CheckedAt); err != nil && !errors.Is(err, storage.ErrStale) && !errors.Is(err, storage.ErrActive) {
+			slog.Error("Could not update CI watch", "error", err)
+		}
+	}
 }

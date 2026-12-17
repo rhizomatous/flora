@@ -14,7 +14,7 @@ import {
 
 import type { ChatIdentity } from "./chat-identity";
 import { pullAppearance } from "./pull-appearance";
-import { PullChecksLabel } from "./pull-checks";
+import { CIWatch, PullChecksLabel } from "./pull-checks";
 import { openPull, usePullNavigation } from "./pull-navigation";
 import type { Pull, PullSummary } from "./pull-schemas";
 import { useChecksNow } from "./use-checks-now";
@@ -263,6 +263,9 @@ export function PullEventCard({ pull, opened }: { pull: Pull; opened: boolean })
         <span className="min-w-0 flex-1 truncate font-medium">{pull.title ?? "Pull request"}</span>
         <PullLineCounts pull={pull} />
       </a>
+      <CIWatch pull={pull}>
+        <PullChecksLabel pull={pull} />
+      </CIWatch>
     </Card>
   );
 }

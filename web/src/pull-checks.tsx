@@ -11,6 +11,8 @@ import { pullChecksSummary } from "./pull-checks-summary";
 import type { Pull } from "./pull-schemas";
 import { useChecksNow } from "./use-checks-now";
 
+export { CIWatch } from "./ci-watch";
+
 const tones: Record<string, string> = {
   success: "text-green-700 dark:text-green-400",
   failure: "text-red-700 dark:text-red-400",
