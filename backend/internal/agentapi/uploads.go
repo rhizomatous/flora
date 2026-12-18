@@ -29,7 +29,7 @@ func (b *API) upload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if b.uploads == nil {
-		http.Error(w, "Media uploads are disabled. Configure FLORA_UPLOAD_GITHUB_REPOSITORY on the Flora host.", http.StatusServiceUnavailable)
+		http.Error(w, githubapp.ErrMediaDisabled.Error(), http.StatusServiceUnavailable)
 		return
 	}
 	if r.ContentLength > maxUploadBytes {
@@ -61,8 +61,10 @@ func (b *API) upload(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case errors.As(err, &limit):
 			http.Error(w, "Choose a file up to 100 MiB.", http.StatusRequestEntityTooLarge)
+		case errors.Is(err, githubapp.ErrMediaDisabled):
+			http.Error(w, err.Error(), http.StatusServiceUnavailable)
 		case errors.Is(err, githubapp.ErrMediaRepository):
-			http.Error(w, "Check that the configured uploads repository is private and accessible to Flora.", http.StatusBadGateway)
+			http.Error(w, err.Error(), http.StatusBadGateway)
 		default:
 			http.Error(w, "Could not save the file. Check GitHub access and write permissions on the uploads repository's default branch.", http.StatusBadGateway)
 		}

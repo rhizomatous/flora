@@ -7,8 +7,10 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/rhizomatous/flora/backend/internal/githubapp"
+	"github.com/rhizomatous/flora/backend/internal/testfixture/githubtest"
 )
 
 type mediaTransport func(*http.Request) (*http.Response, error)
@@ -18,23 +20,26 @@ func (f mediaTransport) RoundTrip(r *http.Request) (*http.Response, error) { ret
 func TestMediaTargets(t *testing.T) {
 	store, _, b := fixture(t)
 	service := githubapp.New(store)
+	app := githubtest.Installation(t)
+	app.MediaEnabled, app.MediaRepositoryID = true, 7
+	if err := store.SaveGitHubApp(t.Context(), app); err != nil {
+		t.Fatal(err)
+	}
 	sha := strings.Repeat("a", 40)
 	status := 201
 	service.Client.Transport = mediaTransport(func(r *http.Request) (*http.Response, error) {
 		w := httptest.NewRecorder()
-		if r.Method == "GET" {
-			io.WriteString(w, `{"full_name":"org/media","private":true,"visibility":"private"}`)
+		if r.Method == "POST" {
+			fmt.Fprintf(w, `{"token":"ghs_test","expires_at":%q}`, time.Now().Add(time.Hour).Format(time.RFC3339))
+		} else if r.Method == "GET" {
+			io.WriteString(w, `{"id":7,"full_name":"org/flora-uploads","private":true,"visibility":"private"}`)
 		} else {
 			w.WriteHeader(status)
-			fmt.Fprintf(w, `{"commit":{"sha":%q},"content":{"path":%q},"message":%q}`, sha, strings.TrimPrefix(r.URL.Path, "/repos/org/media/contents/"), fixtureToken)
+			fmt.Fprintf(w, `{"commit":{"sha":%q},"content":{"path":%q},"message":%q}`, sha, strings.TrimPrefix(r.URL.Path, "/repos/org/flora-uploads/contents/"), fixtureToken)
 		}
 		return w.Result(), nil
 	})
-	var err error
-	b.uploads, err = githubapp.NewMediaRepository(service, "org/media")
-	if err != nil {
-		t.Fatal(err)
-	}
+	b.uploads = githubapp.NewMediaRepository(service)
 	for _, tc := range []struct{ body, prefix, suffix string }{
 		{"\x89PNG\r\n\x1a\n", "../../../", ".png?raw=true"},
 		{"GIF89a", "../../../", ".gif?raw=true"},
@@ -45,7 +50,7 @@ func TestMediaTargets(t *testing.T) {
 	} {
 		w := request(b, "POST", "/uploads?repo=another/repo", tc.body, fixtureCapability)
 		got := strings.TrimSpace(w.Body.String())
-		if w.Code != 200 || !strings.HasPrefix(got, tc.prefix+"org/media/blob/"+sha+"/flora/") || !strings.HasSuffix(got, tc.suffix) || strings.Contains(got, fixtureToken) {
+		if w.Code != 200 || !strings.HasPrefix(got, tc.prefix+"org/flora-uploads/blob/"+sha+"/flora/") || !strings.HasSuffix(got, tc.suffix) || strings.Contains(got, fixtureToken) {
 			t.Fatalf("unexpected result %d %q", w.Code, got)
 		}
 	}
@@ -67,11 +72,7 @@ func TestRejectedUploadsNeverReachGitHub(t *testing.T) {
 		t.Fatal("rejected file reached GitHub")
 		return nil, nil
 	})
-	var err error
-	b.uploads, err = githubapp.NewMediaRepository(service, "org/media")
-	if err != nil {
-		t.Fatal(err)
-	}
+	b.uploads = githubapp.NewMediaRepository(service)
 	for _, tc := range []struct {
 		method, body, token string
 		status              int

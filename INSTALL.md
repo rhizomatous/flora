@@ -83,32 +83,26 @@ systemd example. Manual startup does not install a service.
 
 ## Optional private media repository
 
-To let agents share PR screenshots and recordings, create a dedicated
-**private** GitHub repository and initialize its default branch with a README.
-Give Flora’s GitHub App installation access to it with **Contents** write
-permission. The default branch must allow the App to commit files directly.
+Open **Connections → GitHub** and turn on **PR media uploads**. Flora creates
+a private `flora-uploads` repository in the connected account. If the repository
+already exists, Flora asks before using it. Choose **Manage access** to grant
+the App access if the repository is missing from its installation.
+
+New GitHub Apps request **Repository creation** write permission. For an
+existing App, add that permission in the App’s GitHub settings and approve
+the change on the installation. You can also create a private `flora-uploads`
+repository yourself and give the App access without granting repository
+creation. The App needs **Contents** write access and permission to commit
+directly to the default branch.
 
 Give reviewers read access to the media repository. Everyone with that access
-can see every upload across projects. The same installation permissions also
-apply to ordinary Git and `gh` requests from every machine. Keep the repository
-private and use it only for files that can share that audience.
+can see uploads from all projects. Keep it private. Changing its visibility
+could expose earlier uploads.
 
-Uploads are off by default. Run `sudo systemctl edit flora` and set the
-repository on the host.
-
-```ini
-[Service]
-Environment="FLORA_UPLOAD_GITHUB_REPOSITORY=owner/flora-uploads"
-```
-
-Restart Flora. For manual startup, set the same environment variable on the
-Flora process. In a new machine, try `flora upload screenshot.png` and use the
-printed target in `![Screenshot](TARGET)` in a GitHub PR. Check the PR as a
-reviewer with access to both repositories.
-
-Each upload creates one commit under `flora/` in the media repository.
-The files remain in its Git history after a chat ends. Making that repository
-public would expose previous uploads.
+Try `flora upload screenshot.png` in a machine and use the printed target in
+`![Screenshot](TARGET)` in a GitHub PR. Each upload creates a commit under
+`flora/`. Turning uploads off stops new uploads through the CLI and keeps the
+repository and existing links intact.
 
 ## Trusted devcontainers
 
@@ -225,7 +219,8 @@ that address; inbound GitHub webhooks are disabled and are not required. Resume
 interrupted setup from the GitHub connection page, or refresh and choose an installation after an
 organization owner approves access. Project setup can select an available repository.
 
-GitHub broker credentials use the App installation's GitHub permissions. Run Check dependencies,
+Flora reserves repository creation for setup. The GitHub broker requests
+only the permissions used for agent work. Run Check dependencies,
 then create a project and chat. Metadata checks do
 not prove inference quota or repository writes. Startup performs no paid inference
 or GitHub writes. See [agent transport limits](agent/README.md).

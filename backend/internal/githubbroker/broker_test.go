@@ -6,6 +6,7 @@ import (
 	"crypto/rsa"
 	"crypto/x509"
 	"encoding/base64"
+	"encoding/json"
 	"encoding/pem"
 	"fmt"
 	"io"
@@ -283,6 +284,10 @@ func TestAppTokensStayBehindBrokerAndRenewAfterRejection(t *testing.T) {
 	}
 	renewals := 0
 	b.connection.Client.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		var scope struct{ Permissions map[string]string }
+		if err := json.NewDecoder(r.Body).Decode(&scope); err != nil || scope.Permissions["contents"] != "write" || scope.Permissions["repository_creation"] != "" || scope.Permissions["administration"] != "" {
+			t.Fatal("unexpected broker permissions", scope)
+		}
 		renewals++
 		if r.URL.Host != "api.github.com" || r.URL.Path != "/app/installations/40/access_tokens" || r.Method != "POST" {
 			t.Fatal(r.URL)

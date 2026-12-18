@@ -74,7 +74,7 @@ func TestManifestBindingAndResumption(t *testing.T) {
 	}
 	// Commit status summaries and check runs require separate GitHub permissions.
 	permissions := manifest["default_permissions"].(map[string]any)
-	if permissions["statuses"] != "read" || permissions["checks"] != "read" || permissions["contents"] != "write" || permissions["workflows"] != "write" {
+	if permissions["repository_creation"] != "write" || permissions["administration"] != nil || permissions["statuses"] != "read" || permissions["checks"] != "read" || permissions["contents"] != "write" || permissions["workflows"] != "write" {
 		t.Fatal("manifest cannot read checks or push workflow changes", permissions)
 	}
 	for _, secret := range []string{app.PrivateKey, app.ClientSecret, app.WebhookSecret, "github_pat_fixture"} {

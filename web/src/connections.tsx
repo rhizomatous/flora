@@ -4,6 +4,14 @@ import type { z } from "zod";
 
 import {
   Alert,
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
   Badge,
   Button,
   ButtonLink,
@@ -24,11 +32,14 @@ import {
   SectionHeader,
   SectionStack,
   SettingsGroup,
+  SettingsRow,
+  Switch,
   Text,
 } from "@flora/florets";
 
 import {
   connectionSchema,
+  mediaSchema,
   okSchema,
   repositoryPageSchema,
   startSchema,
@@ -108,6 +119,8 @@ export function ConnectionsPage({
 }) {
   const detail = path === "connections/github";
   const [connection, setConnection] = useState<Connection>();
+  const [existingMedia, setExistingMedia] = useState<{ id: number; installationID: number }>();
+  const mediaSwitch = useRef<HTMLElement>(null);
   const [callback, setCallback] = useState(readCallback);
   const [repositories, setRepositories] = useState<GitHubRepository[]>();
   const [nextPage, setNextPage] = useState(0);
@@ -183,6 +196,27 @@ export function ConnectionsPage({
   async function changed() {
     await load();
     onSaved(await request(settingsSchema, "settings"));
+  }
+  function toggleMedia(enabled: boolean, existingID?: number) {
+    if (!connection) return;
+    const { installationID } = connection;
+    void action(async () => {
+      setExistingMedia(undefined);
+      const result = await request(mediaSchema, "github/media", {
+        method: "POST",
+        body: { enabled, installationID, existingID },
+      });
+      if (result.existingID !== undefined) {
+        setExistingMedia({ id: result.existingID, installationID });
+        return;
+      }
+      setConnection((current) =>
+        current?.installationID === installationID
+          ? { ...current, mediaEnabled: result.enabled }
+          : current,
+      );
+      if (result.enabled) await loadRepositories();
+    });
   }
   async function complete() {
     if (!callback) return;
@@ -510,7 +544,73 @@ export function ConnectionsPage({
                     </Button>
                   </div>
                 )}
+                {!embedded && connected && (
+                  <SettingsRow
+                    label="PR media uploads"
+                    htmlFor="github-media"
+                    descriptionId="github-media-help"
+                    description={
+                      <span className="wrap-anywhere">
+                        {connection.mediaEnabled ? (
+                          <>
+                            Save screenshots and videos in{" "}
+                            <a
+                              className="underline"
+                              href={`https://github.com/${connection.account}/flora-uploads`}
+                              target="_blank"
+                              rel="noreferrer"
+                            >
+                              {connection.account}/flora-uploads
+                            </a>
+                          </>
+                        ) : (
+                          <>
+                            Create or reuse a private {connection.account}/flora-uploads repository
+                            for screenshots and videos
+                          </>
+                        )}
+                      </span>
+                    }
+                  >
+                    <Switch
+                      id="github-media"
+                      ref={mediaSwitch}
+                      aria-describedby="github-media-help"
+                      checked={connection.mediaEnabled}
+                      disabled={busy}
+                      onCheckedChange={(value) => {
+                        toggleMedia(value);
+                      }}
+                    />
+                  </SettingsRow>
+                )}
               </SettingsGroup>
+              <AlertDialog
+                open={!!existingMedia && existingMedia.installationID === connection.installationID}
+                onOpenChange={(open) => {
+                  if (!open) setExistingMedia(undefined);
+                }}
+              >
+                <AlertDialogContent finalFocus={mediaSwitch} className="wrap-anywhere">
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Use existing repository?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      {connection.account}/flora-uploads already exists. Everyone with read access
+                      can see uploads from all projects.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction
+                      onClick={() => {
+                        if (existingMedia) toggleMedia(true, existingMedia.id);
+                      }}
+                    >
+                      Use repository
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
             </Section>
           )}
           {!embedded && connected && (

@@ -6,34 +6,23 @@ import (
 	"encoding/base64"
 	"errors"
 	"io"
-	"io/fs"
 	"net/http"
 	"os"
 	"regexp"
-	"strings"
 	"time"
 )
 
-var ErrMediaRepository = errors.New("private GitHub uploads repository unavailable")
+var ErrMediaRepository = errors.New("Check that flora-uploads is private and the GitHub App has Contents write access to it.")
 
-var mediaName = regexp.MustCompile("^[a-zA-Z0-9-]+/[a-zA-Z0-9_.-]+$")
 var commitID = regexp.MustCompile("^[a-f0-9]{40}$")
 
 type MediaRepository struct {
 	service *Service
-	name    string
 	writer  chan struct{}
 }
 
-// NewMediaRepository returns nil when the host has no upload destination.
-func NewMediaRepository(service *Service, name string) (*MediaRepository, error) {
-	if name == "" {
-		return nil, nil
-	}
-	if !mediaName.MatchString(name) || !fs.ValidPath(name) {
-		return nil, errors.New("FLORA_UPLOAD_GITHUB_REPOSITORY must be OWNER/REPO")
-	}
-	return &MediaRepository{service: service, name: name, writer: make(chan struct{}, 1)}, nil
+func NewMediaRepository(service *Service) *MediaRepository {
+	return &MediaRepository{service: service, writer: make(chan struct{}, 1)}
 }
 
 // Create adds a new file to the default branch and returns its commit-pinned
@@ -45,6 +34,10 @@ func (m *MediaRepository) Create(ctx context.Context, media io.Reader, ext strin
 		defer func() { <-m.writer }()
 	case <-ctx.Done():
 		return "", ctx.Err()
+	}
+	app, err := m.service.Store.GitHubApp(ctx)
+	if err != nil || !app.Enabled || !app.MediaEnabled {
+		return "", ErrMediaDisabled
 	}
 	// Encode incrementally so a video and its base64 representation do not
 	// both occupy host memory. Complete the read before attempting a commit.
@@ -72,21 +65,17 @@ func (m *MediaRepository) Create(ctx context.Context, media io.Reader, ext strin
 		return "", err
 	}
 
-	token, err := m.service.Token(ctx)
+	// The setting may have changed while the machine was sending the file.
+	current, err := m.service.Store.GitHubApp(ctx)
+	if err != nil || !current.MediaEnabled || !current.Enabled || current.InstallationID != app.InstallationID || current.MediaRepositoryID != app.MediaRepositoryID {
+		return "", ErrMediaDisabled
+	}
+	token, err := m.service.mediaAccess(ctx, current)
 	if err != nil {
-		return "", ErrMediaRepository
+		return "", err
 	}
-	// Check the current visibility and identity just before every write.
-	// A rename, transfer, or visibility change must not silently redirect media.
-	var repo struct {
-		Name       string `json:"full_name"`
-		Private    bool
-		Visibility string
-	}
-	endpoint := "/repos/" + m.name
-	if err := m.service.call(ctx, http.MethodGet, endpoint, token, nil, &repo); err != nil || !strings.EqualFold(repo.Name, m.name) || !repo.Private || repo.Visibility != "private" {
-		return "", ErrMediaRepository
-	}
+	name := current.Account + "/" + mediaRepo
+	endpoint := "/repos/" + name
 	path := "flora/" + rand.Text() + ext
 	req, err := http.NewRequestWithContext(ctx, http.MethodPut, "https://api.github.com"+endpoint+"/contents/"+path, io.NewSectionReader(f, 0, size))
 	if err != nil {
@@ -105,5 +94,5 @@ func (m *MediaRepository) Create(ctx context.Context, media io.Reader, ext strin
 	if err := doGitHub(client, req, token, &result, http.StatusCreated); err != nil || !commitID.MatchString(result.Commit.SHA) || result.Content.Path != path {
 		return "", ErrRemote
 	}
-	return m.name + "/blob/" + result.Commit.SHA + "/" + path, nil
+	return name + "/blob/" + result.Commit.SHA + "/" + path, nil
 }

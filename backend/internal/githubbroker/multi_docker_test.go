@@ -18,6 +18,7 @@ import (
 	"github.com/rhizomatous/flora/backend/internal/githubapp"
 	"github.com/rhizomatous/flora/backend/internal/provisioning"
 	"github.com/rhizomatous/flora/backend/internal/storage"
+	"github.com/rhizomatous/flora/backend/internal/testfixture/githubtest"
 )
 
 // This fixture never uses a live GitHub token or sends a model request.
@@ -50,25 +51,41 @@ func TestMultiRepositoryDocker(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.Handle("/", b)
 	const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+	app := githubtest.Installation(t)
+	var created atomic.Bool
+	if err := s.SaveGitHubApp(ctx, app); err != nil {
+		t.Fatal(err)
+	}
 	github := githubapp.New(s)
 	github.Client.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		if r.Method == "POST" && r.URL.Path == "/app/installations/40/access_tokens" {
+			return response(r, 201, fmt.Sprintf(`{"token":%q,"expires_at":%q}`, fixtureToken, time.Now().Add(time.Hour).Format(time.RFC3339))), nil
+		}
+		if r.Method == "GET" && r.URL.Path == "/app/installations/40" {
+			return response(r, 200, `{"id":40,"app_id":12,"account":{"login":"org","type":"Organization"}}`), nil
+		}
 		if r.Header.Get("Authorization") != "Bearer "+fixtureToken {
 			return response(r, 401, ""), nil
 		}
-		if r.Method == "GET" && r.URL.Path == "/repos/octo/media" {
-			return response(r, 200, `{"full_name":"octo/media","private":true,"visibility":"private"}`), nil
+		const repo = `{"id":7,"full_name":"org/flora-uploads","private":true,"visibility":"private"}`
+		if r.Method == "POST" && r.URL.Path == "/orgs/org/repos" && created.CompareAndSwap(false, true) {
+			return response(r, 201, repo), nil
+		}
+		if r.Method == "GET" && r.URL.Path == "/repos/org/flora-uploads" {
+			if !created.Load() {
+				return response(r, 404, ""), nil
+			}
+			return response(r, 200, repo), nil
 		}
 		var file struct{ Content string }
-		if r.Method != "PUT" || !strings.HasPrefix(r.URL.Path, "/repos/octo/media/contents/flora/") || json.NewDecoder(r.Body).Decode(&file) != nil || file.Content != png {
+		if r.Method != "PUT" || !strings.HasPrefix(r.URL.Path, "/repos/org/flora-uploads/contents/flora/") || json.NewDecoder(r.Body).Decode(&file) != nil || file.Content != png {
 			return response(r, 400, ""), nil
 		}
-		path := strings.TrimPrefix(r.URL.Path, "/repos/octo/media/contents/")
+		path := strings.TrimPrefix(r.URL.Path, "/repos/org/flora-uploads/contents/")
 		return response(r, 201, fmt.Sprintf(`{"content":{"path":%q},"commit":{"sha":%q}}`, path, sha)), nil
 	})
-	media, err := githubapp.NewMediaRepository(github, "octo/media")
-	if err != nil {
-		t.Fatal(err)
-	}
+	b.connection.Client.Transport = github.Client.Transport
+	media := githubapp.NewMediaRepository(github)
 	mux.Handle("flora.internal/", agentapi.New(s, media))
 	ca, host := privateTLS(t, mux, image)
 	engine, err := docker.New("")
@@ -154,10 +171,22 @@ func TestMultiRepositoryDocker(t *testing.T) {
 		t.Fatal(err)
 	}
 	run("GH_HOST=invalid.invalid flora chat read " + old.PublicID + " | grep 'Hello from a referenced chat'")
-	target := run("echo " + png + " | base64 -d > /tmp/screenshot.png; flora upload /tmp/screenshot.png")
-	if !strings.HasPrefix(target, "../../../octo/media/blob/"+sha+"/flora/") || !strings.HasSuffix(target, ".png?raw=true") {
+	run("echo " + png + " | base64 -d > /tmp/screenshot.png")
+	const disabled = "if flora upload /tmp/screenshot.png; then exit 1; fi"
+	run(disabled)
+	settings := githubapp.New(s)
+	settings.Client.Transport = github.Client.Transport
+	if result, err := settings.SetMedia(ctx, 40, githubapp.MediaSettings{Enabled: true}); err != nil || !result.Enabled {
+		t.Fatal(result, err)
+	}
+	target := run("flora upload /tmp/screenshot.png")
+	if !strings.HasPrefix(target, "../../../org/flora-uploads/blob/"+sha+"/flora/") || !strings.HasSuffix(target, ".png?raw=true") {
 		t.Fatal("unexpected PR image target", target)
 	}
+	if _, err := settings.SetMedia(ctx, 40, githubapp.MediaSettings{}); err != nil {
+		t.Fatal(err)
+	}
+	run(disabled)
 	// A failed clone must leave the workspace and saved bases alone.
 	extraOutage.Store(true)
 	run("if git clone https://github.com/octo/extra /workspace/repos/octo/extra; then exit 1; fi; test ! -e /workspace/repos/octo/extra")

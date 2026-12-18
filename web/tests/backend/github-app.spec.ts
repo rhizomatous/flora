@@ -134,3 +134,63 @@ test("Connections and GitHub details support keyboard navigation, search and nar
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button",{name:"Change repository",exact:true})).toBeFocused();assert.deepEqual(errors,[]);
 });
+
+test("Media uploads confirm an existing private repo, support cancellation, and preserve state on failure", async ({page},testInfo)=>{
+    const account="a-long-organization-name-for-flora";
+    const link=account+"/flora-uploads";
+    let enabled=false;
+    let exists=true;
+    let fail=false;
+    let writes=0;
+    await page.route("**/api/github/connection", route=>route.fulfill({json:{state:"connected",slug:"flora-fixture",account,installationID:40,active:"app",mediaEnabled:enabled,installations:[{id:40,account:{login:account},suspended_at:null}]}}));
+    await page.route("**/api/github/repositories*",route=>route.fulfill({json:{repositories:[],nextPage:0}}));
+    await page.route("**/api/github/media",async route=>{
+        const data=route.request().postDataJSON() as {installationID:number; enabled:boolean; existingID?:number};
+        assert.equal(data.installationID,40);
+        if(fail) return route.fulfill({status:409,json:{error:"Check the private repository."}});
+        if(data.enabled && exists && data.existingID===undefined) return route.fulfill({json:{enabled:false,existingID:73}});
+        if(data.enabled&&exists)assert.equal(data.existingID,73);
+        enabled=data.enabled;
+        writes++;
+        await route.fulfill({json:{enabled}});
+    });
+    await logIn(page);
+    await openConnections(page);
+    await page.getByRole("link",{name:"GitHub connection",exact:true}).click();
+    const toggle=page.getByRole("switch",{name:"PR media uploads"});
+    await expect(toggle).not.toBeChecked();
+    await page.setViewportSize({width:375,height:800});
+    await toggle.focus();
+    await page.keyboard.press("Space");
+    const dialog=page.getByRole("alertdialog");
+    await expect(dialog).toContainText(link);
+    await expect(dialog).toBeInViewport();
+    await page.screenshot({animations:"disabled",path:testInfo.outputPath("media-existing.png")});
+    await page.getByRole("button",{name:"Cancel"}).click();
+    await expect(toggle).toBeFocused();
+    assert.equal(writes,0);
+    await toggle.click();
+    await page.getByRole("button",{name:"Use repository"}).click();
+    await expect(toggle).toBeChecked();
+    await expect(page.getByRole("link",{name:link})).toHaveAttribute("href","https://github.com/"+link);
+    for (const theme of ["dark","light"]){
+       await page.evaluate(value=>document.documentElement.classList.toggle("dark",value==="dark"),theme);
+       for (const width of [375,1280]){
+           await page.setViewportSize({width,height:870});
+           await expect(toggle).toBeInViewport();
+           assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+           await page.screenshot({animations:"disabled",path:testInfo.outputPath("media-"+theme+"-"+width+".png")});
+       }
+    }
+    await toggle.click();
+    await expect(toggle).not.toBeChecked();
+    fail=true;
+    await toggle.click();
+    await expect(page.getByText("Check the private repository.")).toBeVisible();
+    await expect(toggle).not.toBeChecked();
+    fail=false;
+    exists=false;
+    await toggle.click();
+    await expect(toggle).toBeChecked();
+    assert.equal(writes,3);
+});

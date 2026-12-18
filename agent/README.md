@@ -135,8 +135,10 @@ Image targets are relative to the PR. Video links open the file on GitHub.
 Reviewers need read access to the media repository.
 
 The CLI sends `GET /chats/{id}` and `POST /uploads` to `https://flora.internal`.
-The host verifies the repository is private before each upload and uses the
-GitHub Contents API to create the commit.
+The host checks the saved repository ID and private visibility for each upload.
+It requests a Contents write token scoped to that repository and commits the
+file through the GitHub Contents API. Only the authenticated GitHub settings
+route requests a repository creation token.
 
 Checkout gives each chat separate seven-day credentials for the Flora API and
 the GitHub broker. The CLI trusts the private CA and reads its credential from
