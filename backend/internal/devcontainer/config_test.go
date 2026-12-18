@@ -19,7 +19,7 @@ func TestCLIConfigs(t *testing.T) {
 		`{"dockerFile":"Dockerfile"}`,
 	} {
 		data := []byte(file)
-		if _, err := checkConfig(data); err != nil {
+		if _, _, err := checkConfig(data); err != nil {
 			t.Fatal(err)
 		}
 		if string(data) != file {
@@ -27,7 +27,7 @@ func TestCLIConfigs(t *testing.T) {
 		}
 	}
 	for _, file := range []string{"", "{\"image\":\"\xff\"}", "null", "[]", "{}", `{"image":"ubuntu"} garbage`, `{"dockerComposeFile":"docker-compose.yml"}`, `{"build":{"dockerfile":"Dockerfile","options":["--push"]}}`} {
-		if _, err := checkConfig([]byte(file)); err == nil {
+		if _, _, err := checkConfig([]byte(file)); err == nil {
 			t.Errorf("accepted %s", file)
 		}
 	}
@@ -126,7 +126,7 @@ func TestImageOnlyConfig(t *testing.T) {
 		`{ // tools are in the base image
 			"name":"App","image":"ghcr.io/example/app:2", "customizations":{"vscode":{}}, }`,
 	} {
-		if image, err := checkConfig([]byte(file)); err != nil || image == nil {
+		if image, _, err := checkConfig([]byte(file)); err != nil || image == nil {
 			t.Fatalf("%s: %v, %v", file, image, err)
 		}
 	}
@@ -139,7 +139,7 @@ func TestImageOnlyConfig(t *testing.T) {
 		`{"image":"debian","unknownInput":true}`,
 		`{"image":"debian","Image":"ubuntu"}`,
 	} {
-		if image, err := checkConfig([]byte(file)); err != nil || image != nil {
+		if image, _, err := checkConfig([]byte(file)); err != nil || image != nil {
 			t.Fatalf("%s: %v, %v", file, image, err)
 		}
 	}

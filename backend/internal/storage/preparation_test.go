@@ -18,7 +18,7 @@ func TestPreparationPinsImageBeforeCheckoutRetry(t *testing.T) {
 	must(t, err)
 	commit := strings.Repeat("a", 40)
 	digest := "local.invalid/flora-agent@sha256:" + strings.Repeat("b", 64)
-	must(t, s.PinPreparedImage(ctx, c.ID, p.Attempt, digest, commit))
+	must(t, s.PinPreparedImage(ctx, c.ID, p.Attempt, digest, commit, "make deps"))
 	must(t, s.Transition(ctx, c.ID, a.Message.ID, Failed, "Checkout failed"))
 	must(t, s.Close())
 	s = openTest(t, root)
@@ -32,10 +32,10 @@ func TestPreparationPinsImageBeforeCheckoutRetry(t *testing.T) {
 	wantError(t, s.SavePreparation(ctx, c.ID, p), ErrStale)
 	next, err := s.Preparation(ctx, c.ID)
 	must(t, err)
-	wantError(t, s.PinPreparedImage(ctx, c.ID, next.Attempt, image, ""), ErrStale)
+	wantError(t, s.PinPreparedImage(ctx, c.ID, next.Attempt, image, "", ""), ErrStale)
 	saved, err := s.Chat(ctx, c.ID)
 	must(t, err)
-	if saved.ImagePending || saved.ImageDigest != digest || saved.Configuration.Repositories[0].BuildCommit != commit || next.CanDefault {
+	if saved.PostCreateCommand != "make deps" || saved.ImagePending || saved.ImageDigest != digest || saved.Configuration.Repositories[0].BuildCommit != commit || next.CanDefault {
 		t.Fatal("retry changed image or checkout revision")
 	}
 }

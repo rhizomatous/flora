@@ -203,7 +203,7 @@ func TestChatDocker(t *testing.T) {
 	}
 	setupCommand := "printf 'setup complete\\n'; echo setup >> /workspace/setup-count; test -f /workspace/sample"
 	if testTypeScript {
-		setupCommand += ` && test "$(id -un)" = flora && sudo -n true && test ! -S /var/run/docker.sock && test "$(repo-tool)" = repo-tool-ok &&
+		setupCommand += ` && test -f post-created && test "$(id -un)" = flora && sudo -n true && test ! -S /var/run/docker.sock && test "$(repo-tool)" = repo-tool-ok &&
             printf '%s\n' 'const result: number = 6 * 7; console.log("typescript-result " + result)' > proof.ts &&
             tsc proof.ts`
 	}

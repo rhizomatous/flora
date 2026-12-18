@@ -44,7 +44,7 @@ func (s *Service) progressContext(ctx context.Context, chatID string, p *storage
 }
 
 func (s *Service) selectImage(ctx context.Context, c storage.Chat, p *storage.Preparation) error {
-	digest, commit := c.ImageDigest, ""
+	digest, commit, command := c.ImageDigest, "", ""
 	if s.Devcontainers != nil {
 		// Protect the gap between a cache hit and the durable chat pin.
 		if s.Devcontainers.HoldImages != nil {
@@ -56,13 +56,13 @@ func (s *Service) selectImage(ctx context.Context, c storage.Chat, p *storage.Pr
 			return err
 		}
 		if built.ID != "" {
-			digest, commit = provisioning.LocalImageDigest(built.ID), built.Commit
+			digest, commit, command = provisioning.LocalImageDigest(built.ID), built.Commit, built.PostCreateCommand
 		}
 	}
 	if c.Configuration.RequestedImage == storage.ImageDevcontainer && commit == "" {
 		return errors.New("The devcontainer is no longer available on this branch.")
 	}
-	if err := s.Store.PinPreparedImage(ctx, c.ID, p.Attempt, digest, commit); err != nil {
+	if err := s.Store.PinPreparedImage(ctx, c.ID, p.Attempt, digest, commit, command); err != nil {
 		return errors.New("Could not save the environment image.")
 	}
 	return nil

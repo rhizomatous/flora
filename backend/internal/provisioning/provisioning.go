@@ -505,7 +505,7 @@ func (m *Manager) start(ctx context.Context, chatID string, existingOnly bool) (
 			return Endpoint{}, errors.Join(fmt.Errorf("checkout: %w", err), stopErr, revokeErr)
 		}
 	}
-	if chat.Configuration.SetupCommand != "" {
+	if chat.PostCreateCommand != "" || chat.Configuration.SetupCommand != "" {
 		preparation.Report(ctx, "Running setup", "")
 	} else {
 		preparation.Report(ctx, "Starting agent", "")
@@ -643,6 +643,14 @@ func (m *Manager) containerSpec(chat storage.Chat, paths storage.Paths, imageID,
 	}
 	if m.cfg.ProviderAPIKey != "" {
 		env = append(env, "ANTHROPIC_API_KEY="+m.cfg.ProviderAPIKey)
+	}
+	if chat.PostCreateCommand != "" {
+		for _, repo := range chat.Configuration.Repositories {
+			if repo.Role == "core" && repo.BuildCommit != "" {
+				env = append(env, "FLORA_POST_CREATE_COMMAND="+chat.PostCreateCommand, "FLORA_POST_CREATE_DIR="+storage.RepositoryPath(chat.Configuration, repo))
+				break
+			}
+		}
 	}
 	if chat.Configuration.SetupCommand != "" {
 		env = append(env, "SETUP_COMMAND="+chat.Configuration.SetupCommand)

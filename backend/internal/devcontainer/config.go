@@ -14,7 +14,7 @@ import (
 // The CLI interprets images, Dockerfiles, Features and their options. Flora
 // owns container startup. Do not delegate Compose or arbitrary Docker command
 // line switches to the helper, which can access the installation daemon.
-func checkConfig(data []byte) (reference.Named, error) {
+func checkConfig(data []byte) (reference.Named, string, error) {
 	// Standardize edits comments in place. Keep the original archive digest intact.
 	raw, err := hujson.Standardize(bytes.Clone(data))
 	var config struct {
@@ -27,25 +27,29 @@ func checkConfig(data []byte) (reference.Named, error) {
 		} `json:"build"`
 	}
 	if err != nil || !utf8.Valid(data) || json.Unmarshal(raw, &config) != nil {
-		return nil, errors.New("Invalid devcontainer configuration.")
+		return nil, "", errors.New("Invalid devcontainer configuration.")
 	}
 	if config.Compose != nil || (config.Build != nil && config.Build.Options != nil) {
-		return nil, errors.New("Flora does not support Docker Compose or build.options in devcontainers.")
+		return nil, "", errors.New("Flora does not support Docker Compose or build.options in devcontainers.")
 	}
 	if config.Image == "" && config.Dockerfile == "" && (config.Build == nil || config.Build.Dockerfile == "") {
-		return nil, errors.New("The devcontainer needs an image or Dockerfile.")
+		return nil, "", errors.New("The devcontainer needs an image or Dockerfile.")
 	}
-	return standaloneImage(raw), nil
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &fields); err != nil {
+		return nil, "", errors.New("Invalid devcontainer configuration.")
+	}
+	command, err := postCreateCommand(fields["postCreateCommand"])
+	if err != nil {
+		return nil, "", err
+	}
+	return standaloneImage(fields), command, nil
 }
 
 // A Dockerfile can read its build context and Features can read lockfiles
 // or local tools. Only share a literal image with known, self-contained
 // settings. Match field names exactly as the CLI does.
-func standaloneImage(raw []byte) reference.Named {
-	var fields map[string]json.RawMessage
-	if json.Unmarshal(raw, &fields) != nil {
-		return nil
-	}
+func standaloneImage(fields map[string]json.RawMessage) reference.Named {
 	for key := range fields {
 		switch key {
 		case "image", "name", "$schema", "customizations", "remoteUser", "containerUser",

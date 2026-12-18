@@ -243,7 +243,8 @@ const (
 )
 
 type Chat struct {
-	ImagePending                                        bool `json:"-"`
+	PostCreateCommand                                   string `json:"-"`
+	ImagePending                                        bool   `json:"-"`
 	ActivityRevision, LastViewedRevision                int64
 	ExecutionRevision                                   int64
 	Execution                                           Execution
@@ -600,7 +601,7 @@ func (s *Store) Chat(ctx context.Context, chatID string) (Chat, error) {
 			return err
 		}
 		var digest, commit string
-		err = tx.QueryRowContext(ctx, "SELECT coalesce(image,''),build_commit,image IS NULL FROM chat_preparation WHERE chat_id=?", c.ID).Scan(&digest, &commit, &c.ImagePending)
+		err = tx.QueryRowContext(ctx, "SELECT coalesce(image,''),build_commit,image IS NULL,coalesce(command,'') FROM chat_preparation LEFT JOIN chat_post_create USING(chat_id) WHERE chat_id=?", c.ID).Scan(&digest, &commit, &c.ImagePending, &c.PostCreateCommand)
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}

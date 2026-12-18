@@ -26,7 +26,7 @@ type Resolver struct {
 }
 
 type Image struct {
-	ID, Commit string
+	ID, Commit, PostCreateCommand string
 }
 
 // Source describes the trusted revision to build. Base is set only when
@@ -88,7 +88,8 @@ func (r *Resolver) Resolve(ctx context.Context, repos []storage.Repository, bran
 	if err != nil || src == nil {
 		return Image{}, err
 	}
-	src.Base, err = checkConfig(src.Config)
+	var command string
+	src.Base, command, err = checkConfig(src.Config)
 	if err != nil {
 		return Image{}, err
 	}
@@ -107,5 +108,5 @@ func (r *Resolver) Resolve(ctx context.Context, repos []storage.Repository, bran
 	if err != nil || id == "" {
 		return Image{}, errors.New("Could not build the devcontainer agent. Check the repository configuration, GitHub access, Docker and registry access.")
 	}
-	return Image{ID: id, Commit: src.Commit}, nil
+	return Image{ID: id, Commit: src.Commit, PostCreateCommand: command}, nil
 }

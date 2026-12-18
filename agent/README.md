@@ -56,9 +56,22 @@ Docker socket. Flora sends it the archive without the GitHub token, project
 environment or chat credentials. Flora then layers the agent runtime onto
 the result using BuildKit. The socket stays out of the chat.
 
-Flora manages the user, mounts, startup and setup. It does not apply
-devcontainer runtime settings or run lifecycle commands. Compose and
-`build.options` are rejected. Builds have ten minutes to finish.
+After checkout, Flora runs `postCreateCommand` as the agent in the core
+repository. For example, `"postCreateCommand": "make deps"` installs project
+dependencies before the project's setup command runs in `/workspace`.
+Both commands share the setup timeout and log. A failure stops startup.
+Retry repeats the failed step. Restarting the same machine skips completed
+steps. A replacement machine runs them again.
+
+Use a string for a shell command, an array for a program with literal
+arguments, or an object of named commands to run in parallel. All named
+commands must succeed. Flora reads the hook from the selected repository
+config at the build commit. It does not expand Dev Container variables or
+run hooks from Features or base image metadata.
+
+Flora manages the user, mounts and startup. It ignores other lifecycle
+commands and runtime settings. Compose and `build.options` are rejected.
+Builds have ten minutes to finish.
 
 Flora saves finished image IDs in its local database. New chats at the same
 commit can reuse an image across restarts. Flora checks the immutable ID

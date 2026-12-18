@@ -286,6 +286,64 @@ func TestProvisioningDocker(t *testing.T) {
 		}
 	})
 
+	t.Run("postCreate retries only the failed step", func(t *testing.T) {
+		project, err := store.CreateProject(ctx, "devcontainer", storage.Configuration{
+			Repositories: []storage.Repository{
+				{Name: "example/lib", URL: "https://github.com/example/lib.git", BaseBranch: "main", Role: "extra"},
+				{Name: "example/app", URL: "https://github.com/example/app.git", BaseBranch: "main", Role: "core"},
+			},
+			SetupCommand: `test -f repos/example/app/created || exit 41
+echo setup >> /home/flora/setup/runs
+if [ ! -f tried ]; then touch tried; exit 23; fi`,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defaults := storage.ChatImage{Digest: testDigest, HarnessVersion: "2.5.1", Prepare: true, Discover: true}
+		chat, err := store.CreateChatRequestWithImage(ctx, project.ID, "test", defaults, "req", "hello", nil, nil, nil, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = store.AcceptMessage(ctx, chat.ID, "req", "hello"); err != nil {
+			t.Fatal(err)
+		}
+		prep, err := store.Preparation(ctx, chat.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		hook := `test -f /workspace/checked-out.txt && test "$PWD" = /workspace/repos/example/app || exit 42
+echo hook >> /home/flora/setup/runs
+if [ ! -f tried ]; then touch tried; exit 17; fi
+touch created`
+		if err = store.PinPreparedImage(ctx, chat.ID, prep.Attempt, LocalImageDigest(img.ID), strings.Repeat("a", 40), hook); err != nil {
+			t.Fatal(err)
+		}
+		paths, err := store.Paths(ctx, chat.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = os.MkdirAll(filepath.Join(paths.Workspace, "repos/example/app"), 0755); err != nil {
+			t.Fatal(err)
+		}
+		containers = append(containers, containerName(chat.ID))
+		for _, want := range []int{17, 23} {
+			_, err = m.Start(ctx, chat.ID)
+			var setupErr *SetupError
+			if !errors.As(err, &setupErr) || setupErr.ExitCode != want {
+				t.Fatalf("want exit %d, got %v", want, err)
+			}
+		}
+		if _, err = m.Start(ctx, chat.ID); err != nil {
+			t.Fatal(err)
+		}
+		if got := setupRuns(chat.ID); got != "hook\nhook\nsetup\nsetup" {
+			t.Fatalf("unexpected runs %q", got)
+		}
+		if err = m.Stop(ctx, chat.ID); err != nil {
+			t.Fatal(err)
+		}
+	})
+
 	t.Run("setup failure timeout and explicit retry", func(t *testing.T) {
 		isolatedConfig := cfg
 		isolatedConfig.MaxRunning = 1000

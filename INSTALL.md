@@ -120,8 +120,9 @@ same environment variable on the Flora process.
 
 **Only list branches you trust with the host and chat credentials.** The build
 helper has root-equivalent access through the Docker socket. Review who can
-push to each branch, along with its Dockerfiles, base images and Features.
-The chat runs the resulting image with its normal credentials.
+push to each branch and review its Dockerfiles, base images, Features and
+`postCreateCommand`. The command runs after checkout with the chat's normal
+credentials and project environment.
 
 Flora builds the helper on demand. Allow outbound access to Docker Hub,
 registry.npmjs.org, codeload.github.com and the registries and package sources

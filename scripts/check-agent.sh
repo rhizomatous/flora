@@ -27,7 +27,7 @@ check_devcontainer() {
 check_devcontainer '{"image":"ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391"}' 0
 typescript='{ // Build from the full repository.
   "build":{"dockerfile":"Dockerfile","context":".."},"features":{"./tool":{}},
-  "initializeCommand":"exit 1","postCreateCommand":"exit 1",
+  "initializeCommand":"exit 1","postCreateCommand":"test -f sample && test $(id -un) = flora && test ! -f post-created && touch post-created",
 }'
 check_devcontainer "$typescript" 1
 

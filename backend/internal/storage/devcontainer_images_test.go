@@ -22,7 +22,7 @@ func TestUnusedImagesProtectArchivedChatsAndGroupTags(t *testing.T) {
 	must(t, err)
 	p, err := s.Preparation(ctx, c.ID)
 	must(t, err)
-	must(t, s.PinPreparedImage(ctx, c.ID, p.Attempt, LocalImagePrefix+first, strings.Repeat("1", 40)))
+	must(t, s.PinPreparedImage(ctx, c.ID, p.Attempt, LocalImagePrefix+first, strings.Repeat("1", 40), ""))
 	must(t, s.Transition(ctx, c.ID, a.Message.ID, Failed, "setup failed"))
 	yes, revision := true, int64(0)
 	_, err = s.OrganizeChat(ctx, c.ID, ChatOrganization{Archived: &yes, Revision: &revision})
