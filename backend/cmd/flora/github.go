@@ -4,8 +4,10 @@ import (
 	"context"
 	"net"
 	"net/http"
+	"os"
 
 	"github.com/rhizomatous/flora/backend/internal/agentapi"
+	"github.com/rhizomatous/flora/backend/internal/githubapp"
 	"github.com/rhizomatous/flora/backend/internal/githubbroker"
 	"github.com/rhizomatous/flora/backend/internal/storage"
 )
@@ -18,7 +20,11 @@ func startPrivateAPI(ctx context.Context, store *storage.Store, engine githubbro
 	if err != nil {
 		return nil, nil, err
 	}
-	api := agentapi.New(store)
+	media, err := githubapp.NewMediaRepository(githubapp.New(store), os.Getenv("FLORA_UPLOAD_GITHUB_REPOSITORY"))
+	if err != nil {
+		return nil, nil, err
+	}
+	api := agentapi.New(store, media)
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		host := r.Host
 		if name, port, err := net.SplitHostPort(host); err == nil && port == "443" {

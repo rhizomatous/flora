@@ -81,6 +81,35 @@ Same-release checksums detect corruption, not compromise of the release source.
 The archive contains the binary, release identity, license, guides and an optional
 systemd example. Manual startup does not install a service.
 
+## Optional private media repository
+
+To let agents share PR screenshots and recordings, create a dedicated
+**private** GitHub repository and initialize its default branch with a README.
+Give Flora’s GitHub App installation access to it with **Contents** write
+permission. The default branch must allow the App to commit files directly.
+
+Give reviewers read access to the media repository. Everyone with that access
+can see every upload across projects. The same installation permissions also
+apply to ordinary Git and `gh` requests from every machine. Keep the repository
+private and use it only for files that can share that audience.
+
+Uploads are off by default. Run `sudo systemctl edit flora` and set the
+repository on the host.
+
+```ini
+[Service]
+Environment="FLORA_UPLOAD_GITHUB_REPOSITORY=owner/flora-uploads"
+```
+
+Restart Flora. For manual startup, set the same environment variable on the
+Flora process. In a new machine, try `flora upload screenshot.png` and use the
+printed target in `![Screenshot](TARGET)` in a GitHub PR. Check the PR as a
+reviewer with access to both repositories.
+
+Each upload creates one commit under `flora/` in the media repository.
+The files remain in its Git history after a chat ends. Making that repository
+public would expose previous uploads.
+
 ## Trusted devcontainers
 
 By default, new chats use Flora's release image. To let a repository supply

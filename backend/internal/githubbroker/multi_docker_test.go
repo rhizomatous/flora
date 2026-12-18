@@ -3,6 +3,8 @@ package githubbroker
 import (
 	"bytes"
 	"context"
+	"encoding/json"
+	"fmt"
 	"net/http"
 	"os"
 	"strings"
@@ -13,6 +15,7 @@ import (
 	"github.com/rhizomatous/flora/backend/internal/agentapi"
 	"github.com/rhizomatous/flora/backend/internal/changes"
 	"github.com/rhizomatous/flora/backend/internal/docker"
+	"github.com/rhizomatous/flora/backend/internal/githubapp"
 	"github.com/rhizomatous/flora/backend/internal/provisioning"
 	"github.com/rhizomatous/flora/backend/internal/storage"
 )
@@ -46,7 +49,27 @@ func TestMultiRepositoryDocker(t *testing.T) {
 	}
 	mux := http.NewServeMux()
 	mux.Handle("/", b)
-	mux.Handle("flora.internal/", agentapi.New(s))
+	const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+	github := githubapp.New(s)
+	github.Client.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		if r.Header.Get("Authorization") != "Bearer "+fixtureToken {
+			return response(r, 401, ""), nil
+		}
+		if r.Method == "GET" && r.URL.Path == "/repos/octo/media" {
+			return response(r, 200, `{"full_name":"octo/media","private":true,"visibility":"private"}`), nil
+		}
+		var file struct{ Content string }
+		if r.Method != "PUT" || !strings.HasPrefix(r.URL.Path, "/repos/octo/media/contents/flora/") || json.NewDecoder(r.Body).Decode(&file) != nil || file.Content != png {
+			return response(r, 400, ""), nil
+		}
+		path := strings.TrimPrefix(r.URL.Path, "/repos/octo/media/contents/")
+		return response(r, 201, fmt.Sprintf(`{"content":{"path":%q},"commit":{"sha":%q}}`, path, sha)), nil
+	})
+	media, err := githubapp.NewMediaRepository(github, "octo/media")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux.Handle("flora.internal/", agentapi.New(s, media))
 	ca, host := privateTLS(t, mux, image)
 	engine, err := docker.New("")
 	if err != nil {
@@ -131,6 +154,10 @@ func TestMultiRepositoryDocker(t *testing.T) {
 		t.Fatal(err)
 	}
 	run("GH_HOST=invalid.invalid flora chat read " + old.PublicID + " | grep 'Hello from a referenced chat'")
+	target := run("echo " + png + " | base64 -d > /tmp/screenshot.png; flora upload /tmp/screenshot.png")
+	if !strings.HasPrefix(target, "../../../octo/media/blob/"+sha+"/flora/") || !strings.HasSuffix(target, ".png?raw=true") {
+		t.Fatal("unexpected PR image target", target)
+	}
 	// A failed clone must leave the workspace and saved bases alone.
 	extraOutage.Store(true)
 	run("if git clone https://github.com/octo/extra /workspace/repos/octo/extra; then exit 1; fi; test ! -e /workspace/repos/octo/extra")

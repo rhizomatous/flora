@@ -53,15 +53,20 @@ func (s *Service) call(ctx context.Context, method, path, token string, body, ou
 	if err != nil {
 		return ErrRemote
 	}
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	return doGitHub(*s.Client, req, token, out, 0)
+}
+
+// doGitHub accepts any 2xx status when expected is zero. Never follow a
+// redirect with installation credentials or a private request body.
+func doGitHub(client http.Client, req *http.Request, token string, out any, expected int) error {
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
-	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
-	}
-	client := *s.Client
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	res, err := client.Do(req)
 	if err != nil {
@@ -71,7 +76,7 @@ func (s *Service) call(ctx context.Context, method, path, token string, body, ou
 	if res.StatusCode == 404 {
 		return storage.ErrNotFound
 	}
-	if res.StatusCode < 200 || res.StatusCode >= 300 {
+	if res.StatusCode < 200 || res.StatusCode >= 300 || (expected != 0 && res.StatusCode != expected) {
 		return ErrRemote
 	}
 	if out != nil && json.NewDecoder(io.LimitReader(res.Body, 8<<20)).Decode(out) != nil {
