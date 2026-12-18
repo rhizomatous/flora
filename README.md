@@ -23,7 +23,15 @@ prereleases, verifies it, installs Flora and starts a systemd service. An explic
 version is optional. See the [installation and operations guide](INSTALL.md) for
 the one-command install, prerequisites, release availability and offline recovery.
 
-Install [Nix](https://nixos.org/download/) with flakes and `nix-command` enabled.
+The [devcontainer](.devcontainer/devcontainer.json) uses the same Nix tools as
+the development shell. Editors run `make deps` after creating the devcontainer.
+To work on Flora in a Flora chat, [trust the branch](INSTALL.md#trusted-devcontainers)
+and set the project's setup command to `make deps`. Once setup finishes, run
+`make check smoke build-linux` directly. Rebuild the devcontainer after changing
+`flake.nix` or `flake.lock`.
+
+To develop on your host, install [Nix](https://nixos.org/download/) with flakes
+and `nix-command` enabled.
 The committed `flake.lock` pins the development environment on Linux (x86-64 and
 ARM64) and macOS (ARM64): Go 1.26, Node.js 24 with npm, Make, Git, curl, jq, and
 ripgrep. The flake also declares Intel macOS, but the current nixpkgs pin has

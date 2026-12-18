@@ -1,0 +1,9 @@
+{
+  "name": "Flora",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "context": ".."
+  },
+  "remoteUser": "vscode",
+  "postCreateCommand": "make deps"
+}
