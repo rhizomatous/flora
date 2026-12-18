@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/rhizomatous/flora/backend/internal/agentapi"
 	"github.com/rhizomatous/flora/backend/internal/changes"
 	"github.com/rhizomatous/flora/backend/internal/docker"
 	"github.com/rhizomatous/flora/backend/internal/provisioning"
@@ -43,7 +44,10 @@ func TestMultiRepositoryDocker(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ca, host := privateTLS(t, b, image)
+	mux := http.NewServeMux()
+	mux.Handle("/", b)
+	mux.Handle("flora.internal/", agentapi.New(s))
+	ca, host := privateTLS(t, mux, image)
 	engine, err := docker.New("")
 	if err != nil {
 		t.Fatal(err)
@@ -53,7 +57,7 @@ func TestMultiRepositoryDocker(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	access, err := NewAccess(b, engine, CheckoutConfig{Host: "flora-github.internal", CACert: ca, Timeout: time.Minute})
+	access, err := NewAccess(s, engine, CheckoutConfig{Host: "flora-github.internal", CACert: ca, Timeout: time.Minute})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,6 +120,17 @@ func TestMultiRepositoryDocker(t *testing.T) {
 	if err != nil || len(r.Snapshot.Bases) != 2 || len(r.Snapshot.Files) != 1 || r.Snapshot.Files[0].Repository != "octo/demo" {
 		t.Fatalf("before extra: %+v %v", r, err)
 	}
+	// The CLI must work without gh configuration and only read authorized chats.
+	run("flora --help | grep 'chat read'; test $(stat -c %a /home/flora/.flora-token) = 600")
+	run("if flora chat read " + old.ID + "; then exit 1; fi")
+	refs := []storage.ContextReference{{Kind: "chat", Label: old.Title, ChatID: old.ID}}
+	if _, err := s.AcceptMessageWithContext(ctx, chat.ID, "read-source", "Review", nil, refs); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.AcceptMessageWithContext(ctx, old.ID, "source", "Hello from a referenced chat", nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	run("GH_HOST=invalid.invalid flora chat read " + old.PublicID + " | grep 'Hello from a referenced chat'")
 	// A failed clone must leave the workspace and saved bases alone.
 	extraOutage.Store(true)
 	run("if git clone https://github.com/octo/extra /workspace/repos/octo/extra; then exit 1; fi; test ! -e /workspace/repos/octo/extra")

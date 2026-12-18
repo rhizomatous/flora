@@ -97,7 +97,7 @@ func TestBuildAgentContextAndCache(t *testing.T) {
 					files = append(files, h.Name)
 				}
 			}
-			want := []string{"Dockerfile", "entrypoint.sh", "flora/bashrc", "flora/devcontainer-feature.json", "flora/install.sh", "instructions.txt", "opencode.json"}
+			want := []string{"Dockerfile", "cli/main.go", "entrypoint.sh", "flora/bashrc", "flora/devcontainer-feature.json", "flora/install.sh", "instructions.txt", "opencode.json"}
 			if !slices.Equal(files, want) {
 				t.Errorf("unexpected build files %v", files)
 			}

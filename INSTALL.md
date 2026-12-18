@@ -142,8 +142,9 @@ Every startup manages the same private infrastructure, regardless of browser TLS
 Flora creates an owner-labeled Docker bridge, saves its immutable ID and inspected
 IPv4 gateway, and puts each agent on that bridge. Docker allocates the subnet from
 its configured pools; arrange pools to avoid LAN/VPN overlap before first startup.
-Agents resolve `flora-github.internal` through an injected hosts entry. No private
-DNS server or public domain is needed for the broker.
+Machines resolve `flora.internal` for the Flora CLI and `flora-github.internal`
+for Git and `gh` through hosts entries pointing to the same gateway. Each service
+has its own per-chat credential. Neither requires a private DNS server or public domain.
 
 The private broker listens on the owned gateway's **TCP 443**, bound to the Linux
 bridge device with `SO_BINDTODEVICE`. Foreign-interface ingress cannot reach it,
@@ -195,7 +196,7 @@ that address; inbound GitHub webhooks are disabled and are not required. Resume
 interrupted setup from the GitHub connection page, or refresh and choose an installation after an
 organization owner approves access. Project setup can select an available repository.
 
-Chat capabilities use the App installation's GitHub permissions. Run Check dependencies,
+GitHub broker credentials use the App installation's GitHub permissions. Run Check dependencies,
 then create a project and chat. Metadata checks do
 not prove inference quota or repository writes. Startup performs no paid inference
 or GitHub writes. See [agent transport limits](agent/README.md).

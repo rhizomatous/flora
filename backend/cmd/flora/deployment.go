@@ -21,6 +21,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/rhizomatous/flora/backend/internal/agentapi"
 	"github.com/rhizomatous/flora/backend/internal/auth"
 	"github.com/rhizomatous/flora/backend/internal/docker"
 	"github.com/rhizomatous/flora/backend/internal/storage"
@@ -241,7 +242,7 @@ func brokerTLS(ca *x509.Certificate, key *ecdsa.PrivateKey) *tls.Config {
 	// GetCertificate may run concurrently for different containers.
 	var lock sync.Mutex
 	return &tls.Config{MinVersion: tls.VersionTLS12, GetCertificate: func(hello *tls.ClientHelloInfo) (*tls.Certificate, error) {
-		if hello.ServerName != brokerName {
+		if hello.ServerName != brokerName && hello.ServerName != agentapi.Host {
 			return nil, errors.New("unrecognized broker SNI")
 		}
 		lock.Lock()
@@ -253,7 +254,7 @@ func brokerTLS(ca *x509.Certificate, key *ecdsa.PrivateKey) *tls.Config {
 		if err != nil {
 			return nil, err
 		}
-		leaf := &x509.Certificate{SerialNumber: serial(), DNSNames: []string{brokerName}, NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(7 * 24 * time.Hour), KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}}
+		leaf := &x509.Certificate{SerialNumber: serial(), DNSNames: []string{brokerName, agentapi.Host}, NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(7 * 24 * time.Hour), KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}}
 		der, err := x509.CreateCertificate(rand.Reader, leaf, ca, &leafKey.PublicKey, key)
 		if err != nil {
 			return nil, err

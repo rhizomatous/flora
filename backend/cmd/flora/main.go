@@ -118,7 +118,7 @@ func main() {
 	var automatic deployment
 	var brokerOption brokerListenerConfig
 	var automaticCA []byte
-	var networkID, brokerGateway, githubHost, githubListen string
+	var networkID, brokerGateway, githubHost, privateListen string
 	{
 		engine, err := docker.New(*dockerSocket)
 		if err != nil {
@@ -169,7 +169,7 @@ func main() {
 		slog.Info("First-run setup link is in the private deployment/setup-link file")
 		automatic, automaticCA = d, ca
 		networkID, brokerGateway = d.NetworkID, d.Gateway
-		githubHost, githubListen = brokerName, net.JoinHostPort(d.Gateway, "443")
+		githubHost, privateListen = brokerName, net.JoinHostPort(d.Gateway, "443")
 		brokerOption = brokerListenerConfig{Device: device, TLS: brokerTLS(cert, key)}
 	}
 	{
@@ -182,7 +182,7 @@ func main() {
 		defer engine.Close()
 		{
 			n, err := engine.NetworkInspect(ctx, networkID)
-			if err != nil || n.ID != networkID || n.Driver != "bridge" || n.Internal || len(n.Gateways) != 1 || n.Gateways[0] != brokerGateway || githubHost != brokerName || githubListen != net.JoinHostPort(brokerGateway, "443") {
+			if err != nil || n.ID != networkID || n.Driver != "bridge" || n.Internal || len(n.Gateways) != 1 || n.Gateways[0] != brokerGateway || githubHost != brokerName || privateListen != net.JoinHostPort(brokerGateway, "443") {
 				slog.Error("Owned bridge or broker listener differs from installed configuration; restore the recorded network before starting Flora")
 				os.Exit(1)
 			}
@@ -200,9 +200,9 @@ func main() {
 		reviewCtx, stopReview := context.WithCancel(ctx)
 		reviewDone := make(chan struct{})
 		reviewer := changes.New(store, engine)
-		access, _, err := startGitHub(ctx, store, engine, githubbroker.CheckoutConfig{Host: githubHost, CACert: string(ca), UseChatAuthor: true}, githubListen, brokerOption)
+		access, _, err := startPrivateAPI(ctx, store, engine, githubbroker.CheckoutConfig{Host: githubHost, CACert: string(ca), UseChatAuthor: true}, privateListen, brokerOption)
 		if err != nil {
-			slog.Error("Cannot configure container GitHub access", "error", err)
+			slog.Error("Cannot start private agent services", "error", err)
 			os.Exit(1)
 		}
 		cfg := provisioning.Config{NetworkID: networkID, BrokerGateway: brokerGateway, ImageRef: *agentImage, ImageDigest: *agentDigest, ImageID: *agentID, HarnessVersion: "2.5.1", MaxRunning: *maxRunning, UseSettings: true, MaxRunningOverride: maxOverride}
@@ -312,14 +312,14 @@ type brokerListenerConfig struct {
 	TLS    *tls.Config
 }
 
-func serveGitHub(ctx context.Context, broker *githubbroker.Broker, addr string, option brokerListenerConfig) (net.Addr, error) {
+func servePrivate(ctx context.Context, handler http.Handler, addr string, option brokerListenerConfig) (net.Addr, error) {
 	host, _, err := net.SplitHostPort(addr)
 	if err != nil {
-		return nil, errors.New("GitHub listen address must be a private IP:port")
+		return nil, errors.New("Agent listen address must be a private IP:port")
 	}
 	ip := net.ParseIP(host)
 	if ip == nil || (!ip.IsPrivate() && !ip.IsLoopback()) {
-		return nil, errors.New("GitHub listener must bind a private or loopback IP")
+		return nil, errors.New("Agent listener must bind a private or loopback IP")
 	}
 	if option.TLS == nil {
 		return nil, errors.New("private broker TLS configuration is required")
@@ -328,7 +328,7 @@ func serveGitHub(ctx context.Context, broker *githubbroker.Broker, addr string, 
 	if err != nil {
 		return nil, err
 	}
-	srv := &http.Server{Handler: broker, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: time.Minute,
+	srv := &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: time.Minute,
 		TLSConfig: option.TLS}
 	go func() {
 		<-ctx.Done()
@@ -338,7 +338,7 @@ func serveGitHub(ctx context.Context, broker *githubbroker.Broker, addr string, 
 	}()
 	go func() {
 		if err := srv.Serve(tls.NewListener(listener, srv.TLSConfig)); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			slog.Error("GitHub transport stopped; container GitHub access is unavailable")
+			slog.Error("Private listener stopped. Flora and GitHub commands are unavailable.")
 		}
 	}()
 	return listener.Addr(), nil

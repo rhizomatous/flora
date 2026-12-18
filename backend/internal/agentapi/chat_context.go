@@ -1,4 +1,4 @@
-package githubbroker
+package agentapi
 
 import (
 	"encoding/json"
@@ -11,12 +11,12 @@ import (
 
 // readChat uses the agent's existing revocable credential. Authorization comes from
 // accepted user references in its own conversation; no browser credential enters the container.
-func (b *Broker) readChat(w http.ResponseWriter, r *http.Request, reader, credential string) {
+func (b *API) readChat(w http.ResponseWriter, r *http.Request, reader, credential string) {
 	if r.Method != http.MethodGet {
 		w.WriteHeader(http.StatusMethodNotAllowed)
 		return
 	}
-	target := strings.TrimPrefix(r.URL.Path, "/api/v3/flora/chats/")
+	target := strings.TrimPrefix(r.URL.Path, "/chats/")
 	if target == "" || strings.ContainsAny(target, "/\\\x00") {
 		http.NotFound(w, r)
 		return

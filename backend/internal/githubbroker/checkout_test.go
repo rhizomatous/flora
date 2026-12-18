@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -20,7 +22,7 @@ func (f execFunc) Exec(ctx context.Context, id, user string, cmd []string, in io
 }
 
 func TestCheckoutPersistenceBeforeReleaseAndRetry(t *testing.T) {
-	s, chat, b := fixture(t)
+	s, chat, _ := fixture(t)
 	ctx := context.Background()
 	paths, err := s.Paths(ctx, chat.ID)
 	if err != nil {
@@ -58,7 +60,7 @@ func TestCheckoutPersistenceBeforeReleaseAndRetry(t *testing.T) {
 		}
 		return 0, nil
 	})
-	a, err := NewAccess(b, engine, CheckoutConfig{Host: "github.internal", CACert: "fixture-ca"})
+	a, err := NewAccess(s, engine, CheckoutConfig{Host: "github.internal", CACert: "fixture-ca"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,14 +91,14 @@ func TestCheckoutPersistenceBeforeReleaseAndRetry(t *testing.T) {
 }
 
 func TestCanceledCheckoutDoesNotRelease(t *testing.T) {
-	s, chat, b := fixture(t)
+	s, chat, _ := fixture(t)
 	paths, err := s.Paths(context.Background(), chat.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	var issued string
-	a, err := NewAccess(b, execFunc(func(_ context.Context, _ string, user string, _ []string, input io.Reader, _ io.Writer, diagnostics io.Writer) (int, error) {
+	var issued, floraToken string
+	a, err := NewAccess(s, execFunc(func(_ context.Context, _ string, user string, _ []string, input io.Reader, _ io.Writer, diagnostics io.Writer) (int, error) {
 		if user == "0" {
 			t.Fatal("released canceled checkout")
 		}
@@ -106,6 +108,12 @@ func TestCanceledCheckoutDoesNotRelease(t *testing.T) {
 			t.Fatal("credential was not delivered")
 		}
 		issued = matches[1]
+		match := regexp.MustCompile("'([A-Z2-7]+)' > /home/flora/.flora-token").FindStringSubmatch(string(raw))
+		if len(match) != 2 || match[1] == issued {
+			t.Fatal("missing independent Flora credential")
+		}
+		floraToken = match[1]
+		io.WriteString(diagnostics, floraToken)
 		cancel()
 		io.WriteString(diagnostics, "network interrupted\n")
 		return -1, context.Canceled
@@ -120,13 +128,20 @@ func TestCanceledCheckoutDoesNotRelease(t *testing.T) {
 	if err != nil || len(chat.StartingCommits) != 0 {
 		t.Fatal("cancellation recorded base")
 	}
+	if _, err := s.AgentCapability(context.Background(), floraToken, time.Now()); !errors.Is(err, storage.ErrNotFound) {
+		t.Fatal("Flora credential survived cancellation")
+	}
+	log, err := os.ReadFile(filepath.Join(paths.Logs, "checkout.log"))
+	if err != nil || strings.Contains(string(log), floraToken) || !strings.Contains(string(log), "[redacted]") {
+		t.Fatal("unsafe checkout diagnostics", err)
+	}
 	if _, err := s.GitHubCapability(context.Background(), issued, time.Now()); !errors.Is(err, storage.ErrNotFound) {
 		t.Fatal("issued credential survived cancellation")
 	}
 }
 
 func TestCheckoutUsesSavedAuthorAfterSettingsChange(t *testing.T) {
-	s, original, b := fixture(t)
+	s, original, _ := fixture(t)
 	ctx := context.Background()
 	prefs := storage.DefaultPreferences()
 	prefs.AuthorName = "Author's Name"
@@ -148,7 +163,7 @@ func TestCheckoutUsesSavedAuthorAfterSettingsChange(t *testing.T) {
 		t.Fatal(err)
 	}
 	configured := false
-	a, err := NewAccess(b, execFunc(func(_ context.Context, _ string, user string, _ []string, in io.Reader, out, diagnostics io.Writer) (int, error) {
+	a, err := NewAccess(s, execFunc(func(_ context.Context, _ string, user string, _ []string, in io.Reader, out, diagnostics io.Writer) (int, error) {
 		raw, _ := io.ReadAll(in)
 		script := string(raw)
 		if strings.Contains(script, "git config --global user.name") {
@@ -174,10 +189,10 @@ func TestCheckoutUsesSavedAuthorAfterSettingsChange(t *testing.T) {
 }
 
 func TestCheckoutOnlyClonesCoreRepositories(t *testing.T) {
-	s, fixtureChat, b := fixture(t)
+	s, fixtureChat, _ := fixture(t)
 	ctx := context.Background()
 	var scripts []string
-	a, err := NewAccess(b, execFunc(func(_ context.Context, _ string, _ string, _ []string, in io.Reader, out io.Writer, _ io.Writer) (int, error) {
+	a, err := NewAccess(s, execFunc(func(_ context.Context, _ string, _ string, _ []string, in io.Reader, out io.Writer, _ io.Writer) (int, error) {
 		raw, _ := io.ReadAll(in)
 		scripts = append(scripts, string(raw))
 		if strings.Contains(string(raw), "git cat-file") {
@@ -208,7 +223,7 @@ func TestCheckoutOnlyClonesCoreRepositories(t *testing.T) {
 				t.Fatal(err)
 			}
 			credential := fixtureCapability + fmt.Sprint(count)
-			if err := s.ReplaceGitHubCapability(ctx, chat.ID, credential, time.Now().Add(time.Hour)); err != nil {
+			if err := s.ReplaceMachineCapabilities(ctx, chat.ID, credential, "agent-"+credential, time.Now().Add(time.Hour)); err != nil {
 				t.Fatal(err)
 			}
 			scripts = nil
@@ -224,12 +239,13 @@ func TestCheckoutOnlyClonesCoreRepositories(t *testing.T) {
 					t.Fatal("extra cloned eagerly")
 				}
 			}
+
 		})
 	}
 }
 
 func TestOverriddenBranchCheckoutKeepsResolvedBaseOnRetry(t *testing.T) {
-	store, original, broker := fixture(t)
+	store, original, _ := fixture(t)
 	ctx := context.Background()
 	chat, err := store.CreateChatRequestWithBranches(ctx, original.ProjectID, "Release", original.ImageDigest, original.HarnessVersion, "release", "Fix", nil, map[string]string{"octo/demo": "release/stable"})
 	if err != nil {
@@ -243,7 +259,7 @@ func TestOverriddenBranchCheckoutKeepsResolvedBaseOnRetry(t *testing.T) {
 	if err := store.UpdateProject(ctx, project.ID, project.Name, project.Configuration); err != nil {
 		t.Fatal(err)
 	}
-	access := &Access{broker: broker, cfg: CheckoutConfig{Host: "github.internal"}}
+	access := &Access{store: store, cfg: CheckoutConfig{Host: "github.internal"}}
 	sha := strings.Repeat("c", 40)
 	run := func(script string) (string, error) {
 		if !strings.Contains(script, "'refs/heads/release/stable'") || !strings.Contains(script, "'+refs/heads/release/stable:refs/remotes/origin/release/stable'") || strings.Contains(script, "refs/heads/next") {
@@ -272,8 +288,8 @@ func TestOverriddenBranchCheckoutKeepsResolvedBaseOnRetry(t *testing.T) {
 }
 
 func TestCheckoutPinnedDevcontainerCommit(t *testing.T) {
-	store, chat, b := fixture(t)
-	a, err := NewAccess(b, execFunc(nil), CheckoutConfig{Host: "github.internal", CACert: "fixture-ca"})
+	store, chat, _ := fixture(t)
+	a, err := NewAccess(store, execFunc(nil), CheckoutConfig{Host: "github.internal", CACert: "fixture-ca"})
 	if err != nil {
 		t.Fatal(err)
 	}

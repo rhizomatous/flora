@@ -3,7 +3,6 @@
 package githubbroker
 
 import (
-	"context"
 	"errors"
 	"io"
 	"io/fs"
@@ -31,10 +30,6 @@ func New(store *storage.Store) *Broker {
 	transport.Proxy = nil
 	transport.DisableCompression = true
 	return &Broker{store: store, transport: transport, connection: githubapp.New(store)}
-}
-
-func (b *Broker) Revoke(ctx context.Context, chatID string) error {
-	return b.store.RevokeGitHubCapability(ctx, chatID)
 }
 
 var gitPath = regexp.MustCompile("^/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/(info/refs|git-upload-pack|git-receive-pack)$")
@@ -66,11 +61,7 @@ func (b *Broker) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	path, escaped := r.URL.Path, r.URL.EscapedPath()
-	if strings.HasPrefix(path, "/api/v3/flora/chats/") && escaped == path {
-		b.readChat(w, r, chatID, credential)
-		return
-	}
-	if path == "/api/v3/flora/repositories" {
+	if strings.HasPrefix(path, "/api/v3/flora/") {
 		http.NotFound(w, r)
 		return
 	}

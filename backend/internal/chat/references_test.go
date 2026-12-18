@@ -30,7 +30,7 @@ func TestRuntimeReferencesContainPointersOnly(t *testing.T) {
 	if err != nil || len(parts) != 4 {
 		t.Fatal(parts, err)
 	}
-	if parts[0]["text"] != text || !strings.Contains(parts[1]["text"], "/workspace/main.go") || !strings.Contains(parts[2]["text"], "gh api /flora/chats/source-chat") || !strings.Contains(parts[3]["text"], "https://github.com/owner/repo/pull/42") {
+	if parts[0]["text"] != text || !strings.Contains(parts[1]["text"], "/workspace/main.go") || !strings.Contains(parts[2]["text"], "flora chat read source-chat") || !strings.Contains(parts[3]["text"], "https://github.com/owner/repo/pull/42") {
 		t.Fatal(parts)
 	}
 }

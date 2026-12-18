@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 export GOTOOLCHAIN=local
+go -C agent test ./...
 image=flora-agent-test:ci
 docker build -t "$image" agent/image
 FLORA_PROVISIONING_TEST_IMAGE=$image go -C backend test -race -count=1 -v -run '^Test(ProvisioningDocker|ModelMetadataDocker|SettingsDocker|MCPDockerLifecycle)$' ./internal/provisioning

@@ -105,11 +105,24 @@ func TestCapabilityFileCannotEscapeRuntimeRoot(t *testing.T) {
 	if len(values) != 1 || values[0] != "capability-test-secret" {
 		t.Fatal("missing known capability")
 	}
+	tokenPath := filepath.Join(paths.RuntimeState, ".flora-token")
+	if err := os.WriteFile(tokenPath, []byte("flora-test-secret\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if got := Text("flora-test-secret", Values(ctx, store, c.ID)...); got != "[redacted]" {
+		t.Fatal("missing Flora credential")
+	}
+	if err := os.Remove(tokenPath); err != nil {
+		t.Fatal(err)
+	}
 	outside := filepath.Join(t.TempDir(), "outside")
 	if err := os.WriteFile(outside, []byte("private.test:\n  oauth_token: outside-secret\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, tokenPath); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Symlink(outside, file); err != nil {
