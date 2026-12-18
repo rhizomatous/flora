@@ -24,11 +24,10 @@ version is optional. See the [installation and operations guide](INSTALL.md) for
 the one-command install, prerequisites, release availability and offline recovery.
 
 The [devcontainer](.devcontainer/devcontainer.json) uses the same Nix tools as
-the development shell. Editors run `make deps` after creating the devcontainer.
-To work on Flora in a Flora chat, [trust the branch](INSTALL.md#trusted-devcontainers)
-and set the project's setup command to `make deps`. Once setup finishes, run
-`make check smoke build-linux` directly. Rebuild the devcontainer after changing
-`flake.nix` or `flake.lock`.
+the development shell. To use it in a Flora chat, [trust the branch](INSTALL.md#trusted-devcontainers)
+and choose **Devcontainer** in New chat. The devcontainer runs `make deps`
+automatically after checkout. Once setup finishes, run `make check smoke build-linux`.
+Rebuild the devcontainer after changing `flake.nix` or `flake.lock`.
 
 To develop on your host, install [Nix](https://nixos.org/download/) with flakes
 and `nix-command` enabled.
