@@ -4,9 +4,9 @@ package githubbroker
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"io"
+	"io/fs"
 	"log"
 	"log/slog"
 	"net/http"
@@ -21,10 +21,9 @@ import (
 )
 
 type Broker struct {
-	connection  *githubapp.Service
-	store       *storage.Store
-	transport   http.RoundTripper
-	materialize func(context.Context, string, string) (string, error)
+	connection *githubapp.Service
+	store      *storage.Store
+	transport  http.RoundTripper
 }
 
 func New(store *storage.Store) *Broker {
@@ -38,7 +37,7 @@ func (b *Broker) Revoke(ctx context.Context, chatID string) error {
 	return b.store.RevokeGitHubCapability(ctx, chatID)
 }
 
-var gitPath = regexp.MustCompile(`^/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\.git/(info/refs|git-upload-pack|git-receive-pack)$`)
+var gitPath = regexp.MustCompile("^/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/(info/refs|git-upload-pack|git-receive-pack)$")
 
 func (b *Broker) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	credential := ""
@@ -71,43 +70,20 @@ func (b *Broker) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		b.readChat(w, r, chatID, credential)
 		return
 	}
-	if path == "/api/v3/flora/repositories" && escaped == path {
-		if r.Method != http.MethodPost {
-			w.WriteHeader(http.StatusMethodNotAllowed)
-			return
-		}
-		var in struct {
-			Repository string `json:"repository"`
-		}
-		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&in) != nil || in.Repository == "" {
-			http.Error(w, "provide a repository identity", http.StatusBadRequest)
-			return
-		}
-		if b.materialize == nil {
-			http.Error(w, "repository fetching unavailable", http.StatusServiceUnavailable)
-			return
-		}
-		p, err := b.materialize(r.Context(), chatID, in.Repository)
-		if err != nil {
-			var validation *MaterializeValidationError
-			if errors.As(err, &validation) {
-				http.Error(w, validation.Message, http.StatusBadRequest)
-			} else {
-				// Do not log raw executor/storage errors or request input: either
-				// may contain credentials or host paths.
-				slog.Warn("Repository materialization unavailable; check storage, Docker, repository and token permissions", "chat", chatID)
-				http.Error(w, "Repository fetch unavailable. Check storage, Docker, repository and token permissions, then retry.", http.StatusServiceUnavailable)
-			}
-			return
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]string{"path": p})
+	if path == "/api/v3/flora/repositories" {
+		http.NotFound(w, r)
 		return
 	}
+	gitRoute := gitPath.FindStringSubmatch(path)
 	origin := "https://api.github.com"
 	git := false
 	switch {
-	case gitPath.MatchString(path) && path == escaped:
+	case path == escaped && gitRoute != nil && fs.ValidPath(gitRoute[1]) && !strings.HasPrefix(path, "/api/v3/"):
+		// Git accepts HTTPS clone URLs with or without the .git suffix.
+		if !strings.HasSuffix(gitRoute[1], ".git") {
+			path = "/" + gitRoute[1] + ".git/" + gitRoute[2]
+			escaped = path
+		}
 		origin, git = "https://github.com", true
 	case path == "/api/graphql" && escaped == path:
 		path, escaped = "/graphql", "/graphql"
@@ -176,6 +152,14 @@ func (b *Broker) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			resp.ContentLength = -1
 			resp.Body = &noTrailerBody{ReadCloser: newRedactedBody(resp.Body, secrets), response: resp}
 			if r.Method == http.MethodPost {
+				if git && resp.StatusCode == http.StatusOK && strings.HasSuffix(path, "/git-upload-pack") {
+					// The client still has to receive the pack and check out the files.
+					// Never wait on Docker here or treat this request as a completed clone.
+					repo := strings.TrimSuffix(strings.TrimPrefix(path, "/"), ".git/git-upload-pack")
+					if err := b.store.ObserveFetch(r.Context(), chatID, repo); err != nil {
+						slog.Warn("Could not record Git fetch", "chat", chatID, "error", err)
+					}
+				}
 				if branch != "" && resp.StatusCode == 200 {
 					repo := strings.ToLower(strings.TrimSuffix(strings.TrimPrefix(path, "/"), ".git/git-receive-pack"))
 					if err := b.store.RecordCIPush(r.Context(), chatID, repo, branch, head); err != nil {

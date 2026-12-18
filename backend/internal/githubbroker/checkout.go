@@ -40,8 +40,6 @@ type Access struct {
 	locks  sync.Map
 }
 
-// NewAccess wires the broker's repository helper. Call it before serving the
-// broker; the same broker must handle the container's git and gh requests.
 func NewAccess(broker *Broker, engine Executor, cfg CheckoutConfig) (*Access, error) {
 	u, err := url.Parse("https://" + cfg.Host)
 	if err != nil || u.Host != cfg.Host || u.Hostname() == "" || u.Port() != "" || u.User != nil || u.Path != "" || u.RawQuery != "" || strings.ContainsAny(cfg.Host, "\r\n\t '") || cfg.CACert == "" || broker == nil || engine == nil {
@@ -56,9 +54,7 @@ func NewAccess(broker *Broker, engine Executor, cfg CheckoutConfig) (*Access, er
 	if cfg.Timeout <= 0 {
 		cfg.Timeout = 2 * time.Minute
 	}
-	a := &Access{broker: broker, engine: engine, cfg: cfg}
-	broker.materialize = a.Materialize
-	return a, nil
+	return &Access{broker: broker, engine: engine, cfg: cfg}, nil
 }
 
 func (a *Access) Revoke(ctx context.Context, chatID string) error {
@@ -153,9 +149,7 @@ func (a *Access) Checkout(ctx context.Context, chat storage.Chat, paths storage.
 	if err != nil {
 		return err
 	}
-	helper := "#!/bin/sh\nset -eu\n. /home/flora/.flora-github.env\ntest \"$#\" = 1 || { printf 'Usage: flora-repository OWNER/REPO\\n' >&2; exit 2; }\nexec gh api --hostname " + quote(a.cfg.Host) + " /flora/repositories -f repository=\"$1\"\n"
-	config += "mkdir -p /home/flora/bin\nprintf '%s\\n' " + quote(string(data)) + " > /home/flora/.flora-repositories.json\n" +
-		"printf '%s' " + quote(helper) + " > /home/flora/bin/flora-repository\nchmod 700 /home/flora/bin/flora-repository\n"
+	config += "printf '%s\\n' " + quote(string(data)) + " > /home/flora/.flora-repositories.json\n"
 	var output tailBuffer
 	run := func(user, script string) error {
 		output.data = nil
@@ -262,53 +256,6 @@ func (a *Access) checkoutOne(ctx context.Context, chat storage.Chat, r storage.R
 	}
 	return nil
 }
-
-// Materialize fetches a configured repository using the chat's frozen settings.
-// This helper records review bases; ordinary git/gh access remains token-wide.
-func (a *Access) Materialize(ctx context.Context, chatID, name string) (string, error) {
-	ctx, cancel := context.WithTimeout(ctx, a.cfg.Timeout)
-	defer cancel()
-	unlock, err := a.lockChat(ctx, chatID)
-	if err != nil {
-		return "", err
-	}
-	defer unlock()
-	chat, err := a.broker.store.Chat(ctx, chatID)
-	if err != nil {
-		return "", err
-	}
-	paths, err := a.broker.store.Paths(ctx, chatID)
-	if err != nil {
-		return "", err
-	}
-	info, err := os.Stat(paths.Workspace)
-	if err != nil {
-		return "", err
-	}
-	user, err := workspaceUser(info)
-	if err != nil {
-		return "", err
-	}
-	for _, r := range chat.Configuration.Repositories {
-		if !strings.EqualFold(r.Name, name) {
-			continue
-		}
-		err := a.checkoutOne(ctx, chat, r, func(script string) (string, error) {
-			var out tailBuffer
-			code, err := a.engine.Exec(ctx, chat.ContainerID, user, []string{"sh", "-s"}, strings.NewReader(script), &out, io.Discard)
-			if err != nil || code != 0 {
-				return "", errors.New("repository fetch failed; check repository, branch, Docker and token permissions, then retry")
-			}
-			return strings.TrimSpace(string(out.data)), nil
-		})
-		return storage.RepositoryPath(chat.Configuration, r), err
-	}
-	return "", &MaterializeValidationError{"repository is not in this chat's configuration; use ordinary git/gh for other token-authorized repositories"}
-}
-
-type MaterializeValidationError struct{ Message string }
-
-func (e *MaterializeValidationError) Error() string { return e.Message }
 
 func workspaceUser(info os.FileInfo) (string, error) {
 	stat, ok := info.Sys().(*syscall.Stat_t)

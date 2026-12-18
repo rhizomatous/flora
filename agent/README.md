@@ -147,10 +147,12 @@ chat branches, records each resolved starting SHA, and releases setup only after
 persistence succeeds. Checkout failure stops the container and retains bounded output in the
 chat's host-side `logs/checkout.log` and activity records. Retrying preserves a
 completed checkout, its original starting SHA, and local edits.
-Projects require at least one core repository. Extra repositories are materialized
-on demand through the authenticated broker; each chat retains its original
-repository configuration. A project with only one repository uses `/workspace`
-directly; multi-repository projects use `/workspace/repos/OWNER/REPO`.
+Projects require at least one core repository. A single repository uses
+`/workspace` directly. Multiple repositories use `/workspace/repos/OWNER/REPO`.
+Agents can use `gh repo clone` or HTTPS `git clone` anywhere in the workspace.
+After a Git fetch through the broker, Changes looks for matching checkouts and
+records the initial HEAD from each clone's reflog. This includes repositories
+outside the project list. Later fetches preserve the starting commit.
 
 Git remotes and configuration contain only the broker hostname and revocable
 credential. Normal HTTPS Git and `gh` REST/GraphQL traffic goes to fixed GitHub

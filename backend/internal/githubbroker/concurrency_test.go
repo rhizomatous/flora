@@ -24,7 +24,7 @@ func TestCheckoutLocksOnlyItsOwnChat(t *testing.T) {
 	secondPaths, _ := s.Paths(ctx, second.ID)
 	entered, release := make(chan struct{}), make(chan struct{})
 	defer close(release)
-	ready := false
+
 	a, err := NewAccess(b, execFunc(func(ctx context.Context, id, user string, _ []string, in io.Reader, out, _ io.Writer) (int, error) {
 		raw, _ := io.ReadAll(in)
 		script := string(raw)
@@ -36,13 +36,7 @@ func TestCheckoutLocksOnlyItsOwnChat(t *testing.T) {
 				return 1, ctx.Err()
 			}
 		}
-		if id == "first" && user == "0" {
-			ready = true
-		}
 		if strings.Contains(script, "git cat-file") {
-			if id == "first" && !strings.Contains(script, "clone --no-checkout") && !ready {
-				t.Error("materialization overtook checkout")
-			}
 			_, _ = io.WriteString(out, strings.Repeat("b", 40))
 		}
 		return 0, nil
@@ -57,8 +51,6 @@ func TestCheckoutLocksOnlyItsOwnChat(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatal("first checkout did not start")
 	}
-	materialized := make(chan error, 1)
-	go func() { _, err := a.Materialize(ctx, first.ID, "octo/demo"); materialized <- err }()
 	secondDone := make(chan error, 1)
 	go func() { secondDone <- a.Checkout(ctx, second, secondPaths, "second") }()
 	select {
@@ -69,22 +61,14 @@ func TestCheckoutLocksOnlyItsOwnChat(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatal("independent chat blocked behind checkout")
 	}
-	select {
-	case err := <-materialized:
-		t.Fatalf("same-chat helper did not wait: %v", err)
-	default:
-	}
 	// Canceling a queued request must not wait for the active checkout's timeout.
 	waitCtx, stop := context.WithTimeout(ctx, 10*time.Millisecond)
 	defer stop()
-	if _, err := a.Materialize(waitCtx, first.ID, "octo/demo"); err == nil {
+	if err := a.Checkout(waitCtx, first, firstPaths, "first"); err == nil {
 		t.Fatal("queued cancellation ignored")
 	}
 	release <- struct{}{}
 	if err := <-firstDone; err != nil {
-		t.Fatal(err)
-	}
-	if err := <-materialized; err != nil {
 		t.Fatal(err)
 	}
 }

@@ -146,10 +146,6 @@ test("internal Flora metadata reads are detected only when completed without err
     true,
   );
   assert.equal(
-    isInternalPlumbingPart(completedTool("read", { filePath: "/home/flora/bin/flora-repository" })),
-    true,
-  );
-  assert.equal(
     isInternalPlumbingPart({
       type: "tool",
       tool: "read",
