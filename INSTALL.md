@@ -81,6 +81,43 @@ Same-release checksums detect corruption, not compromise of the release source.
 The archive contains the binary, release identity, license, guides and an optional
 systemd example. Manual startup does not install a service.
 
+## Optional media uploads
+
+To let agents share screenshots and videos in pull requests, configure an
+S3-compatible bucket on the Flora host. Uploads are off by default. When
+enabled, any chat can publish media. Anyone with a file’s URL can view it,
+even when the repository is private.
+
+Give Flora `s3:PutObject` access to `flora/*` in the bucket. Serve that prefix
+on a separate public HTTPS origin with anonymous reads and no bucket listing.
+Flora uses path-style requests and leaves access control to the bucket or CDN.
+The public base URL maps to the bucket root. For example, `flora/abc.png`
+should be readable at `https://media.example.com/flora/abc.png`.
+
+Set all six variables on the host process. For systemd, put these values in
+`/etc/flora/uploads.env` owned by root with mode `0600`.
+
+```ini
+FLORA_UPLOAD_S3_ENDPOINT=https://s3.us-east-1.amazonaws.com
+FLORA_UPLOAD_S3_REGION=us-east-1
+FLORA_UPLOAD_S3_BUCKET=flora-media
+FLORA_UPLOAD_S3_ACCESS_KEY_ID=replace-with-access-key-id
+FLORA_UPLOAD_S3_SECRET_ACCESS_KEY=replace-with-secret-key
+FLORA_UPLOAD_PUBLIC_URL=https://media.example.com
+```
+
+Run `sudo systemctl edit flora` and add the environment file.
+
+```ini
+[Service]
+EnvironmentFile=/etc/flora/uploads.env
+```
+
+Restart Flora and try `flora upload screenshot.png` in a new machine. Check
+that the printed URL opens in a signed-out browser. Flora leaves objects in
+the bucket when a chat ends. Removing an object or expiring it through a
+bucket lifecycle rule breaks existing links.
+
 ## Trusted devcontainers
 
 By default, new chats use Flora's release image. To let a repository supply

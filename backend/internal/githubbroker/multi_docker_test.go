@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"strings"
 	"sync/atomic"
@@ -46,7 +47,25 @@ func TestMultiRepositoryDocker(t *testing.T) {
 	}
 	mux := http.NewServeMux()
 	mux.Handle("/", b)
-	mux.Handle("flora.internal/", agentapi.New(s))
+	objects := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "PUT" || !strings.HasPrefix(r.URL.Path, "/flora-media/flora/") || r.Header.Get("Content-Type") != "image/png" {
+			http.Error(w, "unexpected object", 400)
+		}
+	}))
+	defer objects.Close()
+	cfg := map[string]string{
+		"FLORA_UPLOAD_S3_ENDPOINT":          objects.URL,
+		"FLORA_UPLOAD_S3_REGION":            "us-east-1",
+		"FLORA_UPLOAD_S3_BUCKET":            "flora-media",
+		"FLORA_UPLOAD_S3_ACCESS_KEY_ID":     "test",
+		"FLORA_UPLOAD_S3_SECRET_ACCESS_KEY": "test",
+		"FLORA_UPLOAD_PUBLIC_URL":           "https://media.example.test",
+	}
+	uploads, err := agentapi.NewUploads(func(name string) string { return cfg[name] })
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux.Handle("flora.internal/", agentapi.New(s, uploads))
 	ca, host := privateTLS(t, mux, image)
 	engine, err := docker.New("")
 	if err != nil {
@@ -131,6 +150,10 @@ func TestMultiRepositoryDocker(t *testing.T) {
 		t.Fatal(err)
 	}
 	run("GH_HOST=invalid.invalid flora chat read " + old.PublicID + " | grep 'Hello from a referenced chat'")
+	link := run("echo iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII= | base64 -d > /tmp/screenshot.png; flora upload /tmp/screenshot.png")
+	if !strings.HasPrefix(link, cfg["FLORA_UPLOAD_PUBLIC_URL"]+"/flora/") || !strings.HasSuffix(link, ".png") {
+		t.Fatal("unexpected media link", link)
+	}
 	// A failed clone must leave the workspace and saved bases alone.
 	extraOutage.Store(true)
 	run("if git clone https://github.com/octo/extra /workspace/repos/octo/extra; then exit 1; fi; test ! -e /workspace/repos/octo/extra")

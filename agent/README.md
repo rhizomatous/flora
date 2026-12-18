@@ -127,7 +127,14 @@ Use `flora chat read CHAT_ID` to print the latest messages as JSON. The user mus
 have referenced that chat in the current conversation. If the response contains
 `before`, pass its value to `flora chat read CHAT_ID --before CURSOR` for older messages.
 
-The CLI sends `GET /chats/{id}` to `https://flora.internal`.
+With [media uploads enabled](../INSTALL.md#optional-media-uploads),
+`flora upload FILE` prints a public URL for a PNG, JPEG, GIF, WebP, MP4, or
+WebM file up to 100 MiB. Embed images with `![description](URL)` and link
+videos with `[Watch the recording](URL)`. Anyone with the URL can view the file.
+
+The CLI sends `GET /chats/{id}` and `POST /uploads` to `https://flora.internal`.
+The host sends media to S3 under random keys. The machine receives only the URL.
+
 Checkout gives each chat separate seven-day credentials for the Flora API and
 the GitHub broker. The CLI trusts the private CA and reads its credential from
 `/home/flora/.flora-token`. Git and `gh` use `flora-github.internal` and the
