@@ -47,7 +47,7 @@ func TestDevcontainerReservation(t *testing.T) {
 					case "read failure":
 						return nil, errors.New("github_SECRET")
 					}
-					return []byte(`{"image":"ubuntu:24.04"}`), nil
+					return []byte(`{"image":"ubuntu:24.04","postCreateCommand":"make deps"}`), nil
 				},
 				Build: func(ctx context.Context, src devcontainer.Source, open func() (io.ReadCloser, error)) (string, error) {
 					builds++
@@ -93,6 +93,9 @@ func TestDevcontainerReservation(t *testing.T) {
 			built := mode == "build" || mode == "project changed"
 			if strings.Contains(c.StatusReason, "SECRET") || c.ImagePending != failed || (p.starts.Load() == 0) != failed {
 				t.Fatal(c.StatusReason, c.ImagePending, p.starts.Load())
+			}
+			if (c.PostCreateCommand != "") != built || built && !strings.Contains(c.PostCreateCommand, "make deps") {
+				t.Fatal("wrong postCreateCommand", c.PostCreateCommand)
 			}
 			if (c.Configuration.Repositories[0].BuildCommit == commit) != built {
 				t.Fatal("bad checkout commit")

@@ -92,11 +92,11 @@ func (s *Store) SavePreparation(ctx context.Context, chatID string, p *Preparati
 	})
 }
 
-// PinPreparedImage commits the image and the checkout revision together.
+// PinPreparedImage saves the image, checkout revision and setup hook together.
 // No retries can change the selection after provisioning becomes possible.
-func (s *Store) PinPreparedImage(ctx context.Context, chatID, attempt, digest, commit string) error {
+func (s *Store) PinPreparedImage(ctx context.Context, chatID, attempt, digest, commit, postCreate string) error {
 	name, sha, ok := strings.Cut(digest, "@sha256:")
-	if !ok || name == "" || !hexHash(sha, 64) || commit != "" && !hexHash(commit, 40) {
+	if !ok || name == "" || !hexHash(sha, 64) || commit != "" && !hexHash(commit, 40) || postCreate != "" && commit == "" {
 		return ErrInvalid
 	}
 	return s.write(ctx, func(tx *sql.Tx) error {
@@ -110,7 +110,10 @@ func (s *Store) PinPreparedImage(ctx context.Context, chatID, attempt, digest, c
 		if n, _ := result.RowsAffected(); n != 1 {
 			return ErrStale
 		}
-		return nil
+		if postCreate != "" {
+			_, err = tx.ExecContext(ctx, "INSERT INTO chat_post_create(chat_id,command) VALUES(?,?)", chatID, postCreate)
+		}
+		return err
 	})
 }
 

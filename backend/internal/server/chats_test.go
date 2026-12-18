@@ -32,7 +32,8 @@ func chatAPI(t *testing.T, interactive ...bool) (*storage.Store, *chat.Service, 
 }
 
 func TestChatAPIAuthenticationValidationAndReplay(t *testing.T) {
-	store, svc, authentication, token, project, cleanup := chatAPI(t)
+	// Keep the first turn active until the test answers the fixture's question.
+	store, svc, authentication, token, project, cleanup := chatAPI(t, true)
 	defer cleanup()
 	server := httptest.NewUnstartedServer(nil)
 	origin := "http://" + server.Listener.Addr().String()
@@ -166,6 +167,24 @@ func TestChatAPIAuthenticationValidationAndReplay(t *testing.T) {
 	if got := call("GET", "/api/chats/"+c.ID+"/setup-log", "", token, "", 200); string(got) != "full retained setup output\n" {
 		t.Fatal("full setup log download lost output")
 	}
+	waitForStatus := func(want storage.Status) {
+		t.Helper()
+		deadline := time.Now().Add(10 * time.Second)
+		for {
+			current, err := store.Chat(t.Context(), c.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if current.Status == want {
+				return
+			}
+			if current.Status == storage.Failed || time.Now().After(deadline) {
+				t.Fatalf("waiting for %s, got %s (%s)", want, current.Status, current.StatusReason)
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}
+	waitForStatus(storage.Waiting)
 	call("POST", "/api/chats/"+c.ID+"/messages", `{"requestID":"active","text":"not queued"}`, token, origin, 409)
 	call("GET", "/api/chats/"+c.ID+"/events?after=invalid", "", token, "", 400)
 	call("GET", "/api/chats/missing/events", "", token, "", 404)
@@ -207,18 +226,23 @@ func TestChatAPIAuthenticationValidationAndReplay(t *testing.T) {
 	initial := read("", "message.accepted")
 	cursor := initial[len(initial)-1].Sequence
 	// No browser stream remains connected. Work must still complete and persist.
-	time.Sleep(time.Second)
+	call("POST", "/api/chats/"+c.ID+"/questions/que_browser/reply", `{"answers":[["Yes"]]}`, token, origin, 200)
+	waitForStatus(storage.Idle)
 	call("GET", "/api/chats/"+c.ID, "", token, "", 200)
 	if err := store.AppendActivity(context.Background(), c.ID, "reconnect-marker", "test.reconnect", json.RawMessage(`{"saved":true}`)); err != nil {
 		t.Fatal(err)
 	}
 	replayed := read(fmt.Sprint(cursor), "test.reconnect")
+	completed := false
 	for _, row := range replayed {
+		if row.Kind == "turn.completed" {
+			completed = true
+		}
 		if row.Sequence <= cursor {
 			t.Fatal("duplicate after cursor")
 		}
 	}
-	if len(replayed) < 2 {
+	if !completed {
 		t.Fatal("missed completion activity")
 	}
 	// The maximum decoded size is accepted even when every codepoint is multibyte.

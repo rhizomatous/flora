@@ -26,6 +26,8 @@ chown "$FLORA_UID:$FLORA_GID" /workspace /home/flora
 # until the host has saved the resolved commit and released this container.
 if [ "${FLORA_CHECKOUT_REQUIRED:-}" = "1" ]; then
     while [ ! -f /var/lib/flora-checkout.ready ]; do sleep 0.1; done
+    # On retry, wait for checkout to refresh credentials before setup runs.
+    rm -f /var/lib/flora-checkout.ready
     . /home/flora/.flora-github.env
 fi
 # The done marker lives on this container's writable layer, never on the
@@ -35,11 +37,25 @@ fi
 if [ ! -f /var/lib/flora-setup.done ]; then
     mkdir -p /var/lib /home/flora/setup
     chown "$FLORA_UID:$FLORA_GID" /home/flora/setup
+    set -- sh -c "${SETUP_COMMAND:-}"
+    if [ -n "${FLORA_POST_CREATE_COMMAND:-}" ]; then
+        # Keep the hook and project setup under one timeout. A successful
+        # hook stays done even if project setup fails and is retried.
+        install -d -o flora -g flora /var/lib/flora-setup
+        set -- sh -ec '
+            if [ ! -f /var/lib/flora-setup/post-create.done ]; then
+                echo "Running postCreateCommand"
+                (cd "$FLORA_POST_CREATE_DIR" && sh -c "$FLORA_POST_CREATE_COMMAND")
+                touch /var/lib/flora-setup/post-create.done
+            fi
+            exec "$@"
+        ' sh "$@"
+    fi
     set +e
-    if [ -n "${SETUP_COMMAND:-}" ]; then
+    if [ -n "${FLORA_POST_CREATE_COMMAND:-}${SETUP_COMMAND:-}" ]; then
         # The kill-after bound stops a command that ignores SIGTERM from
         # running forever and holding its capacity slot without a result.
-        sudo -E -u flora env PATH="$PATH" timeout -k "${SETUP_KILL_GRACE_SECONDS:-30}" "${SETUP_TIMEOUT_SECONDS:-600}" sh -c "$SETUP_COMMAND" >> /home/flora/setup/output.log 2>&1
+        sudo -E -u flora env PATH="$PATH" timeout -k "${SETUP_KILL_GRACE_SECONDS:-30}" "${SETUP_TIMEOUT_SECONDS:-600}" "$@" >> /home/flora/setup/output.log 2>&1
         status=$?
     else
         status=0
