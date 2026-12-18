@@ -53,15 +53,20 @@ func (s *Service) call(ctx context.Context, method, path, token string, body, ou
 	if err != nil {
 		return ErrRemote
 	}
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	return doGitHub(*s.Client, req, token, out, 0)
+}
+
+// doGitHub accepts any 2xx status when expected is zero. Never follow a
+// redirect with installation credentials or a private request body.
+func doGitHub(client http.Client, req *http.Request, token string, out any, expected int) error {
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
-	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
-	}
-	client := *s.Client
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	res, err := client.Do(req)
 	if err != nil {
@@ -71,7 +76,7 @@ func (s *Service) call(ctx context.Context, method, path, token string, body, ou
 	if res.StatusCode == 404 {
 		return storage.ErrNotFound
 	}
-	if res.StatusCode < 200 || res.StatusCode >= 300 {
+	if res.StatusCode < 200 || res.StatusCode >= 300 || (expected != 0 && res.StatusCode != expected) {
 		return ErrRemote
 	}
 	if out != nil && json.NewDecoder(io.LimitReader(res.Body, 8<<20)).Decode(out) != nil {
@@ -138,23 +143,46 @@ func (s *Service) TokenWithClient(ctx context.Context, client *http.Client) (str
 	if s.identity == identity && s.token != "" && time.Now().Add(time.Minute).Before(s.expires) {
 		return s.token, nil
 	}
-	jwt, err := appJWT(app, time.Now())
+	result, err := issueToken(ctx, client, app, runtimePermissions(), 0)
 	if err != nil {
 		return "", err
 	}
-	var result struct {
-		Token   string    `json:"token"`
-		Expires time.Time `json:"expires_at"`
-	}
-	remote := &Service{Store: s.Store, Client: client}
-	if err := remote.call(ctx, "POST", fmt.Sprintf("/app/installations/%d/access_tokens", app.InstallationID), jwt, struct{}{}, &result); err != nil {
-		return "", err
-	}
-	if result.Token == "" || !result.Expires.After(time.Now().Add(time.Minute)) {
-		return "", ErrRemote
-	}
 	s.identity, s.token, s.expires = identity, result.Token, result.Expires
 	return s.token, nil
+}
+
+// The broker can forward arbitrary GitHub operations. Always request the
+// runtime permissions explicitly so new setup permissions never reach agents.
+func runtimePermissions() map[string]string {
+	return map[string]string{
+		"contents": "write", "pull_requests": "write", "issues": "write", "workflows": "write",
+		"checks": "read", "statuses": "read", "actions": "read", "metadata": "read",
+	}
+}
+
+type installationToken struct {
+	Token   string    `json:"token"`
+	Expires time.Time `json:"expires_at"`
+}
+
+func issueToken(ctx context.Context, client *http.Client, app storage.GitHubApp, permissions map[string]string, repoID int64) (installationToken, error) {
+	var result installationToken
+	jwt, err := appJWT(app, time.Now())
+	if err != nil {
+		return result, err
+	}
+	body := map[string]any{"permissions": permissions}
+	if repoID > 0 {
+		body["repository_ids"] = []int64{repoID}
+	}
+	remote := &Service{Client: client}
+	if err := remote.call(ctx, "POST", fmt.Sprintf("/app/installations/%d/access_tokens", app.InstallationID), jwt, body, &result); err != nil {
+		return result, err
+	}
+	if result.Token == "" || !result.Expires.After(time.Now().Add(time.Minute)) {
+		return result, ErrRemote
+	}
+	return result, nil
 }
 
 // Invalidate drops a rejected token without replaying an upstream write.
@@ -186,12 +214,14 @@ func (s *Service) Start(ctx context.Context, session, origin string) (Start, err
 		}
 		return Start{URL: "https://github.com/apps/" + app.Slug + "/installations/new?state=" + url.QueryEscape(state)}, nil
 	}
+	permissions := runtimePermissions()
+	permissions["repository_creation"] = "write"
 	manifest, _ := json.Marshal(map[string]any{
 		"name": "Flora-" + rand.Text()[:12], "url": origin, "redirect_url": origin + "/github/callback",
 		"setup_url": origin + "/github/callback", "setup_on_update": false,
 		"public": true, "request_oauth_on_install": false,
 		"hook_attributes":     map[string]any{"url": origin + "/github/events", "active": false},
-		"default_permissions": map[string]string{"contents": "write", "pull_requests": "write", "issues": "write", "checks": "read", "statuses": "read", "actions": "read", "workflows": "write", "metadata": "read"},
+		"default_permissions": permissions,
 	})
 	return Start{URL: "https://github.com/settings/apps/new?state=" + url.QueryEscape(state), Manifest: string(manifest)}, nil
 }
@@ -253,10 +283,17 @@ func (s *Service) Complete(ctx context.Context, session string, in Callback) err
 		if err != nil {
 			return err
 		}
-		app.InstallationID, app.Account, app.Enabled, app.Pending = installation.ID, installation.Account.Login, true, false
+		useInstallation(&app, installation)
 	}
 	s.token = ""
 	return s.Store.FinishGitHubSetup(ctx, in.State, session, kind, app, at)
+}
+
+func useInstallation(app *storage.GitHubApp, installation Installation) {
+	if app.InstallationID != installation.ID || app.Account != installation.Account.Login {
+		app.MediaEnabled, app.MediaRepositoryID = false, 0
+	}
+	app.InstallationID, app.Account, app.Enabled, app.Pending = installation.ID, installation.Account.Login, true, false
 }
 
 type Installation struct {
@@ -265,6 +302,7 @@ type Installation struct {
 	AppID   int64  `json:"app_id"`
 	Account struct {
 		Login string `json:"login"`
+		Type  string `json:"type"`
 	} `json:"account"`
 	SuspendedAt *time.Time `json:"suspended_at"`
 }
@@ -283,6 +321,7 @@ func (s *Service) installation(ctx context.Context, app storage.GitHubApp, id in
 }
 
 type View struct {
+	MediaEnabled   bool           `json:"mediaEnabled"`
 	State          string         `json:"state"`
 	Slug           string         `json:"slug"`
 	Account        string         `json:"account"`
@@ -306,6 +345,7 @@ func (s *Service) View(ctx context.Context) (View, error) {
 		view.State = "pending"
 	}
 	if app.Enabled {
+		view.MediaEnabled = app.MediaEnabled
 		view.Active = "app"
 		view.State = "connected"
 	}
@@ -359,7 +399,7 @@ func (s *Service) Select(ctx context.Context, id int64) error {
 	if err != nil {
 		return err
 	}
-	app.InstallationID, app.Account, app.Enabled, app.Pending = id, installation.Account.Login, true, false
+	useInstallation(&app, installation)
 	s.token = ""
 	return s.Store.SaveGitHubApp(ctx, app)
 }

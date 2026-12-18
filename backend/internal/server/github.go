@@ -12,6 +12,8 @@ import (
 
 func githubError(w http.ResponseWriter, err error) {
 	switch {
+	case errors.Is(err, githubapp.ErrMediaChanged), errors.Is(err, githubapp.ErrMediaCreate), errors.Is(err, githubapp.ErrMediaPermission), errors.Is(err, githubapp.ErrMediaRepository):
+		failure(w, http.StatusConflict, err.Error())
 	case errors.Is(err, githubapp.ErrSetup):
 		failure(w, 400, githubapp.ErrSetup.Error())
 	case errors.Is(err, storage.ErrNotFound):
@@ -89,6 +91,21 @@ func (a *api) githubRoutes(mux *http.ServeMux) {
 			return
 		}
 		jsonResponse(w, 200, map[string]bool{"ok": true})
+	})
+	mux.HandleFunc("POST /api/github/media", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			InstallationID int64 `json:"installationID"`
+			githubapp.MediaSettings
+		}
+		if !decode(w, r, &in) {
+			return
+		}
+		settings, err := connection.SetMedia(r.Context(), in.InstallationID, in.MediaSettings)
+		if err != nil {
+			githubError(w, err)
+			return
+		}
+		jsonResponse(w, 200, settings)
 	})
 	mux.HandleFunc("POST /api/github/disconnect", func(w http.ResponseWriter, r *http.Request) {
 		if err := connection.Disconnect(r.Context()); err != nil {

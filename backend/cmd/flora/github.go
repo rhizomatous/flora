@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/rhizomatous/flora/backend/internal/agentapi"
+	"github.com/rhizomatous/flora/backend/internal/githubapp"
 	"github.com/rhizomatous/flora/backend/internal/githubbroker"
 	"github.com/rhizomatous/flora/backend/internal/storage"
 )
@@ -18,7 +19,7 @@ func startPrivateAPI(ctx context.Context, store *storage.Store, engine githubbro
 	if err != nil {
 		return nil, nil, err
 	}
-	api := agentapi.New(store)
+	api := agentapi.New(store, githubapp.NewMediaRepository(githubapp.New(store)))
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		host := r.Host
 		if name, port, err := net.SplitHostPort(host); err == nil && port == "443" {

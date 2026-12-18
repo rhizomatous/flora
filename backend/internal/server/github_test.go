@@ -48,6 +48,18 @@ func TestGitHubRoutesRequireLiveInitiatingSession(t *testing.T) {
 	if w := call("POST", "/api/github/connect", "{}", first, "https://evil.test"); w.Code != 403 {
 		t.Fatal(w.Code, w.Body)
 	}
+	for _, tc := range []struct {
+		session, origin string
+		status          int
+	}{
+		{"", "https://flora.test", 401},
+		{first, "https://evil.test", 403},
+		{first, "https://flora.test", 409},
+	} {
+		if w := call("POST", "/api/github/media", `{"enabled":true,"installationID":40,"existingID":7}`, tc.session, tc.origin); w.Code != tc.status {
+			t.Fatal(w.Code, w.Body)
+		}
+	}
 	start := call("POST", "/api/github/connect", "{}", first, "https://flora.test")
 	if start.Code != 200 {
 		t.Fatal(start.Code, start.Body)

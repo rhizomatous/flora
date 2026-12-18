@@ -18,8 +18,12 @@ import (
 
 const usage = `Usage:
   flora chat read CHAT_ID [--before CURSOR]
+  flora upload FILE
 
-Prints a JSON page of referenced chat messages.`
+Chat read prints a JSON page of referenced messages.
+Upload commits a PNG, JPEG, GIF, WebP, MP4, or WebM file up to 100 MiB
+to the private media repository. It prints a Markdown target for a GitHub PR.
+Anyone with read access to that repository can see all uploads.`
 
 func main() {
 	if err := run(os.Args[1:], os.Stdout, "/home/flora"); err != nil {
@@ -36,6 +40,9 @@ func run(args []string, out io.Writer, home string) error {
 	req, err := request(args)
 	if err != nil {
 		return err
+	}
+	if req.Body != nil {
+		defer req.Body.Close()
 	}
 	token, err := os.ReadFile(home + "/.flora-token")
 	if err != nil || len(bytes.TrimSpace(token)) == 0 {
@@ -61,6 +68,9 @@ func run(args []string, out io.Writer, home string) error {
 var chatID = regexp.MustCompile("^[a-zA-Z0-9_-]+$")
 
 func request(args []string) (*http.Request, error) {
+	if len(args) == 2 && args[0] == "upload" {
+		return uploadRequest(args[1])
+	}
 	if len(args) < 3 || args[0] != "chat" || args[1] != "read" || !chatID.MatchString(args[2]) {
 		return nil, errors.New(usage)
 	}
@@ -76,6 +86,28 @@ func request(args []string) (*http.Request, error) {
 		path += "?before=" + strconv.FormatInt(n, 10)
 	}
 	return http.NewRequest(http.MethodGet, path, nil)
+}
+
+func uploadRequest(path string) (*http.Request, error) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() || info.Size() == 0 || info.Size() > 100<<20 {
+		return nil, errors.New("choose a nonempty regular file up to 100 MiB")
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequest(http.MethodPost, "https://flora.internal/uploads", f)
+	if err != nil {
+		f.Close()
+		return nil, err
+	}
+	req.ContentLength = info.Size()
+	req.Header.Set("Content-Type", "application/octet-stream")
+	return req, nil
 }
 
 func execute(client *http.Client, req *http.Request, out io.Writer) error {

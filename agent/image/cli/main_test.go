@@ -5,6 +5,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -14,7 +16,7 @@ func TestHelpAndInvalidCommandsNeedNoCredentials(t *testing.T) {
 	if err := run([]string{"--help"}, &out, t.TempDir()); err != nil || !strings.Contains(out.String(), "flora chat read") {
 		t.Fatal(err, out.String())
 	}
-	for _, line := range []string{"repository fetch owner/repo", "chat read ../secret", "chat read id?before=1", "chat read id --before", "chat read id --before 0", "chat read id --before -1", "chat read id --before abc", "chat read id --after 1"} {
+	for _, line := range []string{"upload", "upload one two", "repository fetch owner/repo", "chat read ../secret", "chat read id?before=1", "chat read id --before", "chat read id --before 0", "chat read id --before -1", "chat read id --before abc", "chat read id --after 1"} {
 		if _, err := request(strings.Fields(line)); err == nil {
 			t.Errorf("accepted %q", line)
 		}
@@ -56,5 +58,33 @@ func TestAPIErrorLeavesStdoutEmpty(t *testing.T) {
 	err := execute(srv.Client(), req, &out)
 	if err == nil || !strings.Contains(err.Error(), "Restart the chat") || out.Len() != 0 {
 		t.Fatal(err, out.String())
+	}
+}
+
+func TestUploadRequest(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "private name.png")
+	if err := os.WriteFile(path, []byte("sample"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	req, err := request([]string{"upload", path})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer req.Body.Close()
+	got, err := io.ReadAll(req.Body)
+	if err != nil || string(got) != "sample" || req.ContentLength != 6 || req.Method != "POST" || req.URL.String() != "https://flora.internal/uploads" {
+		t.Fatal("unexpected upload", req.URL, err)
+	}
+	if _, err := request([]string{"upload", dir}); err == nil {
+		t.Fatal("accepted a directory")
+	}
+	for _, n := range []int64{0, (100 << 20) + 1} {
+		if err := os.Truncate(path, n); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := request([]string{"upload", path}); err == nil {
+			t.Fatalf("accepted %d bytes", n)
+		}
 	}
 }

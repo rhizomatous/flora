@@ -22,7 +22,12 @@ export const connectionSchema = z.object({
   account: z.string(),
   installationID: z.number(),
   active: z.string(),
+  mediaEnabled: z.boolean().default(false),
   installations: installationSchema.array(),
+});
+export const mediaSchema = z.object({
+  enabled: z.boolean(),
+  existingID: z.number().int().positive().optional(),
 });
 export const startSchema = z.object({ url: z.url(), manifest: z.string().optional() });
 export const okSchema = z.object({ ok: z.boolean() });

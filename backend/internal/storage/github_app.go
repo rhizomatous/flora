@@ -11,15 +11,17 @@ import (
 // GitHubApp contains host-only credentials. Never serialize it to browser or
 // container responses. An inactive App retains its registration but denies access.
 type GitHubApp struct {
-	ID             int64
-	Slug           string
-	PrivateKey     string
-	ClientSecret   string
-	WebhookSecret  string
-	InstallationID int64
-	Account        string
-	Enabled        bool
-	Pending        bool
+	ID                int64
+	Slug              string
+	PrivateKey        string
+	ClientSecret      string
+	WebhookSecret     string
+	InstallationID    int64
+	Account           string
+	Enabled           bool
+	Pending           bool
+	MediaEnabled      bool
+	MediaRepositoryID int64
 }
 
 func (s *Store) GitHubApp(ctx context.Context) (GitHubApp, error) {
@@ -69,6 +71,7 @@ func (s *Store) UnlinkGitHubInstallation(ctx context.Context) error {
 		}
 		app.Enabled, app.Pending = false, false
 		app.InstallationID, app.Account = 0, ""
+		app.MediaEnabled, app.MediaRepositoryID = false, 0
 		if err := s.saveGitHubApp(ctx, tx, app); err != nil {
 			return err
 		}

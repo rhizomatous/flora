@@ -35,7 +35,7 @@ func fixture(t *testing.T) (*storage.Store, storage.Chat, *API) {
 	if err := s.ReplaceMachineCapabilities(ctx, chat.ID, "github-"+fixtureCapability, fixtureCapability, time.Now().Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
-	return s, chat, New(s)
+	return s, chat, New(s, nil)
 }
 
 func request(b *API, method, path, body, credential string) *httptest.ResponseRecorder {
