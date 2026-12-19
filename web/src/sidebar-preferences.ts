@@ -5,7 +5,10 @@ import { z } from "zod";
 
 const schema = z.object({
   grouping: z.enum(["project", "status", "none"]).catch("project"),
-  status: z.enum(["all", "working", "waiting", "idle", "failed", "stopped"]).catch("all"),
+  status: z.preprocess(
+    (value) => (value === "stopped" ? "idle" : value),
+    z.enum(["all", "working", "waiting", "idle", "failed"]).catch("all"),
+  ),
   project: z.string().catch(""),
   unread: z.boolean().catch(false),
   details: z.boolean().catch(true),

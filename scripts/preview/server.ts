@@ -509,6 +509,17 @@ export function chatPreview(): Plugin {
       );
       return;
     }
+    if (endpoint === "runtime") {
+      json(res, {
+        state: "running",
+        observedAt: new Date().toISOString(),
+        cpuLimit: 2,
+        memoryLimit: 4 * 2 ** 30,
+        usage: null,
+        collectionError: "",
+      });
+      return;
+    }
     if (endpoint === "questions") {
       json(res, frame.questions);
       return;

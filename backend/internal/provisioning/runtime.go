@@ -10,6 +10,7 @@ import (
 type RuntimeUsage = docker.RuntimeUsage
 type RuntimeState struct {
 	State           string        `json:"state"`
+	OOMKilled       bool          `json:"oomKilled,omitempty"`
 	ObservedAt      time.Time     `json:"observedAt"`
 	CPU             *float64      `json:"cpuLimit"`
 	Memory          *int64        `json:"memoryLimit"`
@@ -62,6 +63,7 @@ func (m *Manager) Runtime(ctx context.Context, id string) (RuntimeState, error) 
 		r.State = "stopped"
 		if info.State.OOMKilled || (info.State.ExitCode != 0 && info.State.ExitCode != 137 && info.State.ExitCode != 143) {
 			r.State = "failed"
+			r.OOMKilled = info.State.OOMKilled
 		}
 	}
 	cpu := float64(info.HostConfig.NanoCPUs) / 1e9

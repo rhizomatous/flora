@@ -20,7 +20,7 @@ test("canvas file tabs preserve repository identity and read without a runtime o
   await page.getByRole("menuitem", { name: "Files", exact: true }).click();
   await expect(page.getByRole("tab", { name: "Files", exact: true })).toBeVisible();
   await expect(page.getByRole("complementary", { name: "Side panel" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Workspace machine" })).toContainText("Missing");
+  await expect(page.getByRole("button", { name: "Workspace machine" })).toContainText("Unavailable");
   await page.getByRole("region", { name: "flora/web", exact: true }).getByRole("button", { name: "README.txt", exact: true }).click();
   const web = page.getByRole("region", { name: "flora/web/README.txt preview", exact: true });
   await expect(web.getByLabel("File contents")).toContainText("Repository: flora/web");

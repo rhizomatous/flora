@@ -20,7 +20,7 @@ import {
 } from "@flora/florets";
 
 import { useChatPanelState, workspaceFileView } from "./chat-panel-state";
-import { RuntimeMenu } from "./runtime-controls";
+import { MachinePopover } from "./runtime-controls";
 import { ShortcutHint } from "./shortcut-controls";
 import { shortcuts, ariaShortcut } from "./shortcuts";
 import {
@@ -329,7 +329,7 @@ export function WorkspaceFiles({
         <div className="mb-1.5 flex min-h-7 items-center gap-2 text-[13px]">
           <ServerIcon className="size-3.5 text-muted-foreground" />
           <span className="min-w-0 flex-1 truncate">Workspace</span>
-          <RuntimeMenu id={chatID} disabled={false} status active={active} />
+          <MachinePopover id={chatID} disabled={false} view="files" />
         </div>
         {error && (
           <p role="alert" className="p-3 text-sm text-destructive">

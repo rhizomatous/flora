@@ -30,7 +30,7 @@ import {
 import { useChatPanelState } from "./chat-panel-state";
 import { chatSchema } from "./chat-schemas";
 import { request, errorMessage, isExpired, RequestError } from "./request";
-import { useRuntime } from "./runtime-state";
+import { machineIssue, useRuntime } from "./runtime-state";
 
 const shellSchema = z.object({
   id: z.string(),
@@ -542,20 +542,20 @@ function ShellTerminal({
     description = "";
   }
   if (asleep) {
-    panelTitle = machineState === "failed" ? "Machine has stopped" : "Machine is asleep";
-    description = "Wake the machine to open a new shell.";
+    panelTitle = "Machine is asleep";
+    description = machineIssue(machine.runtime) || "Wake the machine to open a new shell.";
   }
   if (missing) {
-    panelTitle = "Machine is missing";
-    description = "Restore the saved machine to open a shell.";
+    panelTitle = "Machine unavailable";
+    description = "Restore the missing machine to open a shell.";
   }
   if (starting) {
     panelTitle = "Waking machine…";
     description = "";
   }
   if (ended && machineState === "unknown") {
-    panelTitle = "Machine state unavailable";
-    description = "Refresh machine state to continue.";
+    panelTitle = "Machine unavailable";
+    description = machineIssue(machine.runtime);
   }
   const connecting = status === "Connecting…" && !ended;
   const checking = verifying && machineState === undefined && machine.error === "";

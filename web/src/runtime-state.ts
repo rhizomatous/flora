@@ -7,6 +7,7 @@ import { request, errorMessage } from "./request";
 
 const runtimeSchema = z.object({
   state: z.enum(["stopped", "starting", "running", "failed", "missing", "unknown"]),
+  oomKilled: z.boolean().optional(),
   observedAt: z.string(),
   cpuLimit: z.number().nullable(),
   memoryLimit: z.number().nullable(),
@@ -21,6 +22,20 @@ const runtimeSchema = z.object({
   collectionError: z.string(),
 });
 export type Runtime = z.infer<typeof runtimeSchema>;
+
+export function machineIssue(runtime: Runtime | undefined) {
+  if (runtime?.state === "failed") {
+    return runtime.oomKilled === true
+      ? "The machine ran out of memory."
+      : "The machine stopped unexpectedly.";
+  }
+  if (runtime?.state === "missing") return "The saved machine is missing.";
+  if (runtime?.state === "unknown") {
+    return runtime.collectionError || "Could not verify the machine state.";
+  }
+  return "";
+}
+
 export function useRuntime(id: string, open: boolean) {
   const [runtime, setRuntime] = useState<Runtime>();
   const [error, setError] = useState("");

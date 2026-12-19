@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 
 import type { Message, Part } from "./chat-schemas.ts";
-import { buildTranscript, workTiming, formatDuration } from "./transcript.ts";
+import { buildTranscript, interruptionHistory, workTiming, formatDuration } from "./transcript.ts";
 
 function message(id: string, parts: Part[], role = "assistant"): Message {
   return { ID: id, Role: role, Text: "", Provider: "", Model: "", Payload: { parts } };
@@ -320,4 +320,40 @@ test("a parallel action remains live across a visible update until its runtime s
   assert.ok(stopped[1]?.kind === "work");
   assert.equal(stopped[1].active, false);
   assert.equal(workTiming(stopped[1].steps, false), undefined);
+});
+
+test("interruptions stay with the affected turn after waking and sending a follow-up", () => {
+  const reply = message("reply", [{ type: "text", text: "First reply" }]);
+  const next = message("next", [], "user");
+  const rows = buildTranscript([user, reply, next], "failed");
+  let sequence = 0;
+  const status = (message_id: string, value: string, reason: string) => ({
+    Sequence: ++sequence,
+    ChatID: "chat",
+    Kind: "status",
+    Payload: { message_id, status: value, reason },
+  });
+  const reason = "The machine exited with code 1. Execution ended unexpectedly.";
+  const chat = { ID: "chat", Status: "failed", StatusReason: reason } as const;
+  const events = [
+    status("user", "idle", "Turn completed"),
+    status("", "failed", "Docker reports that the machine was killed after running out of memory"),
+    status("", "idle", "Machine awake"),
+    { ...status("user", "stopped", "Machine stopped"), ChatID: "other" },
+    status("next", "failed", reason),
+  ];
+  const current = interruptionHistory(chat, rows, events);
+  assert.ok(rows[1]?.kind === "message" && rows[1].message.ID === "reply");
+  assert.deepEqual(current.get(rows[1].id), [
+    { sequence: 2, label: "The machine ran out of memory." },
+  ]);
+  assert.equal(current.has("next"), false);
+  const awake = interruptionHistory(
+    { ...chat, Status: "idle", StatusReason: "Machine awake" },
+    rows,
+    [...events, status("", "idle", "Machine awake")],
+  );
+  assert.deepEqual(awake.get("next"), [
+    { sequence: 5, label: "The machine stopped unexpectedly." },
+  ]);
 });

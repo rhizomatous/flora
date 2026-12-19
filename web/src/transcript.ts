@@ -1,4 +1,4 @@
-import type { Part, Message } from "./chat-schemas.ts";
+import type { Activity, Chat, Part, Message } from "./chat-schemas.ts";
 import { readTodos, type Todo } from "./todos.ts";
 import { isInternalPlumbingPart } from "./work-steps.ts";
 
@@ -15,6 +15,67 @@ export type TranscriptRow =
       failed: boolean;
       timing?: WorkTiming | undefined;
     };
+
+function interruptionLabel(status: string, reason: string) {
+  if (status === "idle" && reason.startsWith("Current work interrupted")) return "Work interrupted";
+  if (status === "stopped") {
+    if (reason.startsWith("Continuous activity limit")) {
+      return "Machine stopped at the activity limit";
+    }
+    if (reason.startsWith("Machine stopped")) return "Machine stopped";
+  }
+  if (status === "failed") {
+    if (
+      reason.startsWith("Docker reports that the machine was killed after running out of memory")
+    ) {
+      return "The machine ran out of memory.";
+    }
+    if (
+      reason.startsWith("The machine exited") ||
+      reason.includes("Execution ended unexpectedly")
+    ) {
+      return "The machine stopped unexpectedly.";
+    }
+  }
+  return "";
+}
+
+// Status events arrive in sequence. A stop between turns has no active message ID,
+// so it belongs after the last visible row of the preceding turn.
+export function interruptionHistory(
+  chat: Pick<Chat, "ID" | "Status" | "StatusReason">,
+  rows: TranscriptRow[],
+  activity: Activity[],
+) {
+  const ends = new Map<string, string>();
+  let turn = "";
+  for (const row of rows) {
+    if (row.kind === "message" && row.message.Role === "user") turn = row.id;
+    if (turn) ends.set(turn, row.id);
+  }
+
+  const history = new Map<string, { sequence: number; label: string }[]>();
+  const statuses = activity.filter((event) => event.ChatID === chat.ID && event.Kind === "status");
+  turn = "";
+  for (const event of statuses) {
+    const payload = event.Payload;
+    if (!payload) continue;
+    turn = payload.message_id || turn;
+    // The current status already appears below the transcript with its full reason.
+    if (
+      event === statuses.at(-1) &&
+      payload.status === chat.Status &&
+      payload.reason === chat.StatusReason
+    ) {
+      continue;
+    }
+    const row = ends.get(turn);
+    const label = interruptionLabel(payload.status, payload.reason);
+    if (row === undefined || !label) continue;
+    history.set(row, [...(history.get(row) ?? []), { sequence: event.Sequence, label }]);
+  }
+  return history;
+}
 
 /** Runtime bookkeeping stays in the saved payload but does not appear in the conversation. */
 export function isVisiblePart(part: Part) {
