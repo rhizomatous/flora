@@ -188,11 +188,19 @@ export const detailSchema = z.object({
 });
 export type Detail = z.infer<typeof detailSchema>;
 export const acceptanceSchema = z.object({ Message: messageSchema, Duplicate: z.boolean() });
-export const activitySchema = z.object({
-  ChatID: z.string(),
-  Sequence: z.number().int().nonnegative(),
-  Kind: z.string(),
-});
+const statusPayload = z.object({ status: z.string(), reason: z.string(), message_id: z.string() });
+export const activitySchema = z
+  .object({
+    ChatID: z.string(),
+    Sequence: z.number().int().nonnegative(),
+    Kind: z.string(),
+    Payload: z.unknown().optional(),
+  })
+  .transform(({ Payload, ...event }) => {
+    // Other activity payloads can include entire tool outputs. Only retain status details.
+    const status = event.Kind === "status" ? statusPayload.safeParse(Payload).data : undefined;
+    return { ...event, ...(status && { Payload: status }) };
+  });
 export type Activity = z.infer<typeof activitySchema>;
 export const requestIdentitySchema = z.object({ body: z.string(), id: z.string() });
 

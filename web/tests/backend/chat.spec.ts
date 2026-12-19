@@ -112,6 +112,9 @@ test("chat creation, recovery, controls, and logout", async ({ page, context }) 
   await page.getByLabel("Follow-up", { exact: true }).fill("New explicit work after stop");
   await page.getByRole("button", { name: "Resume", exact: true }).click();
   await page.getByText("Saved response 6", { exact: true }).waitFor();
+  const history = page.getByLabel("Chat messages");
+  await expect(history.getByText("Work interrupted", { exact: true })).toHaveCount(1);
+  await expect(history.getByText("Machine stopped", { exact: true })).toHaveCount(1);
   await expect(
     page.getByLabel("Chat messages").getByText("First browser prompt 🌸", { exact: true }),
   ).toHaveCount(1);

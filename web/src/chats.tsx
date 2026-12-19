@@ -71,7 +71,7 @@ import { errorMessage, isExpired, request } from "./request";
 import { useMarkViewed } from "./sidebar-status";
 import { SubagentConversation } from "./subagent-conversation";
 import { SubagentsContext, subagentLabel, openMainSubagent } from "./subagent-state";
-import { buildTranscript } from "./transcript";
+import { buildTranscript, interruptionHistory } from "./transcript";
 import { text } from "./ui";
 import { WorkspaceTabs, WorkspacePanels } from "./workspace-tabs";
 
@@ -877,6 +877,7 @@ function ChatDetail({
   const stopped = chat.Status === "stopped";
   const blocked = detail.continuationBlockedReason !== "";
   const rows = buildTranscript(detail.messages, chat.Status);
+  const interruptions = interruptionHistory(chat, rows, activity);
   const runs = new Map(detail.automationRuns.map((run) => [run.messageID, run]));
   const events = pullEvents(detail.messages, pulls?.items ?? []);
   const visibleActivity = rows.some((row) =>
@@ -925,6 +926,11 @@ function ChatDetail({
                       />
                     </div>
                   )}
+                  {interruptions.get(row.id)?.map(({ sequence, label }) => (
+                    <Text key={sequence} className="mt-4 text-xs text-muted-foreground">
+                      {label}
+                    </Text>
+                  ))}
                 </MessageScrollerItem>
               ))}
               {activeTurn && !visibleActivity && !preparing && (
