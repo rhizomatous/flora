@@ -154,3 +154,22 @@ test("automatic retries appear as Working in the list, filters, sidebar, and sum
   const summary = page.getByLabel("Chat summary", { exact: true });
   await expect(summary.getByText("Working", { exact: true })).toHaveAttribute("title", reason);
 });
+
+test("Idle includes chats with stopped machines", async ({ page }) => {
+  await page.route("**/api/notifications*", async (route) => {
+    const response = await route.fetch();
+    const feed = feedSchema.parse(await response.json());
+    const chat = feed.chats.find((item) => item.ID === "completed");
+    if (!chat) throw new Error("Missing completed chat");
+    chat.Status = "stopped";
+    chat.StatusReason = "Machine stopped";
+    await route.fulfill({ response, json: feed });
+  });
+  await page.goto("/#chats");
+  const region = page.locator("#main-content").getByRole("region", { name: "Chats", exact: true });
+  await expect(region.getByRole("button", { name: /^Stopped/ })).toHaveCount(0);
+  await region.getByRole("button", { name: /^Idle / }).click();
+  const row = region.getByRole("link", { name: "Open chat: Review the workspace changes" });
+  await expect(row).toContainText("Idle");
+  await expect(row).toHaveAccessibleDescription("Idle");
+});

@@ -129,7 +129,9 @@ function SummaryContent({
       <p className="chat-summary-title">{title}</p>
       {projectLink}
       <div className="chat-summary-footer">
-        <span title={chat?.StatusReason}>{chat ? chatStatus(chat).label : "Loading"}</span>
+        <span title={chat && chatStatus(chat).description}>
+          {chat ? chatStatus(chat).label : "Loading"}
+        </span>
         {chat && relative && (
           <time dateTime={chat.UpdatedAt} title={new Date(chat.UpdatedAt).toLocaleString()}>
             {relative}

@@ -62,7 +62,7 @@ test("sidebar status labels stay stable when chats are read", async ({ page }) =
   await expect(starting).toContainText("Working");
   await expect(starting.locator(".sidebar-status")).not.toHaveAttribute("data-filled");
   await expect(nav.getByRole("link", { name: /Fix the workspace checks/ })).toContainText("Failed");
-  await expect(nav.getByRole("link", { name: /Keep the cart/ })).toContainText("Stopped");
+  await expect(nav.getByRole("link", { name: /Keep the cart/ })).toContainText("Idle");
   await completed.click();
   await expect(completed).toContainText("Idle");
   await expect(completed.locator(".sidebar-status")).not.toHaveAttribute("data-filled");

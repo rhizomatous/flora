@@ -13,7 +13,7 @@ describe("chat status presentation", () => {
     ["waiting", "Question reply delivery is uncertain", "waiting", "Needs you"],
     ["idle", "Turn completed; ready for a follow-up", "idle", "Idle"],
     ["failed", "Agent failed", "failed", "Failed"],
-    ["stopped", "Machine stopped", "stopped", "Stopped"],
+    ["stopped", "Machine stopped", "idle", "Idle"],
   ] as const)(
     "presents %s / %s consistently before and after reading",
     (...[Status, StatusReason, id, label]) => {

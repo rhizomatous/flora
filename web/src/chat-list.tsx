@@ -274,7 +274,7 @@ export function ChatList({
                               />
                             }
                             aria-label={`Open chat: ${chat.Title || chat.PublicID}`}
-                            aria-description={chat.StatusReason || status.label}
+                            aria-description={status.description}
                           />
                         }
                       >
@@ -321,7 +321,7 @@ export function ChatList({
                       <TooltipContent>
                         <span className="min-w-0">
                           <span className="block">{chat.Title || "Untitled chat"}</span>
-                          <span className="block">{chat.StatusReason || status.label}</span>
+                          <span className="block">{status.description}</span>
                         </span>
                       </TooltipContent>
                     </Tooltip>
