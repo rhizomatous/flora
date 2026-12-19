@@ -33,7 +33,7 @@ import { ChatViewMenu } from "./chat-view-menu";
 import { ContextUsagePopover } from "./context-usage";
 import { PullCount, PullList } from "./pull-links";
 import type { PullSummary } from "./pull-schemas";
-import { RuntimeMenu, StopMachineItem } from "./runtime-controls";
+import { MachinePopover, StopMachineItem } from "./runtime-controls";
 
 /** Shows saved chat metadata and linked pull requests. */
 export function ChatTitle({
@@ -247,7 +247,6 @@ export function ChatHeaderActions({
   );
 }
 
-/** Runtime actions use saved chat state; context uses the latest reported model call. */
 export function ChatComposerFooter({
   id,
   contextUsage,
@@ -257,13 +256,12 @@ export function ChatComposerFooter({
   id: string;
   contextUsage: ContextUsage | undefined;
   busy: boolean;
-  blocked: boolean;
-  stopped: boolean;
   onControl: (action: "interrupt" | "stop") => void;
 }) {
   return (
     <div className="composer-runtime flex items-center gap-1 px-2 py-0.5 text-muted-foreground">
-      <RuntimeMenu
+      <MachinePopover
+        view="chat"
         key={id}
         id={id}
         onStop={() => {

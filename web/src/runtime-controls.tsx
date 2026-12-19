@@ -2,57 +2,70 @@ import { useState } from "react";
 
 import {
   DropdownButton,
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
+  Button,
+  CircleAlertIcon,
+  Popover,
+  PopoverTrigger,
+  PopoverContent,
+  PopoverTitle,
+  RefreshCwIcon,
   DropdownMenuItem,
   ServerIcon,
   PlayIcon,
   SquareIcon,
 } from "@flora/florets";
 
-import { useRuntime, type Runtime } from "./runtime-state";
+import { useChatPanelState } from "./chat-panel-state";
+import { machineIssue, useRuntime } from "./runtime-state";
 
 const labels = {
   stopped: "Asleep",
-  starting: "Starting",
+  starting: "Waking",
   running: "Awake",
-  failed: "Failed",
-  missing: "Missing",
-  unknown: "Unknown",
+  failed: "Asleep",
+  missing: "Unavailable",
+  unknown: "Unavailable",
 };
 const bytes = (value: number) =>
   `${(value / 2 ** 30).toLocaleString(undefined, { maximumFractionDigits: 2 })} GiB`;
 
-function stateLabel(runtime: Runtime | undefined, pending: string, error: string) {
-  if (pending === "wake") return "Starting";
-  if (runtime) return labels[runtime.state];
-  return error ? "Unknown" : "Loading…";
-}
-
 /** Reads machine state separately from the saved conversation's status. */
-export function RuntimeMenu({
+export function MachinePopover({
   id,
   onStop,
   disabled,
-  status = false,
-  active = false,
+  view,
 }: {
   id: string;
   onStop?: () => void;
-  status?: boolean;
-  active?: boolean;
+  view: "chat" | "files";
   disabled: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const { runtime, pending, error, now, act } = useRuntime(id, open || active);
-  const state = runtime?.state;
+  const [panel] = useChatPanelState(id);
+  const { runtime, pending, error, now, act, refresh } = useRuntime(
+    id,
+    open || panel.mainView === view,
+  );
+  const state = pending === "wake" ? "starting" : runtime?.state;
+  const fallback = error ? "Unavailable" : "Loading…";
+  const label = state ? labels[state] : fallback;
+  const problem = runtime ? machineIssue(runtime) : error;
+  const issue = state === "starting" ? "" : problem;
   const running = state === "running";
   const sample = runtime?.usage;
   const age = (at: string) =>
     `${Math.max(0, Math.floor((now - new Date(at).getTime()) / 1000))}s ago`;
-  let summary = "Checking machine state…";
-  if (runtime) {
+  const marker =
+    state === "failed" ? (
+      <CircleAlertIcon aria-hidden="true" className="size-3.5 text-amber-600 dark:text-amber-400" />
+    ) : (
+      <span
+        className={`size-[5px] rounded-full ${running ? "bg-green-500" : "bg-muted-foreground"}`}
+      />
+    );
+  let summary = "";
+  if (runtime && (runtime.cpuLimit !== null || runtime.memoryLimit !== null)) {
     let cpu = "CPU unavailable";
     if (runtime.cpuLimit !== null) {
       cpu = runtime.cpuLimit === 0 ? "CPU uncapped" : `${runtime.cpuLimit} vCPU`;
@@ -63,49 +76,51 @@ export function RuntimeMenu({
         runtime.memoryLimit === 0 ? "Memory uncapped" : `${bytes(runtime.memoryLimit)} memory`;
     }
     summary = `Limits: ${cpu}, ${memory}`;
-  } else if (error) summary = "Machine state unavailable";
+  }
   return (
-    <DropdownMenu open={open} onOpenChange={setOpen}>
-      <DropdownMenuTrigger
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger
         render={
           <DropdownButton
             variant="tertiary"
             size="compact"
             className="composer-up [&_[data-slot=dropdown-chevron]]:rotate-180"
-            aria-label={status ? "Workspace machine" : "Machine"}
+            aria-label={view === "files" ? "Workspace machine" : "Machine"}
+            aria-description={issue ? `${label}. ${issue}` : label}
           >
-            {!status && <ServerIcon />}
-            {!status && <span className="florets-control-label">Machine</span>}
-            <span
-              className={`size-[5px] rounded-full ${running ? "bg-green-500" : "bg-muted-foreground"}`}
-            />
-            {status && <span>{stateLabel(runtime, pending, error)}</span>}
+            {view === "chat" && <ServerIcon />}
+            {marker}
+            <span className="florets-control-label">{label}</span>
           </DropdownButton>
         }
       />
-      <DropdownMenuContent
+      <PopoverContent
         side="top"
         align="start"
-        className="w-80! max-w-[calc(100vw-24px)] p-1.5 text-[13px]"
+        className="w-80 max-w-[calc(100vw-24px)] text-[13px]"
       >
-        <div className="px-1.5 pt-1 pb-1.5 leading-5" aria-live="polite">
+        <div className="space-y-1 leading-5">
           <div className="flex items-center justify-between gap-3">
-            <span>Machine</span>
+            <PopoverTitle>Machine</PopoverTitle>
             <span
               className="flex items-center gap-1.5 text-muted-foreground"
+              aria-live="polite"
               title={
                 runtime
                   ? `State inspected ${age(runtime.observedAt)} (${runtime.observedAt})`
                   : undefined
               }
             >
-              <span
-                className={`size-[5px] rounded-full ${running ? "bg-green-500" : "bg-muted-foreground"}`}
-              />
-              {stateLabel(runtime, pending, error)}
+              {marker}
+              {label}
             </span>
           </div>
-          <p className="text-muted-foreground">{summary}</p>
+          {issue && (
+            <p role="status" className="wrap-anywhere">
+              {issue}
+            </p>
+          )}
+          {summary && <p className="text-muted-foreground">{summary}</p>}
           {sample && (
             <p
               className="mt-1 text-xs text-muted-foreground"
@@ -122,21 +137,39 @@ export function RuntimeMenu({
             </p>
           )}
         </div>
-        {(state === "stopped" || state === "failed") && pending !== "wake" && (
-          <DropdownMenuItem
+        {(state === "unknown" || (!runtime && error)) && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              void refresh();
+            }}
+          >
+            <RefreshCwIcon />
+            Refresh
+          </Button>
+        )}
+        {(state === "stopped" || state === "failed") && (
+          <Button
+            variant="outline"
+            size="sm"
             disabled={disabled || !!pending}
             onClick={() => {
+              setOpen(false);
               void act("wake");
             }}
           >
             <PlayIcon />
             Wake machine
-          </DropdownMenuItem>
+          </Button>
         )}
-        {(state === "starting" || state === "unknown" || pending === "wake") && (
-          <DropdownMenuItem
+        {(state === "starting" || state === "unknown") && (
+          <Button
+            variant="outline"
+            size="sm"
             disabled={disabled || (pending !== "" && pending !== "wake")}
             onClick={() => {
+              setOpen(false);
               if (pending === "wake") void act("stop");
               else if (onStop) onStop();
               else void act("stop");
@@ -144,10 +177,10 @@ export function RuntimeMenu({
           >
             <SquareIcon />
             {pending === "wake" ? "Cancel wake and stop" : "Stop machine"}
-          </DropdownMenuItem>
+          </Button>
         )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+      </PopoverContent>
+    </Popover>
   );
 }
 

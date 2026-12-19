@@ -146,20 +146,6 @@ test("shared composer stays compact and preserves drafts", async ({ page }) => {
   page.on("console", (message) => {
     if (message.type() === "error") errors.push(message.text());
   });
-  await page.route("**/api/chats/*/runtime", (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        state: "running",
-        observedAt: new Date().toISOString(),
-        cpuLimit: 2,
-        memoryLimit: 4 * 2 ** 30,
-        usage: null,
-        collectionError: "",
-      }),
-    }),
-  );
   for (const width of [1512, 390]) {
     await page.setViewportSize({ width, height: 844 });
     await page.goto("/#chats/new");
@@ -198,7 +184,9 @@ test("shared composer stays compact and preserves drafts", async ({ page }) => {
     await page.keyboard.press("Escape");
     await expect(followUp).toHaveText("Draft a follow-up");
     await page.getByRole("button", { name: "Machine", exact: true }).click();
-    await expect(page.getByRole("menu").getByText("Machine", { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("dialog", { name: "Machine", exact: true }).getByText("Awake"),
+    ).toBeVisible();
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Context usage", exact: true }).click();
     await expect(page.getByRole("progressbar", { name: "Context window used" })).toBeVisible();

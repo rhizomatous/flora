@@ -50,7 +50,7 @@ func TestRuntimeStateIsObservedAndUsageIsNeverInvented(t *testing.T) {
 			info.State = docker.ContainerState{Status: tc.status, ExitCode: tc.exit, OOMKilled: tc.oom}
 			m.engine = observedRuntimeEngine{Engine: engine, info: info}
 			r, err := m.Runtime(ctx, c.ID)
-			if err != nil || r.State != tc.want || r.Usage != nil || r.ObservedAt.IsZero() {
+			if err != nil || r.State != tc.want || r.OOMKilled != tc.oom || r.Usage != nil || r.ObservedAt.IsZero() {
 				t.Fatalf("%+v %v", r, err)
 			}
 			if tc.want == "running" && r.CollectionError == "" {

@@ -1052,14 +1052,7 @@ function FollowUpComposer({
             : undefined
         }
       />
-      <ChatComposerFooter
-        id={id}
-        contextUsage={contextUsage}
-        busy={busy}
-        blocked={blocked}
-        stopped={stopped}
-        onControl={onControl}
-      />
+      <ChatComposerFooter id={id} contextUsage={contextUsage} busy={busy} onControl={onControl} />
     </form>
   );
 }
