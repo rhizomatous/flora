@@ -45,10 +45,18 @@ func (s *Store) CIWatches(ctx context.Context, chatID string) (map[string]CIWatc
 // WatchCreatedPull records only creations made during an active turn. Repeated
 // deliveries must never re-enable a watch the user already stopped.
 func (s *Store) WatchCreatedPull(ctx context.Context, chatID, link string) error {
-	_, err := s.db.ExecContext(ctx, `INSERT INTO ci_watches(chat_id,url,revision,state,head,deadline,message_id)
+	return s.write(ctx, func(tx *sql.Tx) error {
+		// Manual watches and links in transcripts cannot establish ownership.
+		if _, err := tx.ExecContext(ctx, `INSERT INTO pull_origins(url,chat_id,message_id)
+ SELECT ?,id,active_message_id FROM chats WHERE id=? AND active_message_id IS NOT NULL AND archived=0
+ ON CONFLICT DO NOTHING`, link, chatID); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, `INSERT INTO ci_watches(chat_id,url,revision,state,head,deadline,message_id)
  SELECT id,?,?,'watching','',?,active_message_id FROM chats WHERE id=? AND active_message_id IS NOT NULL AND archived=0
  ON CONFLICT DO NOTHING`, link, id(), time.Now().Add(2*time.Hour).Unix(), chatID)
-	return err
+		return err
+	})
 }
 
 // StartCIWatch binds an explicit request to the head shown to the user.

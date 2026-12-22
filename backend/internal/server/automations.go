@@ -18,7 +18,7 @@ func automationError(w http.ResponseWriter, err error) {
 		return
 	}
 	if errors.Is(err, storage.ErrInvalid) {
-		failure(w, 400, "Provide a name, instructions within the message limit, a valid schedule and time zone, and a run destination.")
+		failure(w, 400, "Provide a name, instructions within the message limit, valid triggers and a run destination.")
 		return
 	}
 	chatError(w, err)

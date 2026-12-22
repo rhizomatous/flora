@@ -788,10 +788,12 @@ func (s *Service) captureHistory(ctx context.Context, rt *runtime, c storage.Cha
 			if saved.ID == messageID {
 				acceptedText = saved.Text
 				var payload struct {
+					GitHubEvent json.RawMessage            `json:"githubEvent"`
 					Attachments []storage.Attachment       `json:"attachments"`
 					References  []storage.ContextReference `json:"references"`
 				}
 				_ = json.Unmarshal(saved.Payload, &payload)
+				acceptedText += eventContext(payload.GitHubEvent)
 				for _, ref := range payload.References {
 					acceptedText += referenceText(ref, c.Configuration)
 				}
