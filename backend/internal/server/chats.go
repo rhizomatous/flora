@@ -381,6 +381,7 @@ func (a *api) chatRoutes(mux *http.ServeMux) {
 			return
 		}
 		var in struct {
+			TimeZone    string                      `json:"timeZone"`
 			AgentImage  storage.ImageChoice         `json:"agentImage"`
 			Environment []storage.EnvironmentChange `json:"environment"`
 			Branches    map[string]string           `json:"branches"`
@@ -407,7 +408,7 @@ func (a *api) chatRoutes(mux *http.ServeMux) {
 				return
 			}
 		}
-		c, err := a.chats.CreateWithEnvironment(r.Context(), r.PathValue("id"), in.Title, in.RequestID, in.Text, in.Execution, in.Branches, in.References, in.Environment, in.AgentImage, in.Attachments...)
+		c, err := a.chats.CreateWithEnvironment(storage.WithBrowserZone(r.Context(), in.TimeZone), r.PathValue("id"), in.Title, in.RequestID, in.Text, in.Execution, in.Branches, in.References, in.Environment, in.AgentImage, in.Attachments...)
 		if err != nil {
 			chatError(w, err)
 			return
@@ -443,6 +444,11 @@ func (a *api) chatRoutes(mux *http.ServeMux) {
 			chatError(w, err)
 			return
 		}
+		followUps, err := store.ChatFollowUps(r.Context(), c.ID)
+		if err != nil {
+			chatError(w, err)
+			return
+		}
 		runs, err := store.ChatAutomationRuns(r.Context(), c.ID)
 		if err != nil {
 			chatError(w, err)
@@ -458,7 +464,7 @@ func (a *api) chatRoutes(mux *http.ServeMux) {
 			chatError(w, err)
 			return
 		}
-		jsonResponse(w, 200, map[string]any{"preparation": prep, "chat": a.chatView(r.Context(), c), "messages": messages, "subagents": subagents, "automationRuns": runs, "continuationBlockedReason": blocked, "usage": usage, "contextUsage": contextUsage})
+		jsonResponse(w, 200, map[string]any{"preparation": prep, "chat": a.chatView(r.Context(), c), "messages": messages, "subagents": subagents, "followUps": followUps, "automationRuns": runs, "continuationBlockedReason": blocked, "usage": usage, "contextUsage": contextUsage})
 	})
 	mux.HandleFunc("GET /api/chats/{id}/subagents/{session}", func(w http.ResponseWriter, r *http.Request) {
 		messages, err := store.SubagentMessages(r.Context(), r.PathValue("id"), r.PathValue("session"))
@@ -474,6 +480,7 @@ func (a *api) chatRoutes(mux *http.ServeMux) {
 			return
 		}
 		var in struct {
+			TimeZone    string                     `json:"timeZone"`
 			Execution   *storage.Execution         `json:"execution"`
 			RequestID   string                     `json:"requestID"`
 			Text        string                     `json:"text"`
@@ -483,7 +490,7 @@ func (a *api) chatRoutes(mux *http.ServeMux) {
 		if !decodeChat(w, r, &in) {
 			return
 		}
-		accepted, err := a.chats.SubmitWithContext(r.Context(), r.PathValue("id"), in.RequestID, in.Text, in.Execution, in.References, in.Attachments...)
+		accepted, err := a.chats.SubmitWithContext(storage.WithBrowserZone(r.Context(), in.TimeZone), r.PathValue("id"), in.RequestID, in.Text, in.Execution, in.References, in.Attachments...)
 		if err != nil {
 			chatError(w, err)
 			return

@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -19,6 +20,9 @@ import (
 const usage = `Usage:
   flora chat read CHAT_ID [--before CURSOR]
   flora upload FILE
+  flora schedule --in 2h "INSTRUCTIONS"
+  flora schedule --at 2027-01-12T12:00 "INSTRUCTIONS"
+  flora schedule --at 2027-01-12T12:00:00-05:00 --zone America/New_York "INSTRUCTIONS"
 
 Chat read prints a JSON page of referenced messages.
 Upload commits a PNG, JPEG, GIF, WebP, MP4, or WebM file up to 100 MiB
@@ -68,6 +72,27 @@ func run(args []string, out io.Writer, home string) error {
 var chatID = regexp.MustCompile("^[a-zA-Z0-9_-]+$")
 
 func request(args []string) (*http.Request, error) {
+	if len(args) > 0 && args[0] == "schedule" {
+		input := map[string]string{"instructions": args[len(args)-1]}
+		switch {
+		case len(args) == 4 && args[1] == "--in":
+			input["delay"] = args[2]
+		case len(args) == 4 && args[1] == "--at":
+			input["at"] = args[2]
+		case len(args) == 6 && args[1] == "--at" && args[3] == "--zone":
+			input["at"] = args[2]
+			input["timeZone"] = args[4]
+		default:
+			return nil, errors.New(usage)
+		}
+		body, _ := json.Marshal(input)
+		req, err := http.NewRequest(http.MethodPost, "https://flora.internal/follow-ups", bytes.NewReader(body))
+		if err != nil {
+			return nil, err
+		}
+		req.Header.Set("Content-Type", "application/json")
+		return req, nil
+	}
 	if len(args) == 2 && args[0] == "upload" {
 		return uploadRequest(args[1])
 	}

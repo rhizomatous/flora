@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { automationRunSchema } from "./automation-schemas";
+import { automationSchema, automationRunSchema } from "./automation-schemas";
 import { messageReferenceSchema } from "./context-schema";
 import { executionSchema } from "./execution-schema";
 import { pullSummarySchema } from "./pull-schemas";
@@ -178,6 +178,7 @@ const chatAutomationRunSchema = automationRunSchema.extend({ automationName: z.s
 export type ChatAutomationRun = z.infer<typeof chatAutomationRunSchema>;
 export const detailSchema = z.object({
   preparation: preparationSchema.nullish(),
+  followUps: z.array(automationSchema).default([]),
   automationRuns: z.array(chatAutomationRunSchema).default([]),
   usage: usageSchema.optional(),
   contextUsage: contextUsageSchema.optional(),

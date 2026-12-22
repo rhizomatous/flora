@@ -122,6 +122,9 @@ func (s *Store) AcceptMessageWithCommand(ctx context.Context, chatID, requestID,
 		}
 		var payloadFields map[string]json.RawMessage
 		_ = json.Unmarshal(m.Payload, &payloadFields)
+		if zone, ok := ctx.Value(browserZoneKey{}).(string); ok {
+			payloadFields["browserZone"], _ = json.Marshal(zone)
+		}
 		if len(references) > 0 {
 			payloadFields["references"], _ = json.Marshal(references)
 		}

@@ -61,6 +61,7 @@ import { ChatSidePanel } from "./chat-side-panel";
 import { chatStatus } from "./chat-status";
 import { Composer } from "./composer";
 import { ConversationActivity, ConversationMessage } from "./conversation";
+import { FollowUp } from "./follow-up";
 import { NewChatComposer } from "./new-chat-composer";
 import { PageBreadcrumbs, PageCanvas, PageTitle } from "./page-frame";
 import { PreparationSummary } from "./preparation";
@@ -327,6 +328,7 @@ export function Chats({
           body: {
             ...input,
             requestID,
+            timeZone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
           },
         });
         form.reset();
@@ -343,6 +345,7 @@ export function Chats({
           body: {
             ...input,
             requestID,
+            timeZone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
           },
         });
         form.reset();
@@ -879,6 +882,8 @@ function ChatDetail({
   const rows = buildTranscript(detail.messages, chat.Status);
   const interruptions = interruptionHistory(chat, rows, activity);
   const runs = new Map(detail.automationRuns.map((run) => [run.messageID, run]));
+  const followUpIDs = new Set(detail.followUps.map((a) => a.id));
+  const latestRuns = new Map(detail.automationRuns.map((run) => [run.automationID, run]));
   const events = pullEvents(detail.messages, pulls?.items ?? []);
   const visibleActivity = rows.some((row) =>
     row.kind === "work" ? row.active : row.kind === "compaction" && row.status === "running",
@@ -908,11 +913,21 @@ function ChatDetail({
                     <ConversationMessage
                       message={row.message}
                       automationRun={runs.get(row.id)}
+                      followUp={followUpIDs.has(runs.get(row.id)?.automationID ?? "")}
                       pullEvents={events.get(row.message.ID)}
                     />
                   ) : (
                     <ConversationActivity row={row} />
                   )}
+                  {detail.followUps
+                    .filter((a) => a.sourceMessageID === row.id)
+                    .map((a) => (
+                      <FollowUp
+                        key={a.id + String(a.revision)}
+                        inChat
+                        item={{ ...a, latestRun: latestRuns.get(a.id) }}
+                      />
+                    ))}
                   {preparation && preparation.messageID === row.id && (
                     <div className="mt-4">
                       <PreparationSummary

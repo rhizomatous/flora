@@ -5,6 +5,7 @@ import { executionSchema } from "./execution-schema";
 export const automationRunSchema = z.object({
   id: z.string(),
   automationID: z.string(),
+  startedAt: z.string().optional(),
   scheduledAt: z.string(),
   status: z.string(),
   reason: z.string(),
@@ -21,7 +22,8 @@ export const automationSchema = z.object({
   execution: executionSchema.nullable().optional(),
   description: z.string().max(2000).optional(),
   mode: z.enum(["new", "same"]),
-  frequency: z.enum(["daily", "weekdays", "weekly"]),
+  sourceMessageID: z.string().optional(),
+  frequency: z.enum(["once", "daily", "weekdays", "weekly"]),
   days: z.array(z.number()).nullable(),
   time: z.string(),
   timeZone: z.string(),

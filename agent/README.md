@@ -147,7 +147,13 @@ Use the target unchanged in `![Screenshot](TARGET)` or `[Watch the recording](TA
 Image targets are relative to the PR. Video links open the file on GitHub.
 Reviewers need read access to the media repository.
 
-The CLI sends `GET /chats/{id}` and `POST /uploads` to `https://flora.internal`.
+Use `flora schedule --in 2h "Check PR #123’s CI"` during a user turn to send
+one message later in the same chat. Use `--at 2027-01-12T12:00` for a local
+time in the browser’s time zone or `--at 2027-01-12T12:00:00-05:00 --zone America/New_York`
+for a specific offset. Identical requests during the same turn return the same
+pending schedule. Automated turns cannot schedule more follow-ups.
+
+The CLI sends `GET /chats/{id}`, `POST /follow-ups` and `POST /uploads` to `https://flora.internal`.
 The host checks the saved repository ID and private visibility for each upload.
 It requests a Contents write token scoped to that repository and commits the
 file through the GitHub Contents API. Only the authenticated GitHub settings

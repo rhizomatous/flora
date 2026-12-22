@@ -34,7 +34,7 @@ func TestAutomationAPIAndSharedChat(t *testing.T) {
 		}
 		return w.Body.Bytes()
 	}
-	for _, route := range []struct{ method, path string }{{"GET", "/api/automations"}, {"GET", "/api/automations/missing"}, {"POST", "/api/automations"}, {"PUT", "/api/automations/missing"}, {"POST", "/api/automations/missing/run"}, {"POST", "/api/automations/preview"}} {
+	for _, route := range []struct{ method, path string }{{"GET", "/api/automations"}, {"GET", "/api/automations/missing"}, {"POST", "/api/automations"}, {"PUT", "/api/automations/missing"}, {"PUT", "/api/automations/missing/follow-up"}, {"POST", "/api/automations/missing/run"}, {"POST", "/api/automations/preview"}} {
 		call(route.method, route.path, "{}", "", origin, 401)
 		if route.method != "GET" {
 			call(route.method, route.path, "{}", token, "https://evil.test", 403)
@@ -92,4 +92,46 @@ func TestAutomationAPIAndSharedChat(t *testing.T) {
 		t.Fatal("new mode reused a chat")
 	}
 	call("POST", "/api/automations/preview", `{"name":"x","instructions":"x","mode":"new","frequency":"weekly","days":[],"time":"09:00","timeZone":"UTC"}`, token, origin, 400)
+}
+
+func TestFollowUpChatControls(t *testing.T) {
+	store, svc, authentication, token, project, cleanup := chatAPI(t)
+	defer cleanup()
+	ctx := t.Context()
+	c, err := store.CreateChat(ctx, project.ID, "Review", "fixture@sha256:"+strings.Repeat("a", 64), "1.2.27")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = store.AcceptMessage(storage.WithBrowserZone(ctx, "UTC"), c.ID, "first", "Review later")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := store.ScheduleFollowUp(ctx, c.ID, storage.FollowUpRequest{Delay: "2h", Instructions: "Review"}, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	origin := "https://flora.test"
+	handler := New(webassets.FS(), authentication, settings.New(store), origin, svc)
+	call := func(method, path, body string, want int) []byte {
+		t.Helper()
+		req := httptest.NewRequest(method, path, strings.NewReader(body))
+		req.Header.Set("Origin", origin)
+		req.Header.Set("Content-Type", "application/json")
+		req.AddCookie(&http.Cookie{Name: cookieName, Value: token})
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, req)
+		if w.Code != want {
+			t.Fatalf("%s: %d %s", path, w.Code, w.Body.String())
+		}
+		return w.Body.Bytes()
+	}
+	var detail struct{ FollowUps []storage.Automation }
+	if err = json.Unmarshal(call("GET", "/api/chats/"+c.ID, "", 200), &detail); err != nil || len(detail.FollowUps) != 1 || detail.FollowUps[0].ID != a.ID {
+		t.Fatalf("%+v %v", detail, err)
+	}
+	path := "/api/automations/" + a.ID + "/follow-up"
+	call("PUT", path, `{"revision":1,"at":"2000-01-01T12:00","timeZone":"UTC"}`, 400)
+	call("PUT", path, `{"revision":1,"at":"2099-01-01T12:00","timeZone":"UTC"}`, 200)
+	call("PUT", path, `{"revision":1,"cancel":true}`, 409)
+	call("PUT", path, `{"revision":2,"cancel":true}`, 200)
 }

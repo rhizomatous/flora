@@ -170,14 +170,23 @@ write access. Setup and agent failures remain visible in each chat's saved activ
 
 ### Automations
 
-Open **Automations** to schedule instructions for a project. Choose daily,
+Ask the agent to come back once, for example “Check this PR’s CI in two hours
+and fix any failures.” You can also give a date and time. The chat shows the
+scheduled time, time zone, and controls to reschedule or cancel. You can close
+the browser and stop the machine. Flora resumes the same chat and workspace.
+
+If Flora is offline or the chat is busy or waiting for an answer, the follow-up
+can start up to an hour late. After that, it appears as missed and you can
+reschedule it. Find the result in the chat or under **Automations**.
+
+For recurring work, open **Automations** to schedule instructions for a project. Choose daily,
 weekdays, or selected weekdays, a local time and time zone, and either a fresh
 chat for each run or one dedicated chat that retains its workspace and chat history.
 Run now starts real work, including while a schedule is paused. Pause prevents
 future scheduled runs; stop current work from its chat.
 
 Run history records completion, failures, waits, and skipped occurrences and links
-to each run in its chat. Overlapping runs are skipped. After downtime, Flora records a missed occurrence
+to each run in its chat. Overlapping recurring runs are skipped. After downtime, Flora records a missed occurrence
 as skipped and moves to the next scheduled time, with a one-minute allowance
 for normal scheduling delays. Local
 times follow daylight saving changes: a nonexistent time is skipped, and a
