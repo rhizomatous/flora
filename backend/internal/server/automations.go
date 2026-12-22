@@ -25,6 +25,27 @@ func automationError(w http.ResponseWriter, err error) {
 }
 func (a *api) automationRoutes(mux *http.ServeMux) {
 	store := a.settings.Store
+	mux.HandleFunc("PUT /api/automations/{id}/follow-up", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Revision int
+			Cancel   bool
+			At       string
+			TimeZone string
+		}
+		if !decodeChat(w, r, &in) {
+			return
+		}
+		item, err := store.EditFollowUp(r.Context(), r.PathValue("id"), in.Revision, in.Cancel, in.At, in.TimeZone, time.Now())
+		if errors.Is(err, storage.ErrInvalid) {
+			failure(w, 400, "Choose a future date and time.")
+			return
+		}
+		if err != nil {
+			automationError(w, err)
+			return
+		}
+		jsonResponse(w, 200, item)
+	})
 	mux.HandleFunc("GET /api/automations", func(w http.ResponseWriter, r *http.Request) {
 		list, err := store.Automations(r.Context())
 		if err != nil {

@@ -139,6 +139,10 @@ func (s *Service) SubmitWithExecution(ctx context.Context, chatID, requestID, te
 func (s *Service) SubmitWithContext(ctx context.Context, chatID, requestID, text string, selection *storage.Execution, references []storage.ContextReference, attachments ...string) (storage.Acceptance, error) {
 	unlock := s.lockOperation(chatID)
 	defer unlock()
+	return s.submitLocked(ctx, chatID, requestID, text, selection, references, attachments...)
+}
+
+func (s *Service) submitLocked(ctx context.Context, chatID, requestID, text string, selection *storage.Execution, references []storage.ContextReference, attachments ...string) (storage.Acceptance, error) {
 	if s.provisioner == nil {
 		return storage.Acceptance{}, errors.New("chat runtime is not configured")
 	}

@@ -54,3 +54,27 @@ func TestChatReadRequiresFloraCredential(t *testing.T) {
 		}
 	}
 }
+
+func TestScheduleFollowUp(t *testing.T) {
+	s, c, b := fixture(t)
+	body := `{"delay":"2h","instructions":"Check PR #123"}`
+	post := func(body string, want int) string {
+		t.Helper()
+		w := request(b, "POST", "/follow-ups", body, fixtureCapability)
+		if w.Code != want {
+			t.Fatalf("%d %s", w.Code, w.Body.String())
+		}
+		return w.Body.String()
+	}
+	post(body, 403)
+	ctx := storage.WithBrowserZone(t.Context(), "America/New_York")
+	if _, err := s.AcceptMessage(ctx, c.ID, "user", "Check PR #123 in two hours"); err != nil {
+		t.Fatal(err)
+	}
+	post(`{"delay":"2h","instructions":"Check PR #123","chatID":"other"}`, 400)
+	saved := post(body, 200)
+	if !strings.Contains(saved, "America/New_York") || post(body, 200) != saved {
+		t.Fatal(saved)
+	}
+	post(strings.Replace(body, "123", "124", 1), 200)
+}

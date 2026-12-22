@@ -250,3 +250,37 @@ func TestAutomationsKeepProjectDefaultsSeparateFromChatBranches(t *testing.T) {
 		})
 	}
 }
+
+func TestFollowUpResumesOriginalChatOnce(t *testing.T) {
+	f := newFixture(t)
+	s, p, project := testService(t, f)
+	ctx := t.Context()
+	now := time.Now()
+	c, err := s.Create(storage.WithBrowserZone(ctx, "Europe/London"), project.ID, "CI", "request", "Come back in two hours")
+	if err != nil {
+		t.Fatal(err)
+	}
+	awaitPrompt(t, f)
+	a, err := s.Store.ScheduleFollowUp(ctx, c.ID, storage.FollowUpRequest{Delay: "2h", Instructions: "Check PR #123"}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.release <- false
+	before := waitStatus(t, s, c.ID, storage.Idle)
+	if err := s.Stop(ctx, c.ID); err != nil {
+		t.Fatal(err)
+	}
+	waitStatus(t, s, c.ID, storage.Stopped)
+	for range 2 {
+		if err := s.TickAutomations(ctx, now.Add(2*time.Hour)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	awaitPrompt(t, f)
+	f.release <- false
+	after := waitStatus(t, s, c.ID, storage.Idle)
+	runs, err := s.Store.AutomationRuns(ctx, a.ID)
+	if err != nil || len(runs) != 1 || runs[0].Status != "completed" || runs[0].ChatID != c.ID || p.starts.Load() != 2 || before.SessionID == "" || after.SessionID != before.SessionID {
+		t.Fatalf("resume: %+v %v starts=%d sessions %q %q", runs, err, p.starts.Load(), before.SessionID, after.SessionID)
+	}
+}

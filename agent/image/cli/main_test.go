@@ -88,3 +88,16 @@ func TestUploadRequest(t *testing.T) {
 		}
 	}
 }
+
+func TestSchedule(t *testing.T) {
+	for _, args := range [][]string{{"schedule", "--in", "2h", "check CI"}, {"schedule", "--at", "2027-01-12T12:00:00-05:00", "--zone", "America/New_York", "check CI"}} {
+		req, err := request(args)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, err := io.ReadAll(req.Body)
+		if err != nil || req.Method != "POST" || req.URL.String() != "https://flora.internal/follow-ups" || !strings.Contains(string(body), args[2]) || !strings.Contains(string(body), "check CI") {
+			t.Fatal(req, string(body), err)
+		}
+	}
+}

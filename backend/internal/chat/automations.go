@@ -65,11 +65,14 @@ func (s *Service) TickAutomations(ctx context.Context, at time.Time) error {
 			return err
 		}
 	}
-	list, err := s.Store.Automations(ctx)
+	list, err := s.Store.EnabledAutomations(ctx)
 	if err != nil {
 		return err
 	}
 	for _, a := range list {
+		if due, err := time.Parse(time.RFC3339, a.NextRun); err == nil && due.After(at) {
+			continue
+		}
 		if _, err := s.StartAutomation(ctx, a.ID, "", at, true); err != nil {
 			return err
 		}
@@ -77,6 +80,17 @@ func (s *Service) TickAutomations(ctx context.Context, at time.Time) error {
 	return nil
 }
 func (s *Service) StartAutomation(ctx context.Context, id, requestID string, at time.Time, scheduled bool) (storage.AutomationRun, error) {
+	// Keep new user messages from slipping between a one-time claim and admission.
+	if scheduled {
+		target, err := s.Store.Automation(ctx, id)
+		if err != nil {
+			return storage.AutomationRun{}, err
+		}
+		if target.SourceMessageID != "" {
+			unlock := s.lockOperation(target.ChatID)
+			defer unlock()
+		}
+	}
 	a, r, claimed, err := s.Store.ClaimAutomation(ctx, id, requestID, at, scheduled)
 	if err != nil || !claimed {
 		return r, err
@@ -96,6 +110,8 @@ func (s *Service) StartAutomation(ctx context.Context, id, requestID string, at 
 			r.Reason = "This chat is working or waiting for an answer."
 			r.ChatID = chatID
 			return r, s.Store.SetAutomationRun(ctx, r.ID, r.Status, r.Reason, chatID)
+		} else if a.SourceMessageID != "" {
+			_, err = s.submitLocked(ctx, chatID, r.ID, a.Instructions, nil, nil)
 		} else {
 			_, err = s.SubmitWithExecution(ctx, chatID, r.ID, a.Instructions, a.Execution)
 		}
