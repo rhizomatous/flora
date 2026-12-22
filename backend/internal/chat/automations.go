@@ -70,6 +70,9 @@ func (s *Service) TickAutomations(ctx context.Context, at time.Time) error {
 		return err
 	}
 	for _, a := range list {
+		if a.EventsOnly {
+			continue
+		}
 		if _, err := s.StartAutomation(ctx, a.ID, "", at, true); err != nil {
 			return err
 		}
@@ -81,13 +84,22 @@ func (s *Service) StartAutomation(ctx context.Context, id, requestID string, at 
 	if err != nil || !claimed {
 		return r, err
 	}
+	return s.DeliverAutomation(a, r)
+}
+
+// DeliverAutomation sends a reserved occurrence through normal chat admission.
+func (s *Service) DeliverAutomation(a storage.Automation, r storage.AutomationRun) (storage.AutomationRun, error) {
+	var err error
 	// The saved claim outlives HTTP cancellation. The chat service itself owns
 	// asynchronous execution; disconnecting a browser cannot abandon admission.
 	ctx, cancel := context.WithTimeout(s.ctx, 30*time.Second)
 	defer cancel()
 	chatID := a.ChatID
 	// Without an override, standing chats retain their last accepted selection.
-	if a.Mode == "same" && chatID != "" {
+	if a.Mode == "origin" {
+		chatID = r.ChatID
+	}
+	if chatID != "" {
 		c, readErr := s.Store.Chat(ctx, chatID)
 		if readErr != nil {
 			err = readErr
@@ -132,16 +144,7 @@ func (s *Service) StartAutomation(ctx context.Context, id, requestID string, at 
 		defer saveCancel()
 		return r, s.Store.SetAutomationRun(saveCtx, r.ID, r.Status, r.Reason, chatID)
 	}
-	history, err := s.Store.AutomationRuns(ctx, a.ID)
-	if err != nil {
-		return r, err
-	}
-	for _, saved := range history {
-		if saved.ID == r.ID {
-			return saved, nil
-		}
-	}
-	return r, storage.ErrNotFound
+	return s.Store.AutomationRun(ctx, r.ID)
 }
 
 // ValidateAutomationExecution checks a saved override against available models and reasoning variants.

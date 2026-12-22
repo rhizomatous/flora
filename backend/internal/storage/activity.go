@@ -122,6 +122,13 @@ func (s *Store) AcceptMessageWithCommand(ctx context.Context, chatID, requestID,
 		}
 		var payloadFields map[string]json.RawMessage
 		_ = json.Unmarshal(m.Payload, &payloadFields)
+		if strings.HasPrefix(requestID, "event:") {
+			event, err := admitEvent(ctx, tx, chatID, requestID, text)
+			if err != nil {
+				return err
+			}
+			payloadFields["githubEvent"] = event
+		}
 		if len(references) > 0 {
 			payloadFields["references"], _ = json.Marshal(references)
 		}

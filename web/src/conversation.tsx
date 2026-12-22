@@ -123,6 +123,11 @@ function AutomationSource({ run }: { run: ChatAutomationRun }) {
         <Repeat2Icon className="size-3.5 shrink-0" aria-hidden="true" />
         <span className="truncate">{run.automationName}</span>
       </Link>
+      {run.event !== undefined && (
+        <Link href={run.eventURL} className="max-w-xs min-w-0 truncate" title={run.event}>
+          {run.event}
+        </Link>
+      )}
       <time dateTime={run.scheduledAt} title={scheduled.toLocaleString()} className="shrink-0">
         {scheduled.toLocaleString(undefined, {
           month: "short",

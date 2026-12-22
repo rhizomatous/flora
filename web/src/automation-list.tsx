@@ -13,10 +13,11 @@ import {
   TooltipTrigger,
   TooltipContent,
   ClockIcon,
+  GitHubLogoIcon,
   PlusIcon,
 } from "@flora/florets";
 
-import type { Automation } from "./automation-schemas";
+import { eventNames, type Automation } from "./automation-schemas";
 import { ListPage, ListFilters, ListEmpty } from "./list-page";
 import type { ProjectSummary } from "./project-schemas";
 
@@ -27,9 +28,11 @@ const filters = [
 ] as const;
 const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 function schedule(a: Automation) {
+  const triggers = a.github?.map((g) => eventNames[g.kind]) ?? [];
+  if (a.eventsOnly === true) return triggers.join(", ");
   let frequency = a.frequency === "weekdays" ? "Weekdays" : "Daily";
   if (a.frequency === "weekly") frequency = (a.days ?? []).map((day) => days[day]).join(", ");
-  return `${frequency} at ${a.time}`;
+  return [`${frequency} at ${a.time}`, ...triggers].join(", ");
 }
 
 export function AutomationList({
@@ -157,10 +160,17 @@ export function AutomationList({
                         />
                       }
                     >
-                      <ClockIcon
-                        className="size-3.5 shrink-0 text-muted-foreground"
-                        aria-hidden="true"
-                      />
+                      {a.eventsOnly === true ? (
+                        <GitHubLogoIcon
+                          aria-hidden
+                          className="size-3.5 shrink-0 text-muted-foreground"
+                        />
+                      ) : (
+                        <ClockIcon
+                          className="size-3.5 shrink-0 text-muted-foreground"
+                          aria-hidden="true"
+                        />
+                      )}
                       <ItemContent>
                         <ItemTitle>{a.name}</ItemTitle>
                         <span className="hidden w-32 max-w-40 shrink-0 truncate text-xs text-muted-foreground sm:block">
@@ -175,7 +185,8 @@ export function AutomationList({
                           <span className="block">{a.description}</span>
                         )}
                         <span className="block">
-                          {schedule(a)}, {a.timeZone}
+                          {schedule(a)}
+                          {a.eventsOnly !== true && `, ${a.timeZone}`}
                         </span>
                       </span>
                     </TooltipContent>
@@ -196,7 +207,8 @@ export function AutomationList({
                         {schedule(a)}
                       </TooltipTrigger>
                       <TooltipContent>
-                        {schedule(a)}, {a.timeZone}
+                        {schedule(a)}
+                        {a.eventsOnly !== true && `, ${a.timeZone}`}
                       </TooltipContent>
                     </Tooltip>
                     <span className="w-20 shrink-0 text-right text-xs text-muted-foreground">

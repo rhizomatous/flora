@@ -170,24 +170,39 @@ write access. Setup and agent failures remain visible in each chat's saved activ
 
 ### Automations
 
-Open **Automations** to schedule instructions for a project. Choose daily,
-weekdays, or selected weekdays, a local time and time zone, and either a fresh
-chat for each run or one dedicated chat that retains its workspace and chat history.
-Run now starts real work, including while a schedule is paused. Pause prevents
-future scheduled runs; stop current work from its chat.
+Open **Automations** to run instructions for a project on a recurring schedule,
+on GitHub events, or both. Each trigger can start a run. Choose a fresh chat
+each time or a dedicated chat that keeps its workspace and history.
+
+Choose **Add trigger** and **GitHub** to select a repository and event. PR and
+issue triggers require the GitHub username of a person with write access.
+Check triggers watch GitHub Actions on the project's base branch. Set a daily
+limit for GitHub runs. Flora polls once a minute and ignores events from before
+the latest save. Polling can miss short-lived changes and intermediate commits.
+
+For example, choose **PR review submitted** and **Changes requested**, then
+enter the reviewer's username. Remove the schedule to run only on reviews.
+With only PR triggers, choose **The opening chat** to resume the chat that
+opened each PR. Flora needs a record of the PR creation and a matching push
+from that chat. It waits up to two hours from the event for a busy chat, then
+skips the run. A changed PR head also skips the review.
+
+**Run now** starts work even when an automation is paused. It is unavailable
+for the opening chat because there is no PR to identify it. Pause prevents
+future automatic runs. Stop current work from its chat.
 
 Run history records completion, failures, waits, and skipped occurrences and links
-to each run in its chat. Overlapping runs are skipped. After downtime, Flora records a missed occurrence
+to each run in its chat. Overlapping scheduled runs are skipped. After downtime, Flora records a missed schedule
 as skipped and moves to the next scheduled time, with a one-minute allowance
 for normal scheduling delays. Local
 times follow daylight saving changes: a nonexistent time is skipped, and a
 repeated time runs once. Flora must be running with its agent service configured.
 
-Completed automation machines stop after their changes are saved, freeing
+Machines started by automations stop after their changes are saved, freeing
 capacity while keeping their workspace and chat history for follow-ups. User
 follow-ups prevent automatic cleanup from taking over that chat. Failed or waiting
 runs remain available for inspection and explicit recovery. Schedules and run
-records persist in SQLite; restarting Flora never resends a claimed run.
+records persist in SQLite. Restarting Flora never resends a claimed run.
 
 ### Shared UI preview
 

@@ -11,17 +11,23 @@ import (
 )
 
 type AutomationConfig struct {
-	Execution    *Execution `json:"execution,omitempty"`
-	Description  string     `json:"description"`
-	Name         string     `json:"name"`
-	Instructions string     `json:"instructions"`
-	Mode         string     `json:"mode"`
-	Frequency    string     `json:"frequency"`
-	Days         []int      `json:"days"`
-	Time         string     `json:"time"`
-	TimeZone     string     `json:"timeZone"`
+	GitHub       []GitHubTrigger `json:"github,omitempty"`
+	EventsOnly   bool            `json:"eventsOnly,omitempty"`
+	DailyLimit   int             `json:"dailyLimit,omitempty"`
+	Execution    *Execution      `json:"execution,omitempty"`
+	Description  string          `json:"description"`
+	Name         string          `json:"name"`
+	Instructions string          `json:"instructions"`
+	Mode         string          `json:"mode"`
+	Frequency    string          `json:"frequency"`
+	Days         []int           `json:"days"`
+	Time         string          `json:"time"`
+	TimeZone     string          `json:"timeZone"`
 }
 type Automation struct {
+	Since     string `json:"-"`
+	Checked   string `json:"checked,omitempty"`
+	ScanError string `json:"scanError,omitempty"`
 	AutomationConfig
 	ID           string `json:"id"`
 	ProjectID    string `json:"projectID"`
@@ -32,6 +38,8 @@ type Automation struct {
 	Revision     int    `json:"revision"`
 }
 type AutomationRun struct {
+	Event        string `json:"event,omitempty"`
+	EventURL     string `json:"eventURL,omitempty"`
 	ID           string `json:"id"`
 	AutomationID string `json:"automationID"`
 	ScheduledAt  string `json:"scheduledAt"`
@@ -53,8 +61,14 @@ func (c AutomationConfig) Validate() error {
 	if strings.TrimSpace(c.Name) == "" || len(c.Name) > 200 || !utf8.ValidString(c.Name) || strings.TrimSpace(c.Instructions) == "" || !utf8.ValidString(c.Instructions) || len(c.Instructions) > MaxAllowedMessageBytes {
 		return ErrInvalid
 	}
-	if c.Mode != "new" && c.Mode != "same" {
+	if c.Mode != "new" && c.Mode != "same" && c.Mode != "origin" || !c.validTriggers() {
 		return ErrInvalid
+	}
+	if c.EventsOnly {
+		if _, err := time.LoadLocation(c.TimeZone); err != nil {
+			return ErrInvalid
+		}
+		return nil
 	}
 	if c.Frequency != "daily" && c.Frequency != "weekdays" && c.Frequency != "weekly" {
 		return ErrInvalid
@@ -87,6 +101,9 @@ func (c AutomationConfig) Next(after time.Time) (time.Time, error) {
 	if err := c.Validate(); err != nil {
 		return time.Time{}, err
 	}
+	if c.EventsOnly {
+		return time.Time{}, ErrInvalid
+	}
 	loc, _ := time.LoadLocation(c.TimeZone)
 	clock, _ := time.Parse("15:04", c.Time)
 	local := after.In(loc)
@@ -114,12 +131,17 @@ func (c AutomationConfig) Next(after time.Time) (time.Time, error) {
 	return time.Time{}, ErrInvalid
 }
 
-const automationSelect = `SELECT id,project_id,config,enabled,next_run,chat_id,revision,coalesce((SELECT public_id FROM chat_public_ids WHERE chat_id=automations.chat_id),'') FROM automations`
+const automationSelect = `SELECT id,project_id,config,enabled,next_run,chat_id,revision,
+ coalesce((SELECT public_id FROM chat_public_ids WHERE chat_id=automations.chat_id),''),
+ coalesce((SELECT since FROM automation_scans WHERE automation_id=automations.id),''),
+ coalesce((SELECT checked FROM automation_scans WHERE automation_id=automations.id),''),
+ coalesce((SELECT error FROM automation_scans WHERE automation_id=automations.id),'')
+ FROM automations`
 
 func scanAutomation(row scanner) (Automation, error) {
 	var a Automation
 	var config string
-	err := row.Scan(&a.ID, &a.ProjectID, &config, &a.Enabled, &a.NextRun, &a.ChatID, &a.Revision, &a.PublicChatID)
+	err := row.Scan(&a.ID, &a.ProjectID, &config, &a.Enabled, &a.NextRun, &a.ChatID, &a.Revision, &a.PublicChatID, &a.Since, &a.Checked, &a.ScanError)
 	if err != nil {
 		return a, found(err)
 	}
@@ -149,11 +171,26 @@ func (s *Store) Automations(ctx context.Context) ([]Automation, error) {
 // SaveAutomation uses a revision to prevent an old browser form from overwriting
 // newer edits. Changing run mode starts a new dedicated chat on the next run.
 func (s *Store) SaveAutomation(ctx context.Context, a Automation, at time.Time) (Automation, error) {
-	next, err := a.AutomationConfig.Next(at)
-	if err != nil {
-		return a, err
+	var next string
+	if a.EventsOnly {
+		if a.TimeZone == "" {
+			a.TimeZone = "UTC"
+		}
+		if a.Frequency == "" {
+			a.Frequency = "daily"
+			a.Time = "09:00"
+		}
+		if err := a.Validate(); err != nil {
+			return a, err
+		}
+	} else {
+		due, err := a.Next(at)
+		if err != nil {
+			return a, err
+		}
+		next = due.Format(time.RFC3339)
 	}
-	err = s.write(ctx, func(tx *sql.Tx) error {
+	err := s.write(ctx, func(tx *sql.Tx) error {
 		prefs, err := readPreferences(ctx, tx)
 		if err != nil {
 			return err
@@ -162,17 +199,27 @@ func (s *Store) SaveAutomation(ctx context.Context, a Automation, at time.Time) 
 			return ErrInvalid
 		}
 		var project string
-		if err := tx.QueryRowContext(ctx, "SELECT id FROM projects WHERE id=?", a.ProjectID).Scan(&project); err != nil {
+		if err := tx.QueryRowContext(ctx, "SELECT config FROM projects WHERE id=?", a.ProjectID).Scan(&project); err != nil {
 			return found(err)
+		}
+		var cfg Configuration
+		if err := json.Unmarshal([]byte(project), &cfg); err != nil {
+			return err
+		}
+		if a.Enabled && !a.matchesProject(cfg) {
+			return ErrInvalid
 		}
 		config, _ := json.Marshal(a.AutomationConfig)
 		if a.ID == "" {
 			a.ID = id()
 			a.Revision = 1
 			a.ChatID = ""
-			a.NextRun = next.Format(time.RFC3339)
+			a.NextRun = next
 			_, err = tx.ExecContext(ctx, "INSERT INTO automations(id,project_id,config,enabled,next_run) VALUES(?,?,?,?,?)", a.ID, a.ProjectID, string(config), a.Enabled, a.NextRun)
-			return err
+			if err != nil {
+				return err
+			}
+			return resetScan(ctx, tx, a, at)
 		}
 		old, err := scanAutomation(tx.QueryRowContext(ctx, automationSelect+" WHERE id=?", a.ID))
 		if err != nil {
@@ -189,12 +236,15 @@ func (s *Store) SaveAutomation(ctx context.Context, a Automation, at time.Time) 
 			a.ChatID = ""
 		}
 		a.NextRun = old.NextRun
-		if old.Frequency != a.Frequency || old.Time != a.Time || old.TimeZone != a.TimeZone || !equalDays(old.Days, a.Days) || old.Enabled != a.Enabled {
-			a.NextRun = next.Format(time.RFC3339)
+		if old.EventsOnly != a.EventsOnly || old.Frequency != a.Frequency || old.Time != a.Time || old.TimeZone != a.TimeZone || !equalDays(old.Days, a.Days) || old.Enabled != a.Enabled {
+			a.NextRun = next
 		}
 		a.Revision++
 		_, err = tx.ExecContext(ctx, "UPDATE automations SET config=?,enabled=?,next_run=?,chat_id=?,revision=? WHERE id=?", string(config), a.Enabled, a.NextRun, a.ChatID, a.Revision, a.ID)
-		return err
+		if err != nil {
+			return err
+		}
+		return resetScan(ctx, tx, a, at)
 	})
 	if err != nil {
 		return a, err
@@ -214,17 +264,22 @@ func equalDays(a, b []int) bool {
 }
 
 const runColumns = `id,automation_id,scheduled_at,status,reason,chat_id,message_id,released,
+ coalesce((SELECT summary FROM automation_events WHERE run_id=automation_runs.id),''),
+ coalesce((SELECT url FROM automation_events WHERE run_id=automation_runs.id),''),
     coalesce((SELECT public_id FROM chat_public_ids WHERE chat_id=automation_runs.chat_id),'')`
 const runSelect = "SELECT " + runColumns + " FROM automation_runs"
 
 func (r *AutomationRun) scanTargets() []any {
-	return []any{&r.ID, &r.AutomationID, &r.ScheduledAt, &r.Status, &r.Reason, &r.ChatID, &r.MessageID, &r.Released, &r.PublicChatID}
+	return []any{&r.ID, &r.AutomationID, &r.ScheduledAt, &r.Status, &r.Reason, &r.ChatID, &r.MessageID, &r.Released, &r.Event, &r.EventURL, &r.PublicChatID}
 }
 
 func scanRun(row scanner) (AutomationRun, error) {
 	var r AutomationRun
 	err := row.Scan(r.scanTargets()...)
 	return r, found(err)
+}
+func (s *Store) AutomationRun(ctx context.Context, runID string) (AutomationRun, error) {
+	return scanRun(s.db.QueryRowContext(ctx, runSelect+" WHERE id=?", runID))
 }
 func (s *Store) AutomationRuns(ctx context.Context, automationID string) ([]AutomationRun, error) {
 	query := runSelect + " WHERE automation_id=? ORDER BY julianday(scheduled_at) DESC,rowid DESC LIMIT 100"
@@ -273,12 +328,21 @@ func (s *Store) ClaimAutomation(ctx context.Context, automationID, requestID str
 				return err
 			}
 		}
-		due, err := time.Parse(time.RFC3339, a.NextRun)
-		if err != nil {
-			return err
-		}
-		if scheduled && (!a.Enabled || due.After(at)) {
+		if scheduled && a.EventsOnly {
 			return nil
+		}
+		if a.Mode == "origin" {
+			return ErrInvalid
+		}
+		var due time.Time
+		if scheduled {
+			due, err = time.Parse(time.RFC3339, a.NextRun)
+			if err != nil {
+				return err
+			}
+			if !a.Enabled || due.After(at) {
+				return nil
+			}
 		}
 		r = AutomationRun{ID: "automation:" + id(), AutomationID: a.ID, ScheduledAt: at.UTC().Format(time.RFC3339Nano), Status: "starting"}
 		if !scheduled {
@@ -289,7 +353,7 @@ func (s *Store) ClaimAutomation(ctx context.Context, automationID, requestID str
 				r.Status = "skipped"
 				r.Reason = "Schedule missed while Flora was unavailable. Resuming at the next occurrence."
 			}
-			next, err := a.AutomationConfig.Next(at)
+			next, err := a.Next(at)
 			if err != nil {
 				return err
 			}

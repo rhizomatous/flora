@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -248,5 +249,43 @@ func TestAutomationsKeepProjectDefaultsSeparateFromChatBranches(t *testing.T) {
 				t.Fatal(manual, err)
 			}
 		})
+	}
+}
+
+func TestEventAutomationCreatesChatWithSeparateContext(t *testing.T) {
+	f := newFixture(t)
+	s, _, p := testService(t, f)
+	ctx := t.Context()
+	at := time.Now().UTC()
+	a, err := s.Store.SaveAutomation(ctx, storage.Automation{ProjectID: p.ID, Enabled: true, AutomationConfig: storage.AutomationConfig{Name: "Implement", Instructions: "Verify the issue.", Mode: "new", EventsOnly: true, DailyLimit: 2, GitHub: []storage.GitHubTrigger{{Repository: "example/core", Kind: "issue.opened", Actor: "pat"}}}}, at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := storage.GitHubEvent{At: at, Repository: "example/core", Kind: "issue.opened", Number: 12, Actor: "pat", ID: 42, URL: "https://github.com/example/core/issues/12"}
+	if err := s.Store.SaveEventScan(ctx, a, at, []storage.GitHubEvent{e}, ""); err != nil {
+		t.Fatal(err)
+	}
+	pending, err := s.Store.PendingEvents(ctx, a)
+	if err != nil || len(pending) != 1 {
+		t.Fatal(err, pending)
+	}
+	r, ok, err := s.Store.ClaimEvent(ctx, a, pending[0], "", "", at)
+	if err != nil || !ok {
+		t.Fatal(err, r)
+	}
+	r, err = s.DeliverAutomation(a, r)
+	if err != nil || r.ChatID == "" || r.EventURL != e.URL {
+		t.Fatal(r, err)
+	}
+	awaitPrompt(t, f)
+	f.release <- false
+	waitStatus(t, s, r.ChatID, storage.Idle)
+	messages, err := s.Store.Messages(ctx, r.ChatID)
+	if err != nil || len(messages) == 0 || messages[0].Text != a.Instructions {
+		t.Fatal(messages, err)
+	}
+	parts, err := s.runtimeParts(ctx, nil, messages[0], storage.Credentials{})
+	if err != nil || len(parts) != 2 || parts[0]["text"] != a.Instructions || !strings.Contains(parts[1]["text"], e.URL) {
+		t.Fatal(parts, err)
 	}
 }

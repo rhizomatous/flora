@@ -251,6 +251,7 @@ func main() {
 			slog.Error("Automation recovery unavailable", "error", err)
 		} else {
 			go chats.RunAutomations(ctx)
+			go reviewer.RunGitHubAutomations(ctx, chats.DeliverAutomation)
 		}
 		go func() {
 			ticker := time.NewTicker(time.Second)
