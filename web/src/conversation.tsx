@@ -32,6 +32,7 @@ import {
   MessageFooter,
   Link,
   Repeat2Icon,
+  ClockIcon,
   Bubble,
   BubbleContent,
   PencilIcon,
@@ -110,7 +111,8 @@ function ReplyText({ children }: { children: string }) {
   );
 }
 
-function AutomationSource({ run }: { run: ChatAutomationRun }) {
+function AutomationSource({ run, followUp }: { run: ChatAutomationRun; followUp: boolean }) {
+  const Icon = followUp ? ClockIcon : Repeat2Icon;
   const scheduled = new Date(run.scheduledAt);
   return (
     <>
@@ -120,7 +122,7 @@ function AutomationSource({ run }: { run: ChatAutomationRun }) {
         title={run.automationName}
         className="flex h-6 max-w-xs min-w-0 items-center gap-1.5 rounded-sm font-medium text-foreground/80 no-underline hover:text-foreground hover:underline"
       >
-        <Repeat2Icon className="size-3.5 shrink-0" aria-hidden="true" />
+        <Icon className="size-3.5 shrink-0" aria-hidden="true" />
         <span className="truncate">{run.automationName}</span>
       </Link>
       <time dateTime={run.scheduledAt} title={scheduled.toLocaleString()} className="shrink-0">
@@ -138,10 +140,12 @@ function AutomationSource({ run }: { run: ChatAutomationRun }) {
 export function ConversationMessage({
   message: m,
   automationRun,
+  followUp = false,
   delegated = false,
   pullEvents,
 }: {
   message: Message;
+  followUp?: boolean;
   automationRun?: ChatAutomationRun | undefined;
   delegated?: boolean;
   pullEvents?: { pull: Pull; opened: boolean }[] | undefined;
@@ -246,7 +250,7 @@ export function ConversationMessage({
           )}
           {automationRun ? (
             <MessageFooter className="gap-3 px-0 font-normal">
-              <AutomationSource run={automationRun} />
+              <AutomationSource run={automationRun} followUp={followUp} />
               {copyButton}
             </MessageFooter>
           ) : (

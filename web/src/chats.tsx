@@ -882,6 +882,7 @@ function ChatDetail({
   const rows = buildTranscript(detail.messages, chat.Status);
   const interruptions = interruptionHistory(chat, rows, activity);
   const runs = new Map(detail.automationRuns.map((run) => [run.messageID, run]));
+  const followUpIDs = new Set(detail.followUps.map((a) => a.id));
   const latestRuns = new Map(detail.automationRuns.map((run) => [run.automationID, run]));
   const events = pullEvents(detail.messages, pulls?.items ?? []);
   const visibleActivity = rows.some((row) =>
@@ -912,6 +913,7 @@ function ChatDetail({
                     <ConversationMessage
                       message={row.message}
                       automationRun={runs.get(row.id)}
+                      followUp={followUpIDs.has(runs.get(row.id)?.automationID ?? "")}
                       pullEvents={events.get(row.message.ID)}
                     />
                   ) : (
