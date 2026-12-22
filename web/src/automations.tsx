@@ -536,7 +536,7 @@ function AutomationForm({
                         </Button>
                       }
                     />
-                    <DropdownMenuContent>
+                    <DropdownMenuContent align="end" className="w-44">
                       <DropdownMenuItem
                         disabled={value.eventsOnly !== true || value.mode === "origin"}
                         onClick={() => {
