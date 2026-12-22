@@ -124,6 +124,8 @@ func (s *Store) ScheduleFollowUp(ctx context.Context, chatID string, in FollowUp
 	return a, err
 }
 
+// EditFollowUp races the scheduler using the revision observed by the browser.
+// A missed run can be rescheduled only while it is still the most recent claim.
 func (s *Store) EditFollowUp(ctx context.Context, key string, revision int, cancel bool, at, zone string, now time.Time) (Automation, error) {
 	err := s.write(ctx, func(tx *sql.Tx) error {
 		a, err := scanAutomation(tx.QueryRowContext(ctx, automationSelect+" WHERE id=? AND id IN (SELECT automation_id FROM followups)", key))
@@ -134,6 +136,7 @@ func (s *Store) EditFollowUp(ctx context.Context, key string, revision int, canc
 			return ErrStale
 		}
 		if !a.Enabled {
+			// A claim saves its current revision and advances the schedule by one.
 			var missed bool
 			if err := tx.QueryRowContext(ctx, "SELECT coalesce((SELECT status='missed' FROM automation_runs WHERE automation_id=? AND revision=? ORDER BY rowid DESC LIMIT 1),0)", key, revision-1).Scan(&missed); err != nil {
 				return err

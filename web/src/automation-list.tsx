@@ -26,7 +26,21 @@ const filters = [
   { id: "inactive", label: "Inactive" },
 ] as const;
 const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+function noRun(a: Automation) {
+  if (a.frequency !== "once") return "No runs";
+  return a.enabled ? "Scheduled" : "Canceled";
+}
 function schedule(a: Automation) {
+  if (a.frequency === "once") {
+    return new Date(a.nextRun).toLocaleString(undefined, {
+      timeZone: a.timeZone,
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+      timeZoneName: "short",
+    });
+  }
   let frequency = a.frequency === "weekdays" ? "Weekdays" : "Daily";
   if (a.frequency === "weekly") frequency = (a.days ?? []).map((day) => days[day]).join(", ");
   return `${frequency} at ${a.time}`;
@@ -44,7 +58,15 @@ export function AutomationList({
   const [filter, setFilter] = useState<(typeof filters)[number]["id"]>("all");
   const [query, setQuery] = useState("");
   const [project, setProject] = useState("");
-  const rows = list ?? [];
+  const rows = (list ?? []).map((a) =>
+    a.frequency === "once"
+      ? {
+          ...a,
+          name: a.instructions,
+          latestRun: a.latestRun?.scheduledAt === a.nextRun ? a.latestRun : undefined,
+        }
+      : a,
+  );
   const names = new Map(projects.map((p) => [p.id, p.name]));
   const visible = rows.filter(
     (a) =>
@@ -213,7 +235,7 @@ export function AutomationList({
                           <span className="capitalize">{a.latestRun.status}</span>
                         )
                       ) : (
-                        "No runs"
+                        noRun(a)
                       )}
                     </span>
                   </ItemActions>

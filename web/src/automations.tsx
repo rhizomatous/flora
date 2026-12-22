@@ -41,6 +41,7 @@ import {
   type Automation,
   type AutomationDetail,
 } from "./automation-schemas";
+import { FollowUp } from "./follow-up";
 import { ModelControls } from "./model-controls";
 import { PageTitle, PageTopbar } from "./page-frame";
 import { projectSummarySchema, type ProjectSummary } from "./project-schemas";
@@ -680,7 +681,20 @@ export function Automations({ path, onExpired }: { path: string; onExpired: () =
       )}
       {list === undefined && !error && <LoadingStatus />}
       <SectionStack className="mx-auto w-full max-w-3xl">
-        {list !== undefined && (isNew || item !== undefined) && (
+        {!isNew && item?.frequency === "once" && (
+          <Section>
+            <PageTopbar>
+              <PageTitle parents={[{ label: "Automations", href: "#automations" }]}>
+                Follow-up
+              </PageTitle>
+            </PageTopbar>
+            <FollowUp
+              key={item.id + String(item.revision)}
+              item={{ ...item, latestRun: runs[0] }}
+            />
+          </Section>
+        )}
+        {list !== undefined && (isNew || (item !== undefined && item.frequency !== "once")) && (
           <AutomationForm
             initial={item ?? blank(projects[0]?.id ?? "")}
             projects={projects}
@@ -706,44 +720,53 @@ export function Automations({ path, onExpired }: { path: string; onExpired: () =
             }}
           />
         )}
-        {list !== undefined && !isNew && id !== "" && item !== undefined && (
-          <Section aria-label="Run history">
-            <SectionHeader inset>
-              <Heading level={2}>Run history</Heading>
-              <p className="text-sm text-muted-foreground">Recent runs and their results</p>
-            </SectionHeader>
-            {runs.length === 0 ? (
-              <p className="mx-px px-4 text-sm text-muted-foreground">
-                No runs yet. Wait for the schedule or choose Run now.
-              </p>
-            ) : (
-              <ol className="divide-y rounded-lg border bg-surface-panel px-4">
-                {runs.map((run) => (
-                  <li key={run.id} className="py-4">
-                    <div className="flex flex-wrap justify-between gap-2">
-                      <span className="text-sm">{stamp(run.scheduledAt, item.timeZone)}</span>
-                      <span className="text-sm capitalize">{run.status}</span>
-                    </div>
-                    {run.reason && (
-                      <p className="mt-2 text-sm text-muted-foreground">{run.reason}</p>
-                    )}
-                    {(run.publicChatID?.length ?? 0) > 0 && (
-                      <Link
-                        className="mt-2 inline-block text-sm"
-                        href={`#chats/${run.publicChatID}?run=${encodeURIComponent(run.messageID)}`}
-                      >
-                        Open chat
-                      </Link>
-                    )}
-                  </li>
-                ))}
-              </ol>
-            )}
-            {runs.length === 100 && (
-              <p className="mt-3 text-xs text-muted-foreground">Showing the latest 100 runs.</p>
-            )}
-          </Section>
-        )}
+        {list !== undefined &&
+          !isNew &&
+          id !== "" &&
+          item !== undefined &&
+          (item.frequency !== "once" || runs.length > 0) && (
+            <Section aria-label="Run history">
+              <SectionHeader inset>
+                <Heading level={2}>Run history</Heading>
+                <p className="text-sm text-muted-foreground">Recent runs and their results</p>
+              </SectionHeader>
+              {runs.length === 0 ? (
+                <p className="mx-px px-4 text-sm text-muted-foreground">
+                  No runs yet. Wait for the schedule or choose Run now.
+                </p>
+              ) : (
+                <ol className="divide-y rounded-lg border bg-surface-panel px-4">
+                  {runs.map((run) => (
+                    <li key={run.id} className="py-4">
+                      <div className="flex flex-wrap justify-between gap-2">
+                        <span className="text-sm">
+                          {stamp(run.scheduledAt, item.timeZone)}
+                          {item.frequency === "once" && run.startedAt !== undefined && (
+                            <> · Started {stamp(run.startedAt, item.timeZone)}</>
+                          )}
+                        </span>
+                        <span className="text-sm capitalize">{run.status}</span>
+                      </div>
+                      {run.reason && (
+                        <p className="mt-2 text-sm text-muted-foreground">{run.reason}</p>
+                      )}
+                      {(run.publicChatID?.length ?? 0) > 0 && (
+                        <Link
+                          className="mt-2 inline-block text-sm"
+                          href={`#chats/${run.publicChatID}?run=${encodeURIComponent(run.messageID)}`}
+                        >
+                          Open chat
+                        </Link>
+                      )}
+                    </li>
+                  ))}
+                </ol>
+              )}
+              {runs.length === 100 && (
+                <p className="mt-3 text-xs text-muted-foreground">Showing the latest 100 runs.</p>
+              )}
+            </Section>
+          )}
       </SectionStack>
     </>
   );

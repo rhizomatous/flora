@@ -101,3 +101,48 @@ func TestFollowUpClock(t *testing.T) {
 		must(t, err)
 	}
 }
+
+func TestFollowUpClaimCompetesWithEditsAndRecovers(t *testing.T) {
+	ctx := t.Context()
+	s := openTest(t, t.TempDir())
+	_, c := fixture(t, s)
+	now := instant(t, "2027-01-12T15:00:00Z")
+	msg, err := s.AcceptMessage(WithBrowserZone(ctx, "UTC"), c.ID, "user", "Check later")
+	must(t, err)
+	var items []Automation
+	for _, task := range []string{"Check CI", "Check reviews", "Check deployment"} {
+		a, err := s.ScheduleFollowUp(ctx, c.ID, FollowUpRequest{Delay: "1h", Instructions: task}, now)
+		must(t, err)
+		items = append(items, a)
+	}
+	must(t, s.Transition(ctx, c.ID, msg.Message.ID, Idle, "done"))
+	due := now.Add(time.Hour)
+	for i, a := range items {
+		edited := make(chan error, 1)
+		if i < 2 {
+			go func() {
+				_, err := s.EditFollowUp(ctx, a.ID, a.Revision, i == 0, "2027-01-12T18:00", "UTC", due)
+				edited <- err
+			}()
+		}
+		_, _, claimed, err := s.ClaimAutomation(ctx, a.ID, "", due, true)
+		must(t, err)
+		if i < 2 {
+			editErr := <-edited
+			if claimed && !errors.Is(editErr, ErrStale) || !claimed && editErr != nil {
+				t.Fatalf("claimed=%v edit=%v", claimed, editErr)
+			}
+		} else if !claimed {
+			t.Fatal("missing claim")
+		}
+		must(t, s.RecoverAutomationRuns(ctx))
+		if _, _, replayed, err := s.ClaimAutomation(ctx, a.ID, "", due, true); err != nil || replayed {
+			t.Fatal(err, replayed)
+		}
+		runs, err := s.AutomationRuns(ctx, a.ID)
+		must(t, err)
+		if claimed && (len(runs) != 1 || runs[0].Status != "failed" || runs[0].ChatID != c.ID) || !claimed && len(runs) != 0 {
+			t.Fatal(runs)
+		}
+	}
+}

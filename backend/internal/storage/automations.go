@@ -353,8 +353,18 @@ func (s *Store) ClaimAutomation(ctx context.Context, automationID, requestID str
 }
 
 func (s *Store) SetAutomationRun(ctx context.Context, runID, status, reason, chatID string) error {
-	_, err := s.db.ExecContext(ctx, "UPDATE automation_runs SET status=?,reason=?,chat_id=CASE WHEN ?='' THEN chat_id ELSE ? END WHERE id=? AND status='starting'", status, reason, chatID, chatID, runID)
-	return err
+	return s.write(ctx, func(tx *sql.Tx) error {
+		result, err := tx.ExecContext(ctx, "UPDATE automation_runs SET status=?,reason=?,chat_id=CASE WHEN ?='' THEN chat_id ELSE ? END WHERE id=? AND status='starting'", status, reason, chatID, chatID, runID)
+		if err != nil {
+			return err
+		}
+		changed, err := result.RowsAffected()
+		if err != nil || changed == 0 || chatID == "" {
+			return err
+		}
+		// Admission failures never produce message activity to refresh the open chat.
+		return addActivity(ctx, tx, chatID, id(), "automation.run", json.RawMessage("{}"))
+	})
 }
 func (s *Store) BindAutomationChat(ctx context.Context, a Automation, chatID string) error {
 	if a.Mode != "same" {
