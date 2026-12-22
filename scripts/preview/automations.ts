@@ -211,7 +211,7 @@ export class PreviewAutomations {
       const item: Automation = {
         ...input,
         id: existing?.id ?? randomUUID(),
-        nextRun: previewNextRun(input),
+        nextRun: input.eventsOnly === true ? "" : previewNextRun(input),
         chatID: existing?.mode === input.mode ? existing.chatID : "",
         publicChatID: existing?.mode === input.mode ? existing.publicChatID : undefined,
         revision: (existing?.revision ?? 0) + 1,

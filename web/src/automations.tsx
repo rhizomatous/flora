@@ -3,6 +3,10 @@ import { toast } from "sonner";
 
 import {
   Alert,
+  PlusIcon,
+  XIcon,
+  ClockIcon,
+  GitHubLogoIcon,
   Button,
   Card,
   MadlibPicker,
@@ -41,9 +45,10 @@ import {
   type Automation,
   type AutomationDetail,
 } from "./automation-schemas";
+import { GitHubTriggerRow } from "./github-triggers";
 import { ModelControls } from "./model-controls";
 import { PageTitle, PageTopbar } from "./page-frame";
-import { projectSummarySchema, type ProjectSummary } from "./project-schemas";
+import { projectSchema, type Project } from "./project-schemas";
 import { errorMessage, isExpired, request } from "./request";
 
 const commonTimeZones = [
@@ -207,7 +212,7 @@ function AutomationForm({
   toggleActive,
 }: {
   initial: Automation;
-  projects: ProjectSummary[];
+  projects: Project[];
   busy: boolean;
   pending: "save" | "run" | "active" | null;
   save: (value: Automation, runAfter?: boolean) => void;
@@ -216,6 +221,7 @@ function AutomationForm({
   cancel: () => void;
 }) {
   const [value, setValue] = useState(initial);
+  const [keys, setKeys] = useState(() => initial.github?.map(() => crypto.randomUUID()) ?? []);
   const [preview, setPreview] = useState("");
   const [previewError, setPreviewError] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
@@ -224,6 +230,15 @@ function AutomationForm({
     heading.current?.focus();
   }, []);
   const { frequency, days, time, timeZone } = value;
+  const github = value.github ?? [];
+  const repositories =
+    projects
+      .find((p) => p.id === value.projectID)
+      ?.configuration.repositories.map((repo) =>
+        repo.url.replace(/^https:\/\/github\.com\//, "").replace(/(\.git)?\/?$/, ""),
+      ) ?? [];
+  const canResume =
+    value.eventsOnly === true && github.length > 0 && github.every((g) => g.kind.startsWith("pr."));
   const dirty =
     (
       [
@@ -232,18 +247,23 @@ function AutomationForm({
         "instructions",
         "projectID",
         "mode",
+
         "frequency",
         "days",
         "time",
         "timeZone",
       ] as const
     ).some((key) => JSON.stringify(value[key]) !== JSON.stringify(initial[key])) ||
+    JSON.stringify(github) !== JSON.stringify(initial.github ?? []) ||
+    (github.length > 0 && value.dailyLimit !== initial.dailyLimit) ||
+    (value.eventsOnly ?? false) !== (initial.eventsOnly ?? false) ||
     JSON.stringify(value.execution ?? null) !== JSON.stringify(initial.execution ?? null);
   let runLabel = dirty ? "Save and run" : "Run now";
   if (pending === "run") runLabel = "Starting…";
   const saveLabel = initial.id ? "Save" : "Create automation";
   const compactSaveLabel = initial.id ? "Save" : "Create";
   useEffect(() => {
+    if (value.eventsOnly === true) return;
     let live = true;
     async function refreshPreview() {
       try {
@@ -277,7 +297,7 @@ function AutomationForm({
       live = false;
       window.clearTimeout(timer);
     };
-  }, [frequency, days, time, timeZone]);
+  }, [frequency, days, time, timeZone, value.eventsOnly]);
   function change<K extends keyof Automation>(key: K, next: Automation[K]) {
     if (Object.is(value[key], next)) return;
     setValue((current) => ({ ...current, [key]: next }));
@@ -317,7 +337,7 @@ function AutomationForm({
               <span className="hidden sm:inline">Open chat</span>
             </Button>
           )}
-        {initial.id ? (
+        {initial.id && value.mode !== "origin" ? (
           <Button
             type="button"
             variant="outline"
@@ -343,7 +363,9 @@ function AutomationForm({
           type="submit"
           form="automation-form"
           size="sm"
-          disabled={busy || !preview || (initial.id !== "" && !dirty)}
+          disabled={
+            busy || (value.eventsOnly !== true && !preview) || (initial.id !== "" && !dirty)
+          }
           aria-label={pending === "save" ? "Saving…" : saveLabel}
         >
           <span className="hidden sm:inline">{pending === "save" ? "Saving…" : saveLabel}</span>
@@ -428,7 +450,7 @@ function AutomationForm({
                     automation={{
                       value: value.execution ?? null,
                       inheritedLabel:
-                        value.mode === "same" ? "Chat's current model" : "Default model",
+                        value.mode === "new" ? "Default model" : "Chat's current model",
                       onChange: (execution) => {
                         change("execution", execution);
                       },
@@ -472,7 +494,11 @@ function AutomationForm({
                 htmlFor="automation-mode"
                 descriptionId="run-mode-help"
                 description={
-                  value.mode === "same" ? "Continue in the same chat" : "Start a new chat each run"
+                  {
+                    origin: "Continue in the chat that opened the PR",
+                    same: "Continue in the same chat",
+                    new: "Start a new chat each run",
+                  }[value.mode]
                 }
               >
                 <NativeSelect
@@ -482,86 +508,192 @@ function AutomationForm({
                   aria-label="Runs in"
                   value={value.mode}
                   onChange={(e) => {
-                    change("mode", e.target.value === "same" ? "same" : "new");
+                    const mode = e.target.value;
+                    if (mode === "origin" || mode === "same" || mode === "new") {
+                      change("mode", mode);
+                    }
                   }}
                   aria-describedby="run-mode-help"
                 >
                   <option value="new">A new chat each run</option>
                   <option value="same">The same chat each run</option>
+                  {canResume && <option value="origin">The opening chat</option>}
                 </NativeSelect>
               </SettingsRow>
             </SettingsGroup>
             <Section aria-labelledby="schedule-heading">
               <SectionHeader inset>
-                <Heading level={3} id="schedule-heading" className="text-sm">
-                  Schedule
-                </Heading>
-                <p id="schedule-help" className="text-sm text-muted-foreground">
-                  When to run, in the selected time zone
-                </p>
-              </SectionHeader>
-              <Card variant="flush" className="gap-2.5 p-3">
-                <div
-                  role="group"
-                  aria-label="Run schedule"
-                  aria-describedby="schedule-help"
-                  className="flex flex-wrap items-center gap-2"
-                >
-                  <MadlibSelect
-                    className="w-auto"
-                    aria-label="Schedule"
-                    value={frequency}
-                    onChange={(e) => {
-                      const next = e.target.value;
-                      if (next === "daily" || next === "weekdays" || next === "weekly") {
-                        change("frequency", next);
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Heading level={3} id="schedule-heading" className="text-sm">
+                    Triggers
+                  </Heading>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger
+                      render={
+                        <Button type="button" variant="ghost" size="sm" disabled={busy}>
+                          <PlusIcon />
+                          Add trigger
+                        </Button>
                       }
-                    }}
-                  >
-                    <option value="daily">Daily</option>
-                    <option value="weekdays">Weekdays</option>
-                    <option value="weekly">Weekly</option>
-                  </MadlibSelect>
-                  {frequency === "weekly" && (
-                    <WeekdayPicker
-                      days={days ?? []}
-                      disabled={busy}
-                      onChange={(selected) => {
-                        change("days", selected);
-                      }}
                     />
-                  )}
-                  <div className="flex items-center gap-2">
-                    <span className="text-[13px] text-muted-foreground" aria-hidden="true">
-                      at
-                    </span>
-                    <Input
-                      className="field-sizing-content h-6 w-auto text-[13px] [&::-webkit-calendar-picker-indicator]:ml-1 [&::-webkit-calendar-picker-indicator]:p-0 [&::-webkit-datetime-edit]:p-0 [&::-webkit-datetime-edit-fields-wrapper]:p-0"
-                      aria-label="Time"
-                      type="time"
-                      value={time}
-                      onChange={(e) => {
-                        change("time", e.target.value);
-                      }}
-                      required
-                    />
-                  </div>
-                  <div className="flex max-w-full min-w-0 items-center gap-2">
-                    <TimeZonePicker
-                      value={timeZone}
-                      disabled={busy}
-                      onChange={(zone) => {
-                        change("timeZone", zone);
-                      }}
-                    />
-                  </div>
+                    <DropdownMenuContent>
+                      <DropdownMenuItem
+                        disabled={value.eventsOnly !== true || value.mode === "origin"}
+                        onClick={() => {
+                          change("eventsOnly", false);
+                        }}
+                      >
+                        <ClockIcon />
+                        On a schedule
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        disabled={github.length >= 8 || repositories.length === 0}
+                        onClick={() => {
+                          change("github", [
+                            ...github,
+                            {
+                              kind: "pr.review",
+                              repository: repositories[0] ?? "",
+                              filter: "CHANGES_REQUESTED",
+                            },
+                          ]);
+                          setKeys([...keys, crypto.randomUUID()]);
+                          change("dailyLimit", value.dailyLimit ?? 10);
+                        }}
+                      >
+                        <GitHubLogoIcon />
+                        GitHub
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </div>
-                {previewError && (
-                  <p className="text-xs text-muted-foreground" role="alert">
-                    {previewError}
+                {initial.scanError !== undefined && (
+                  <p role="alert" className="text-sm text-destructive">
+                    {initial.scanError}
                   </p>
                 )}
-              </Card>
+              </SectionHeader>
+              {value.eventsOnly !== true && (
+                <Card variant="flush" className="gap-2.5 p-3">
+                  <div
+                    role="group"
+                    aria-label="Run schedule"
+                    className="flex flex-wrap items-center gap-2"
+                  >
+                    <ClockIcon aria-hidden className="size-4" />
+                    <MadlibSelect
+                      className="w-auto"
+                      aria-label="Schedule"
+                      value={frequency}
+                      onChange={(e) => {
+                        const next = e.target.value;
+                        if (next === "daily" || next === "weekdays" || next === "weekly") {
+                          change("frequency", next);
+                        }
+                      }}
+                    >
+                      <option value="daily">Daily</option>
+                      <option value="weekdays">Weekdays</option>
+                      <option value="weekly">Weekly</option>
+                    </MadlibSelect>
+                    {frequency === "weekly" && (
+                      <WeekdayPicker
+                        days={days ?? []}
+                        disabled={busy}
+                        onChange={(selected) => {
+                          change("days", selected);
+                        }}
+                      />
+                    )}
+                    <div className="flex items-center gap-2">
+                      <span className="text-[13px] text-muted-foreground" aria-hidden="true">
+                        at
+                      </span>
+                      <Input
+                        className="field-sizing-content h-6 w-auto text-[13px] [&::-webkit-calendar-picker-indicator]:ml-1 [&::-webkit-calendar-picker-indicator]:p-0 [&::-webkit-datetime-edit]:p-0 [&::-webkit-datetime-edit-fields-wrapper]:p-0"
+                        aria-label="Time"
+                        type="time"
+                        value={time}
+                        onChange={(e) => {
+                          change("time", e.target.value);
+                        }}
+                        required
+                      />
+                    </div>
+                    <div className="flex max-w-full min-w-0 items-center gap-2">
+                      <TimeZonePicker
+                        value={timeZone}
+                        disabled={busy}
+                        onChange={(zone) => {
+                          change("timeZone", zone);
+                        }}
+                      />
+                    </div>
+                    {github.length > 0 && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="xs"
+                        className="ml-auto"
+                        aria-label="Remove schedule"
+                        onClick={() => {
+                          change("eventsOnly", true);
+                        }}
+                      >
+                        <XIcon />
+                      </Button>
+                    )}
+                  </div>
+                  {previewError && (
+                    <p className="text-xs text-muted-foreground" role="alert">
+                      {previewError}
+                    </p>
+                  )}
+                </Card>
+              )}
+              {github.map((trigger, index) => (
+                <GitHubTriggerRow
+                  key={keys[index]}
+                  trigger={trigger}
+                  repositories={repositories}
+                  origin={value.mode === "origin"}
+                  change={(next) => {
+                    change(
+                      "github",
+                      github.map((g, i) => (i === index ? next : g)),
+                    );
+                  }}
+                  remove={() => {
+                    setKeys(keys.filter((_, i) => i !== index));
+                    change(
+                      "github",
+                      github.filter((_, i) => i !== index),
+                    );
+                    if (github.length === 1) {
+                      change("eventsOnly", false);
+                      if (value.mode === "origin") change("mode", "new");
+                    }
+                  }}
+                />
+              ))}
+              {github.length > 0 && (
+                <SettingsGroup>
+                  <SettingsRow label="GitHub runs per day" htmlFor="daily-limit">
+                    <Input
+                      type="number"
+                      required
+                      min={1}
+                      max={100}
+                      className="w-20"
+                      value={value.dailyLimit === 0 ? "" : value.dailyLimit}
+                      id="daily-limit"
+                      onChange={(e) => {
+                        change("dailyLimit", Number(e.target.value));
+                      }}
+                    />
+                  </SettingsRow>
+                </SettingsGroup>
+              )}
             </Section>
           </SectionStack>
         </fieldset>
@@ -572,7 +704,7 @@ function AutomationForm({
 
 export function Automations({ path, onExpired }: { path: string; onExpired: () => void }) {
   const [list, setList] = useState<Automation[]>();
-  const [projects, setProjects] = useState<ProjectSummary[]>([]);
+  const [projects, setProjects] = useState<Project[]>([]);
   const [detail, setDetail] = useState<AutomationDetail>();
   const [pending, setPending] = useState<"save" | "run" | "active" | null>(null);
   const busy = pending !== null;
@@ -584,7 +716,7 @@ export function Automations({ path, onExpired }: { path: string; onExpired: () =
     try {
       const [items, projectList] = await Promise.all([
         request(automationSchema.array(), "automations"),
-        request(projectSummarySchema.array(), "projects"),
+        request(projectSchema.array(), "projects"),
       ]);
       setList(items);
       setProjects(projectList);
@@ -710,12 +842,14 @@ export function Automations({ path, onExpired }: { path: string; onExpired: () =
           <Section aria-label="Run history">
             <SectionHeader inset>
               <Heading level={2}>Run history</Heading>
-              <p className="text-sm text-muted-foreground">Recent runs and their results</p>
+              <p className="text-sm text-muted-foreground">
+                {item.checked === undefined
+                  ? "Recent runs and their results"
+                  : `GitHub checked ${stamp(item.checked, item.timeZone)}`}
+              </p>
             </SectionHeader>
             {runs.length === 0 ? (
-              <p className="mx-px px-4 text-sm text-muted-foreground">
-                No runs yet. Wait for the schedule or choose Run now.
-              </p>
+              <p className="mx-px px-4 text-sm text-muted-foreground">No runs yet.</p>
             ) : (
               <ol className="divide-y rounded-lg border bg-surface-panel px-4">
                 {runs.map((run) => (
@@ -724,6 +858,11 @@ export function Automations({ path, onExpired }: { path: string; onExpired: () =
                       <span className="text-sm">{stamp(run.scheduledAt, item.timeZone)}</span>
                       <span className="text-sm capitalize">{run.status}</span>
                     </div>
+                    {run.event !== undefined && (
+                      <Link className="mt-2 block text-sm break-all" href={run.eventURL}>
+                        {run.event}
+                      </Link>
+                    )}
                     {run.reason && (
                       <p className="mt-2 text-sm text-muted-foreground">{run.reason}</p>
                     )}
