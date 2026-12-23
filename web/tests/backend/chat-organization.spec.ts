@@ -17,7 +17,7 @@ test("saved organization survives reload while archived execution finishes", asy
   await expect(page.getByRole("form", { name: "Questions", exact: true })).toBeVisible();
   const actions = page.getByRole("button", { name: "More chat actions", exact: true });
   await actions.click();
-  await expect(page.getByRole("menuitem", { name: "Regenerate title" })).toBeDisabled();
+  await expect(page.getByRole("menuitem", { name: "Regenerate title" })).toBeEnabled();
   await page.getByRole("menuitem", { name: "Rename", exact: true }).click();
   await page.getByRole("textbox", { name: "Chat title", exact: true }).fill("Saved release plan");
   await page.getByRole("button", { name: "Save", exact: true }).click();
