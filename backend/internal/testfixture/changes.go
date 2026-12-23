@@ -13,7 +13,7 @@ import (
 // SavedReview writes saved diffs and pull requests for a new chat in the supplied project.
 func SavedReview(store *storage.Store, p storage.Project) (storage.Chat, error) {
 	ctx := context.Background()
-	c, err := store.CreateChat(ctx, p.ID, "Saved changes", "flora@sha256:"+strings.Repeat("a", 64), "1.2.27")
+	c, err := store.CreateChat(ctx, p.ID, "Saved changes", "flora@sha256:"+strings.Repeat("a", 64), "2.5.1")
 	if err != nil {
 		return storage.Chat{}, err
 	}

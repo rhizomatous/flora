@@ -51,10 +51,10 @@ func TestQuestionPausesClockDespiteBusyAndRetry(t *testing.T) {
 	f.mu.Lock()
 	f.question = true
 	f.mu.Unlock()
-	f.events <- `{"type":"question.asked","properties":{"sessionID":"ses_one","id":"que_one","questions":[]}}`
+	f.events <- `{"type":"form.created","data":{"form":` + fixtureForm + `}}`
 	waitStatus(t, s, c.ID, storage.Waiting)
-	f.events <- `{"type":"session.status","properties":{"sessionID":"ses_one","status":{"type":"busy"}}}`
-	f.events <- `{"type":"session.status","properties":{"sessionID":"ses_one","status":{"type":"retry","attempt":1,"message":"retrying","next":123}}}`
+	f.events <- `{"type":"session.execution.started","data":{"sessionID":"ses_one"}}`
+	f.events <- `{"type":"session.retry.scheduled","data":{"sessionID":"ses_one","attempt":1,"at":123}}`
 	time.Sleep(30 * time.Millisecond)
 	if clock.advanceAndSweep(3*time.Hour) != 0 {
 		t.Fatal("user question consumed the activity budget")
@@ -77,21 +77,25 @@ func TestMultipleQuestionsAndRetryClock(t *testing.T) {
 	clock := &activityClock{now: time.Now()}
 	a := &turnActivity{provisioner: clock, containerID: "container", questions: map[string]bool{}}
 	clock.BeginActivity("container")
-	event := func(kind, key, id string) {
-		b, _ := json.Marshal(map[string]any{"properties": map[string]string{key: id}})
+	event := func(kind, id string) {
+		data := object{"id": id}
+		if kind == "form.created" {
+			data = object{"form": data}
+		}
+		b, _ := json.Marshal(object{"data": data})
 		a.event(kind, b)
 	}
-	event("question.asked", "id", "one")
-	event("question.asked", "id", "two")
-	event("question.replied", "requestID", "one")
+	event("form.created", "one")
+	event("form.created", "two")
+	event("form.replied", "one")
 	if clock.advanceAndSweep(2*time.Hour) != 0 {
 		t.Fatal("second question did not keep clock paused")
 	}
-	event("question.rejected", "requestID", "two")
+	event("form.cancelled", "two")
 	clock.advanceAndSweep(59 * time.Minute)
-	event("question.replied", "requestID", "two")
-	event("question.asked", "id", "two")
-	a.event("session.status", json.RawMessage(`{"properties":{"status":{"type":"retry","attempt":2,"message":"retrying","next":123}}}`))
+	event("form.replied", "two")
+	event("form.created", "two")
+	a.event("session.retry.scheduled", json.RawMessage(`{"data":{"attempt":2,"at":123}}`))
 	if clock.advanceAndSweep(2*time.Minute) != 1 {
 		t.Fatal("duplicate question events or retry reset the active clock")
 	}

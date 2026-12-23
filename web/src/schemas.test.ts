@@ -93,8 +93,8 @@ test("display hints do not constrain arbitrary tool inputs", () => {
   assert.deepEqual(toolDisplayInputSchema.parse(null), {});
   assert.deepEqual(toolDisplayInputSchema.parse(["input"]), {});
   assert.deepEqual(
-    toolDisplayInputSchema.parse({ description: 123, filePath: "src/main.ts", other: true }),
-    { description: undefined, filePath: "src/main.ts" },
+    toolDisplayInputSchema.parse({ description: 123, path: "src/main.ts", other: true }),
+    { description: undefined, path: "src/main.ts" },
   );
 });
 
@@ -138,4 +138,34 @@ test("chat parsing preserves linked pull-request metadata and normalizes empty s
     }).success,
     false,
   );
+});
+
+test("native tool identity, output and timing survive transcript parsing", () => {
+  const { Payload } = messageSchema.parse({
+    ...message,
+    Payload: {
+      type: "assistant",
+      content: [
+        {
+          id: "call-1",
+          name: "shell",
+          type: "tool",
+          time: { created: 3, completed: 7 },
+          state: {
+            status: "completed",
+            input: { command: "pwd" },
+            content: [
+              { type: "text", text: "/work" },
+              { type: "text", text: "space" },
+            ],
+          },
+        },
+      ],
+    },
+  });
+  const [part] = Payload.parts;
+  assert.equal(part?.name, "shell");
+  assert.equal(part.id, "call-1");
+  assert.equal(part.state?.output, "/workspace");
+  assert.deepEqual(part.state.time, { start: 3, end: 7 });
 });

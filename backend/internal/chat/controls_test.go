@@ -313,7 +313,7 @@ func TestFailedStopCannotAnswerAbandonedQuestion(t *testing.T) {
 	f.mu.Lock()
 	f.question = true
 	f.mu.Unlock()
-	f.events <- `{"type":"question.asked","properties":{"sessionID":"ses_one","id":"que_one"}}`
+	f.events <- `{"type":"form.created","data":{"form":` + fixtureForm + `}}`
 	waitStatus(t, s, c.ID, storage.Waiting)
 	p.stopError.Store(true)
 	err = s.Stop(context.Background(), c.ID)
@@ -377,7 +377,7 @@ func TestTimeoutFailureDoesNotStarveOtherChats(t *testing.T) {
 	s.provisioner = p
 	ctx := context.Background()
 	for _, title := range []string{"One", "Two"} {
-		c, err := s.Store.CreateChat(ctx, project.ID, title, testImage, "1.2.27")
+		c, err := s.Store.CreateChat(ctx, project.ID, title, testImage, "2.5.1")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -421,7 +421,7 @@ func TestConfirmedReplyAfterWorkerExitRemainsBlocked(t *testing.T) {
 	f.mu.Lock()
 	f.question = true
 	f.mu.Unlock()
-	f.events <- `{"type":"question.asked","properties":{"sessionID":"ses_one","id":"que_one"}}`
+	f.events <- `{"type":"form.created","data":{"form":` + fixtureForm + `}}`
 	waitStatus(t, s, c.ID, storage.Waiting)
 	if clock.advanceAndSweep(2*time.Hour) != 0 {
 		t.Fatal("question wait was not paused")

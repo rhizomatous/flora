@@ -227,8 +227,9 @@ changing the runtime version.
 Build the pinned image as described in `agent/README.md`, then supply
 `-agent-image` with its digest-pinned reference. For a local build, also supply
 `-agent-image-digest` with its recorded `name@sha256:...` identity and
-`-agent-image-id` with the expected Docker content ID. New machines use OpenCode 2.5.1.
-Existing chats keep their saved image and OpenCode version. Docker must run on the same host as Flora's
+`-agent-image-id` with the expected Docker content ID. Flora requires OpenCode 2.5.1.
+Chats retain their original image. Older machines cannot resume. See the
+[transition checklist](INSTALL.md#opencode-transition) before changing releases. Docker must run on the same host as Flora's
 storage. `-docker-socket` defaults to `/var/run/docker.sock`.
 
 Every app startup manages an owned private Docker bridge and broker CA, independent
@@ -283,12 +284,14 @@ never resends the message automatically.
 
 For a no-paid-provider runtime integration check, build a uniquely named local
 agent image and run `FLORA_CHAT_TEST_IMAGE=<local-tag> go -C backend test -v
--run TestChatDocker ./internal/chat` inside the Nix shell. It uses a local
+-run 'Test(Chat|Recovery)Docker$' ./internal/chat` inside the Nix shell. It uses a local
 Anthropic-compatible fixture with the real pinned runtime, setup, Git workspace,
 shell commands, questions, subagents, usage, interruptions, and follow-ups.
+The recovery test reopens the database while a tool is running and checks that
+the same session finishes without a second submission.
 On native Linux, set `FLORA_CHAT_PROVIDER_HOST` to a host address reachable from
-the container. To check a stopped chat across the upgrade, also set
-`FLORA_CHAT_V1_IMAGE` to a local Flora image with OpenCode 1.2.27 and run
+the container. To check a stopped chat across a change of image digest, set
+`FLORA_CHAT_PREVIOUS_IMAGE` to a different local Flora image with OpenCode 2.5.1 and run
 `TestSavedImageUpgradeDocker` in the same package.
 
 For the Chromium app check, run `npx playwright install chromium` and
@@ -479,8 +482,7 @@ model's input limit.
 OpenCode 2.5.1 uses the smaller of the model's positive input and context limits,
 or the only limit available. It reserves 15% of that window, rounded down, with
 a minimum reserve of 16,000 tokens for windows of at least 32,000 tokens.
-Flora offers thresholds from 1 token through the remaining window. Older chats
-using OpenCode 1.2.27 still need an explicit input limit for custom thresholds.
+Flora offers thresholds from 1 token through the remaining window.
 Reported context usage reflects the latest main-session call. Unknown context
 limits have no percentage.
 

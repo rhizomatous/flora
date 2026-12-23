@@ -9,7 +9,7 @@ func TestPreparationPinsImageBeforeCheckoutRetry(t *testing.T) {
 	root := t.TempDir()
 	s := openTest(t, root)
 	project, _ := fixture(t, s)
-	defaults := ChatImage{Digest: image, HarnessVersion: "1.2.27", Prepare: true, Discover: true}
+	defaults := ChatImage{Digest: image, HarnessVersion: "2.5.1", Prepare: true, Discover: true}
 	c, err := s.CreateChatRequestWithImage(ctx, project.ID, "Prepare", defaults, "req", "hello", nil, nil, nil, nil)
 	must(t, err)
 	a, err := s.AcceptMessage(ctx, c.ID, "req", "hello")

@@ -45,11 +45,11 @@ func TestCapacityAcrossHandlesAndRestart(t *testing.T) {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { s.Close() })
-		m, err := New(held, s, Config{NetworkID: strings.Repeat("a", 64), BrokerGateway: "172.29.80.1", ImageRef: testDigest, HarnessVersion: "1.2.27", MaxRunning: limit}, nil)
+		m, err := New(held, s, Config{NetworkID: strings.Repeat("a", 64), BrokerGateway: "172.29.80.1", ImageRef: testDigest, HarnessVersion: "2.5.1", MaxRunning: limit}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
-		m.health = func(context.Context, string, string) bool { return true }
+		m.health = func(context.Context, string, string) (bool, error) { return true, nil }
 		return m, s
 	}
 	m1, s1 := manager(1)
@@ -269,13 +269,13 @@ func TestReadinessDoesNotSerializeOtherChats(t *testing.T) {
 	one, two := newChat(t, s), newChat(t, s)
 	entered, release := make(chan struct{}), make(chan struct{})
 	var once sync.Once
-	m.health = func(ctx context.Context, _, _ string) bool {
+	m.health = func(ctx context.Context, _, _ string) (bool, error) {
 		once.Do(func() { close(entered) })
 		select {
 		case <-release:
-			return true
+			return true, nil
 		case <-ctx.Done():
-			return false
+			return false, nil
 		}
 	}
 	first := make(chan error, 1)
@@ -287,7 +287,7 @@ func TestReadinessDoesNotSerializeOtherChats(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	other.health = func(context.Context, string, string) bool { return true }
+	other.health = func(context.Context, string, string) (bool, error) { return true, nil }
 	if _, err := other.Start(ctx, two.ID); err != nil {
 		t.Fatal("unrelated readiness blocked admission", err)
 	}

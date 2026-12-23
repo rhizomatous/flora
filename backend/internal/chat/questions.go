@@ -17,10 +17,7 @@ const maxQuestionSnapshotBytes = 1 << 20
 // pendingQuestions requires one complete, bounded array. A failed or incomplete
 // response must never be interpreted as evidence that a user question disappeared.
 func (rt *runtime) pendingQuestions(ctx context.Context) ([]Question, error) {
-	path := "/question"
-	if rt.endpoint.V2 {
-		path = "/api/form"
-	}
+	path := "/api/form"
 	response, err := rt.request(ctx, "GET", path, nil)
 	if err != nil {
 		return nil, errors.New("runtime questions unavailable")
@@ -32,24 +29,21 @@ func (rt *runtime) pendingQuestions(ctx context.Context) ([]Question, error) {
 	limited := &io.LimitedReader{R: response.Body, N: maxQuestionSnapshotBytes + 1}
 	decoder := json.NewDecoder(limited)
 	var questions []Question
-	if rt.endpoint.V2 {
-		var forms struct{ Data []v2Form }
-		if decoder.Decode(&forms) != nil || forms.Data == nil {
-			return nil, errors.New("invalid form list")
+
+	var forms struct{ Data []v2Form }
+	if decoder.Decode(&forms) != nil || forms.Data == nil {
+		return nil, errors.New("invalid form list")
+	}
+	questions = []Question{}
+	for _, f := range forms.Data {
+		if f.Metadata.Kind != "question" {
+			continue
 		}
-		questions = []Question{}
-		for _, f := range forms.Data {
-			if f.Metadata.Kind != "question" {
-				continue
-			}
-			q, err := f.question()
-			if err != nil {
-				return nil, err
-			}
-			questions = append(questions, q)
+		q, err := f.question()
+		if err != nil {
+			return nil, err
 		}
-	} else if decoder.Decode(&questions) != nil || questions == nil {
-		return nil, errors.New("runtime question list was incomplete")
+		questions = append(questions, q)
 	}
 	if decoder.Decode(new(any)) != io.EOF || limited.N <= 0 {
 		return nil, errors.New("runtime question list was incomplete or oversized")

@@ -6,7 +6,7 @@ type Message = {
   Text: string;
   Payload: {
     parts: { type: string; text?: string | undefined }[];
-    info?: { summary?: unknown } | undefined;
+    type?: string | undefined;
   };
 };
 
@@ -16,7 +16,7 @@ export function pullEvents(messages: Message[], pulls: Pull[]) {
   const events = new Map<string, { pull: Pull; opened: boolean }[]>();
   const seen = new Set<string>();
   for (const message of messages) {
-    if (message.Role !== "assistant" || message.Payload.info?.summary === true) continue;
+    if (message.Role !== "assistant" || message.Payload.type === "compaction") continue;
     const text =
       message.Payload.parts
         .filter((part) => part.type === "text")

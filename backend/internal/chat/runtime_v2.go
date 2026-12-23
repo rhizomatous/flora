@@ -15,17 +15,9 @@ import (
 
 type object = map[string]any
 
-// callV2 translates server responses at the boundary. Saved messages, usage,
-// activity and recovery use the same representation across machine versions.
-func (c *runtime) callV2(ctx context.Context, method, path string, in, out any) error {
+func (c *runtime) call(ctx context.Context, method, path string, in, out any) error {
 	var result any
 	switch {
-	case path == "/global/health":
-		var info struct{ Version string }
-		if err := c.raw(ctx, method, "/api/info", nil, &info); err != nil {
-			return err
-		}
-		result = object{"healthy": info.Version == "2.5.1", "version": info.Version}
 	case path == "/config":
 		var docs []struct {
 			Info struct {
@@ -53,12 +45,9 @@ func (c *runtime) callV2(ctx context.Context, method, path string, in, out any) 
 				auto = a
 			}
 		}
-		result = object{"model": model, "compaction": object{"reserved": buffer, "auto": auto}}
-	case path == "/provider" || path == "/command":
-		route := "/api/command"
-		if path == "/provider" {
-			route = "/api/model"
-		}
+		result = object{"model": model, "compaction": object{"buffer": buffer, "auto": auto}}
+	case path == "/model" || path == "/command":
+		route := "/api" + path
 		var raw json.RawMessage
 		for {
 			if err := c.raw(ctx, method, route, nil, &raw); err != nil {
@@ -78,21 +67,6 @@ func (c *runtime) callV2(ctx context.Context, method, path string, in, out any) 
 			return err
 		}
 		return json.Unmarshal(data, out)
-	case path == "/session/status":
-		var active struct {
-			Data map[string]struct{ Type string }
-		}
-		if err := c.raw(ctx, method, "/api/session/active", nil, &active); err != nil {
-			return err
-		}
-		if active.Data == nil {
-			return errors.New("missing execution state")
-		}
-		statuses := object{}
-		for id := range active.Data {
-			statuses[id] = object{"type": "busy"}
-		}
-		result = statuses
 	case path == "/mcp":
 		var servers struct {
 			Data []struct {
@@ -108,9 +82,8 @@ func (c *runtime) callV2(ctx context.Context, method, path string, in, out any) 
 			statuses[s.Name] = s.Status
 		}
 		result = statuses
-	case strings.HasSuffix(path, "/children"):
-		id := strings.TrimSuffix(strings.TrimPrefix(path, "/session/"), "/children")
-		children, err := c.pages(ctx, "/api/session", "parentID="+url.QueryEscape(id))
+	case strings.HasPrefix(path, "/session?parentID="):
+		children, err := c.pages(ctx, "/api/session", strings.TrimPrefix(path, "/session?"))
 		if err != nil {
 			return err
 		}
@@ -209,13 +182,25 @@ func (c *runtime) submitV2(ctx context.Context, id string, e storage.Execution, 
 	return nil
 }
 
+// A missing list must never be treated as proof that all sessions are idle.
+func (c *runtime) activeSessions(ctx context.Context) (map[string]json.RawMessage, error) {
+	var active map[string]json.RawMessage
+	if err := c.call(ctx, "GET", "/session/active", nil, &active); err != nil {
+		return nil, err
+	}
+	if active == nil {
+		return nil, errors.New("missing execution state")
+	}
+	return active, nil
+}
+
 func (c *runtime) waitV2(ctx context.Context, id string) error {
 	for {
 		if err := c.raw(ctx, "POST", "/api/experimental"+sessionPath(id)+"/wait", nil, nil); err != nil {
 			return err
 		}
-		var statuses map[string]any
-		if err := c.call(ctx, "GET", "/session/status", nil, &statuses); err != nil {
+		statuses, err := c.activeSessions(ctx)
+		if err != nil {
 			return err
 		}
 		if len(statuses) == 0 {
@@ -229,13 +214,13 @@ func (c *runtime) waitV2(ctx context.Context, id string) error {
 	}
 }
 
-func (c *runtime) interruptV2(ctx context.Context, id string) error {
-	var active map[string]any
-	if err := c.call(ctx, "GET", "/session/status", nil, &active); err != nil {
+func (c *runtime) abort(ctx context.Context, id string) error {
+	active, err := c.activeSessions(ctx)
+	if err != nil {
 		return err
 	}
 	// A machine belongs to one chat. Background sessions may outlive the parent.
-	active[id] = true
+	active[id] = nil
 	for session := range active {
 		if err := c.raw(ctx, "POST", "/api"+sessionPath(session)+"/interrupt", nil, nil); err != nil {
 			return err

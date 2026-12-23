@@ -32,28 +32,28 @@ func TestUsageCollectsDescendantsOnceWithoutMixingTranscripts(t *testing.T) {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		switch r.URL.Path {
-		case "/provider":
-			fmt.Fprint(w, `{"all":[{"id":"provider","models":{"model":{"cost":{"input":1,"output":2}}}}]}`)
-		case "/session/ses_one/children":
+		switch r.URL.RequestURI() {
+		case "/api/model":
+			fmt.Fprint(w, fixtureModels)
+		case "/api/session?limit=200&parentID=ses_one":
 			if foreign {
-				fmt.Fprint(w, `[{"id":"unrelated","parentID":"another-root"}]`)
+				fmt.Fprint(w, `{"data":[{"id":"unrelated","parentID":"another-root"}]}`)
 			} else {
-				fmt.Fprint(w, `[{"id":"child","parentID":"ses_one"}]`)
+				fmt.Fprint(w, `{"data":[{"id":"child","parentID":"ses_one"}]}`)
 			}
-		case "/session/child/message":
+		case "/api/session/child/message?limit=200&order=asc":
 			childCalls++
 			if unavailable {
 				w.WriteHeader(503)
 				return
 			}
-			fmt.Fprintf(w, `[{"info":{"id":"user-child","role":"user","time":{"created":120}}},%s]`, usageMessage("child", "user-child", 0.02, `{"type":"tool","state":{"time":{"start":130,"end":150},"metadata":{"sessionId":"grandchild"}}}`))
-		case "/session/child/children":
-			fmt.Fprint(w, `[{"id":"grandchild","parentID":"child"}]`)
-		case "/session/grandchild/message":
-			fmt.Fprintf(w, `[{"info":{"id":"user-grandchild","role":"user","time":{"created":140}}},%s]`, usageMessage("grandchild", "user-grandchild", 0.03, ""))
-		case "/session/grandchild/children":
-			fmt.Fprint(w, `[]`)
+			fmt.Fprintf(w, `{"data":[{"id":"user-child","time":{"created":120},"type":"user","text":""},%s]}`, usageMessage("child", "user-child", 0.02, `{"type":"tool","name":"subagent","time":{"created":130,"completed":150},"state":{"metadata":{"sessionID":"grandchild"}}}`))
+		case "/api/session?limit=200&parentID=child":
+			fmt.Fprint(w, `{"data":[{"id":"grandchild","parentID":"child"}]}`)
+		case "/api/session/grandchild/message?limit=200&order=asc":
+			fmt.Fprintf(w, `{"data":[{"id":"user-grandchild","time":{"created":140},"type":"user","text":""},%s]}`, usageMessage("grandchild", "user-grandchild", 0.03, ""))
+		case "/api/session?limit=200&parentID=grandchild":
+			fmt.Fprint(w, `{"data":[]}`)
 		default:
 			t.Errorf("unexpected session access %s", r.URL.Path)
 			w.WriteHeader(404)
@@ -61,7 +61,7 @@ func TestUsageCollectsDescendantsOnceWithoutMixingTranscripts(t *testing.T) {
 	}))
 	defer server.Close()
 	rt := newRuntime(provisioning.Endpoint{URL: server.URL})
-	history := []json.RawMessage{usageMessage("ses_one", "user-root", 0.01, `{"type":"tool","state":{"time":{"start":100,"end":200},"metadata":{"sessionId":"child"}}}`)}
+	history := []json.RawMessage{usageMessage("ses_one", "user-root", 0.01, `{"type":"tool","name":"subagent","time":{"created":100,"completed":200},"state":{"metadata":{"sessionID":"child"}}}`)}
 	for range 3 {
 		s.captureUsage(ctx, rt, c, history, nil)
 	}
@@ -103,10 +103,7 @@ func TestUsageCollectsDescendantsOnceWithoutMixingTranscripts(t *testing.T) {
 }
 
 func usageMessage(session, parent string, cost float64, extra string) json.RawMessage {
-	if extra != "" {
-		extra = "," + extra
-	}
-	return json.RawMessage(fmt.Sprintf(`{"info":{"id":"same-id","sessionID":%q,"parentID":%q,"role":"assistant","providerID":"provider","modelID":"model","time":{"created":150,"completed":200}},"parts":[{"id":"same-step","type":"step-finish","cost":%v,"tokens":{"input":10,"output":20,"reasoning":0,"cache":{"read":0,"write":0}}}%s]}`, session, parent, cost, extra))
+	return json.RawMessage(fmt.Sprintf(`{"id":"same-id","sessionID":%q,"parentID":%q,"type":"assistant","model":{"providerID":"anthropic","id":"model"},"time":{"created":150,"completed":200},"cost":%v,"tokens":{"input":10,"output":20,"reasoning":0,"cache":{"read":0,"write":0}},"content":[%s]}`, session, parent, cost, extra))
 }
 
 func TestUsageFailureDoesNotFailCompletedTurn(t *testing.T) {
@@ -114,14 +111,14 @@ func TestUsageFailureDoesNotFailCompletedTurn(t *testing.T) {
 	s, _, project := testService(t, f)
 	c, accepted := savedRecoveryTurn(t, s, project)
 	f.mu.Lock()
-	f.history = []json.RawMessage{json.RawMessage(`{"info":{"id":"user","role":"user"},"parts":[{"type":"text","text":"original input"}]}`), usageMessage("ses_one", "user", 0.01, "")}
+	f.history = []json.RawMessage{json.RawMessage(`{"id":"user","type":"user","text":"original input"}`), usageMessage("ses_one", "user", 0.01, "")}
 	f.mu.Unlock()
 	// Proxy ordinary history but reject optional accounting discovery.
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasSuffix(r.URL.Path, "/message") {
 			f.mu.Lock()
 			defer f.mu.Unlock()
-			_ = json.NewEncoder(w).Encode(f.history)
+			_ = json.NewEncoder(w).Encode(object{"data": f.history})
 			return
 		}
 		w.WriteHeader(503)
@@ -129,7 +126,7 @@ func TestUsageFailureDoesNotFailCompletedTurn(t *testing.T) {
 	defer server.Close()
 	rt := newRuntime(provisioning.Endpoint{URL: server.URL})
 	// A completed stop is execution evidence independently of accounting availability.
-	raw := strings.Replace(string(f.history[1]), `"role":"assistant"`, `"role":"assistant","finish":"stop"`, 1)
+	raw := strings.Replace(string(f.history[1]), `"type":"assistant"`, `"type":"assistant","finish":"stop"`, 1)
 	f.mu.Lock()
 	f.history[1] = json.RawMessage(raw)
 	f.mu.Unlock()
@@ -180,21 +177,21 @@ func TestFinishedChatUsageReconcilesAndRetriesWithoutSubmitting(t *testing.T) {
 			w.WriteHeader(405)
 			return
 		}
-		switch r.URL.Path {
-		case "/provider":
-			fmt.Fprint(w, `{"all":[]}`)
-		case "/session/ses_one/message":
-			fmt.Fprintf(w, "[%s]", usageMessage("ses_one", "user", 0.01, ""))
-		case "/session/ses_one/children":
-			fmt.Fprint(w, `[{"id":"child","parentID":"ses_one"}]`)
-		case "/session/child/message":
+		switch r.URL.RequestURI() {
+		case "/api/model":
+			fmt.Fprint(w, fixtureModels)
+		case "/api/session/ses_one/message?limit=200&order=asc":
+			fmt.Fprintf(w, `{"data":[%s]}`, usageMessage("ses_one", "user", 0.01, ""))
+		case "/api/session?limit=200&parentID=ses_one":
+			fmt.Fprint(w, `{"data":[{"id":"child","parentID":"ses_one"}]}`)
+		case "/api/session/child/message?limit=200&order=asc":
 			if fail.Load() {
 				w.WriteHeader(503)
 				return
 			}
-			fmt.Fprintf(w, "[%s]", usageMessage("child", "child-user", 0.02, ""))
-		case "/session/child/children":
-			fmt.Fprint(w, `[]`)
+			fmt.Fprintf(w, `{"data":[%s]}`, usageMessage("child", "child-user", 0.02, ""))
+		case "/api/session?limit=200&parentID=child":
+			fmt.Fprint(w, `{"data":[]}`)
 		default:
 			t.Errorf("unexpected request %s", r.URL.Path)
 			w.WriteHeader(404)
@@ -237,24 +234,24 @@ func TestUsageTraversalHasNoSharedTwoSecondDeadlineOrSessionLimit(t *testing.T) 
 	s, _, project := testService(t, f)
 	c, _ := savedRecoveryTurn(t, s, project)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/provider" {
-			fmt.Fprint(w, `{"all":[]}`)
+		if r.URL.Path == "/api/model" {
+			fmt.Fprint(w, fixtureModels)
 			return
 		}
-		if r.URL.Path == "/session/ses_one/children" {
+		if r.URL.Query().Get("parentID") == "ses_one" {
 			children := []map[string]string{}
 			for i := range 130 {
 				children = append(children, map[string]string{"id": fmt.Sprintf("child-%d", i), "parentID": "ses_one"})
 			}
-			_ = json.NewEncoder(w).Encode(children)
+			_ = json.NewEncoder(w).Encode(object{"data": children})
 			return
 		}
-		if strings.HasSuffix(r.URL.Path, "/children") {
-			fmt.Fprint(w, `[]`)
+		if r.URL.Path == "/api/session" {
+			fmt.Fprint(w, `{"data":[]}`)
 			return
 		}
 		if strings.HasSuffix(r.URL.Path, "/message") {
-			session := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/session/"), "/message")
+			session := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/api/session/"), "/message")
 			if session == "child-0" || session == "child-1" {
 				select {
 				case <-time.After(1100 * time.Millisecond):
@@ -262,7 +259,7 @@ func TestUsageTraversalHasNoSharedTwoSecondDeadlineOrSessionLimit(t *testing.T) 
 					return
 				}
 			}
-			fmt.Fprintf(w, "[%s]", usageMessage(session, "user", 0.01, ""))
+			fmt.Fprintf(w, `{"data":[%s]}`, usageMessage(session, "user", 0.01, ""))
 			return
 		}
 		t.Errorf("unexpected request %s", r.URL.Path)
@@ -295,9 +292,9 @@ func TestUsageReconciliationDoesNotStartStoppedRuntime(t *testing.T) {
 }
 
 func TestSubagentStatusFollowsLatestExchange(t *testing.T) {
-	user := json.RawMessage(`{"info":{"role":"user"}}`)
-	complete := json.RawMessage(`{"info":{"role":"assistant","finish":"stop","time":{"completed":1}}}`)
-	failed := json.RawMessage(`{"info":{"role":"assistant","error":{"name":"ProviderError"}}}`)
+	user := json.RawMessage(`{"type":"user","text":""}`)
+	complete := json.RawMessage(`{"finish":"stop","time":{"completed":1},"type":"assistant","content":[]}`)
+	failed := json.RawMessage(`{"error":{"type":"aborted"},"type":"assistant","content":[]}`)
 	for _, tc := range []struct {
 		name    string
 		history []json.RawMessage

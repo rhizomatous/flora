@@ -20,7 +20,7 @@ import {
 function completedTool(tool: string, input: Record<string, unknown>, title?: string): Part {
   return {
     type: "tool",
-    tool,
+    name: tool,
     state: {
       status: "completed",
       ...(title === undefined ? {} : { title }),
@@ -45,28 +45,24 @@ test("container paths resolve cleanly without escaping workspace with relative p
 
 test("tool titles prepend clear verbs for path-based tools and keep custom labels intact", () => {
   assert.equal(
-    formatToolTitle(
-      completedTool("read", { filePath: "/workspace/css/tokens.css" }, "css/tokens.css"),
-    ),
+    formatToolTitle(completedTool("read", { path: "/workspace/css/tokens.css" }, "css/tokens.css")),
     "Read css/tokens.css",
   );
   assert.equal(
-    formatToolTitle(
-      completedTool("read", { filePath: "/workspace/config.ts" }, "Read configuration"),
-    ),
+    formatToolTitle(completedTool("read", { path: "/workspace/config.ts" }, "Read configuration")),
     "Read configuration",
   );
   assert.equal(
-    formatToolTitle(completedTool("read", { filePath: "/tmp/preview.png" }, "../tmp/preview.png")),
+    formatToolTitle(completedTool("read", { path: "/tmp/preview.png" }, "../tmp/preview.png")),
     "Read /tmp/preview.png",
   );
   const dirRead: Part = {
     type: "tool",
-    tool: "read",
+    name: "read",
     state: {
       status: "completed",
       title: "",
-      input: { filePath: "/workspace" },
+      input: { path: "/workspace" },
       output: "<path>/workspace</path>\n<type>directory</type>\n<entries>\napp/\n</entries>",
     },
   };
@@ -82,17 +78,17 @@ test("tool titles prepend clear verbs for path-based tools and keep custom label
   );
   assert.equal(formatToolTitle(completedTool("grep", { pattern: "TODO" })), 'Searched "TODO"');
   assert.equal(
-    formatToolTitle(completedTool("edit", { filePath: "/workspace/app/page.tsx" }, "app/page.tsx")),
+    formatToolTitle(completedTool("edit", { path: "/workspace/app/page.tsx" }, "app/page.tsx")),
     "Edited app/page.tsx",
   );
   assert.equal(
-    formatToolTitle(completedTool("write", { filePath: "/workspace/src/note.txt" })),
+    formatToolTitle(completedTool("write", { path: "/workspace/src/note.txt" })),
     "Wrote src/note.txt",
   );
   assert.equal(
     formatToolTitle(
       completedTool(
-        "bash",
+        "shell",
         { command: "bun run build", description: "Builds production website bundle" },
         "Builds production website bundle",
       ),
@@ -126,7 +122,7 @@ test("edited file extraction handles apply_patch, edit, and write tools", () => 
     "app/page.module.css",
     "public/icon.svg",
   ]);
-  const edit = completedTool("edit", { filePath: "/workspace/css/tokens.css" });
+  const edit = completedTool("edit", { path: "/workspace/css/tokens.css" });
   assert.equal(countEditedFiles([{ part: patch }, { part: edit }]), 3);
 });
 
@@ -135,49 +131,43 @@ test("internal Flora metadata reads are detected only when completed without err
     isInternalPlumbingPart(
       completedTool(
         "read",
-        { filePath: "/home/flora/.flora-repositories.json" },
+        { path: "/home/flora/.flora-repositories.json" },
         "../home/flora/.flora-repositories.json",
       ),
     ),
     true,
   );
   assert.equal(
-    isInternalPlumbingPart(completedTool("read", { filePath: "/home/flora/.flora-github.env" })),
+    isInternalPlumbingPart(completedTool("read", { path: "/home/flora/.flora-github.env" })),
     true,
   );
   assert.equal(
     isInternalPlumbingPart({
       type: "tool",
-      tool: "read",
+      name: "read",
       state: {
         status: "error",
         error: "Permission denied",
-        input: { filePath: "/home/flora/.flora-repositories.json" },
+        input: { path: "/home/flora/.flora-repositories.json" },
       },
     }),
     false,
   );
   assert.equal(
-    isInternalPlumbingPart(completedTool("read", { filePath: "/workspace/package.json" })),
+    isInternalPlumbingPart(completedTool("read", { path: "/workspace/package.json" })),
     false,
   );
 });
 
 test("environment setup classifier matches full-path installers and probes while keeping project checks visible", () => {
+  assert.equal(isEnvironmentSetupPart(completedTool("read", { path: "/home/flora/.bun" })), true);
+  assert.equal(isEnvironmentSetupPart(completedTool("read", { path: "/etc/os-release" })), true);
   assert.equal(
-    isEnvironmentSetupPart(completedTool("read", { filePath: "/home/flora/.bun" })),
-    true,
-  );
-  assert.equal(
-    isEnvironmentSetupPart(completedTool("read", { filePath: "/etc/os-release" })),
-    true,
-  );
-  assert.equal(
-    isEnvironmentSetupPart(completedTool("read", { filePath: "/tmp/rhizome-light.png" })),
+    isEnvironmentSetupPart(completedTool("read", { path: "/tmp/rhizome-light.png" })),
     false,
   );
   assert.equal(
-    isEnvironmentSetupPart(completedTool("read", { filePath: "/workspace/flake.nix" })),
+    isEnvironmentSetupPart(completedTool("read", { path: "/workspace/flake.nix" })),
     false,
   );
   for (const command of [
@@ -191,7 +181,7 @@ test("environment setup classifier matches full-path installers and probes while
     "sudo apk add --no-cache chromium",
     "mkdir -p /tmp/shots && ls -la /tmp/shots",
   ]) {
-    assert.equal(isEnvironmentSetupPart(completedTool("bash", { command })), true, command);
+    assert.equal(isEnvironmentSetupPart(completedTool("shell", { command })), true, command);
   }
   for (const command of [
     "bun run lint",
@@ -202,36 +192,36 @@ test("environment setup classifier matches full-path installers and probes while
     "gh pr create --fill",
     "node /tmp/capture.mjs",
   ]) {
-    assert.equal(isEnvironmentSetupPart(completedTool("bash", { command })), false, command);
+    assert.equal(isEnvironmentSetupPart(completedTool("shell", { command })), false, command);
   }
 });
 
 test("consecutive exploration, check, git, and environment steps collapse while failures stay standalone", () => {
   const failedLint: Part = {
     type: "tool",
-    tool: "bash",
+    name: "shell",
     state: { status: "error", error: "Lint failed", input: { command: "bun run lint" } },
   };
   const steps = [
-    { id: "r1", part: completedTool("read", { filePath: "/workspace/package.json" }) },
+    { id: "r1", part: completedTool("read", { path: "/workspace/package.json" }) },
     { id: "g1", part: completedTool("glob", { path: "/workspace/app" }) },
-    { id: "r2", part: completedTool("read", { filePath: "/workspace/css/tokens.css" }) },
-    { id: "c1", part: completedTool("bash", { command: "/home/flora/.bun/bin/bun run lint" }) },
+    { id: "r2", part: completedTool("read", { path: "/workspace/css/tokens.css" }) },
+    { id: "c1", part: completedTool("shell", { command: "/home/flora/.bun/bin/bun run lint" }) },
     {
       id: "c2",
-      part: completedTool("bash", { command: "/home/flora/.bun/bin/bun run typecheck" }),
+      part: completedTool("shell", { command: "/home/flora/.bun/bin/bun run typecheck" }),
     },
     { id: "c3", part: failedLint },
-    { id: "git1", part: completedTool("bash", { command: "git status --short" }) },
-    { id: "git2", part: completedTool("bash", { command: "git diff --stat" }) },
-    { id: "env1", part: completedTool("read", { filePath: "/home/flora/.bun" }) },
+    { id: "git1", part: completedTool("shell", { command: "git status --short" }) },
+    { id: "git2", part: completedTool("shell", { command: "git diff --stat" }) },
+    { id: "env1", part: completedTool("read", { path: "/home/flora/.bun" }) },
     {
       id: "env2",
-      part: completedTool("bash", {
+      part: completedTool("shell", {
         command: "/home/flora/.bun/bin/bun install --frozen-lockfile",
       }),
     },
-    { id: "solo", part: completedTool("read", { filePath: "/workspace/README.md" }) },
+    { id: "solo", part: completedTool("read", { path: "/workspace/README.md" }) },
   ];
   const grouped = groupWorkHistory(steps);
   assert.deepEqual(

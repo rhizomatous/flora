@@ -31,13 +31,13 @@ const patchMetadataSchema = z
 const patchInputSchema = z
   .object({
     patchText: z.string().optional().catch(undefined),
-    filePath: z.string().optional().catch(undefined),
+    path: z.string().optional().catch(undefined),
   })
   .catch({});
 
 const readInputSchema = z
   .object({
-    filePath: z.string().optional().catch(undefined),
+    path: z.string().optional().catch(undefined),
     offset: z.number().int().positive().optional().catch(undefined),
     limit: z.number().int().positive().optional().catch(undefined),
   })
@@ -46,7 +46,7 @@ const readInputSchema = z
 const taskInputSchema = z
   .object({
     prompt: z.string().optional().catch(undefined),
-    subagent_type: z.string().optional().catch(undefined),
+    agent: z.string().optional().catch(undefined),
   })
   .catch({});
 
@@ -67,7 +67,7 @@ const searchMetadataSchema = z
 
 const writeInputSchema = z
   .object({
-    filePath: z.string().optional().catch(undefined),
+    path: z.string().optional().catch(undefined),
     content: z.string().optional().catch(undefined),
   })
   .catch({});
@@ -236,7 +236,7 @@ export function extractPatchView(part: Part): {
   files: PatchFileView[];
   sections: PatchTextSection[];
 } {
-  if (part.type !== "tool" || (part.tool !== "apply_patch" && part.tool !== "edit")) {
+  if (part.type !== "tool" || (part.name !== "apply_patch" && part.name !== "edit")) {
     return { files: [], sections: [] };
   }
   const metadata = patchMetadataSchema.parse(part.state?.metadata);
@@ -267,7 +267,7 @@ export function extractPatchView(part: Part): {
       .split(/(?=^(?:Index: |diff --git ))/mu)
       .map((chunk) => chunk.trimEnd())
       .filter((chunk) => unifiedHunkPattern.test(chunk));
-    const fallbackPath = metadata.filediff?.file ?? input.filePath ?? part.state?.title;
+    const fallbackPath = metadata.filediff?.file ?? input.path ?? part.state?.title;
     const files: PatchFileView[] = chunks.map((chunk) => {
       const patch = normalizeUnifiedDiff(chunk);
       const counts = countDiffChanges(patch);
@@ -288,7 +288,7 @@ export function extractPatchView(part: Part): {
   }
 
   if (
-    part.tool === "apply_patch" &&
+    part.name === "apply_patch" &&
     input.patchText !== undefined &&
     input.patchText.trim() !== ""
   ) {
@@ -390,7 +390,7 @@ function extractReadBodyNote(
  * render clean selectable code.
  */
 export function parseReadOutput(part: Part): ParsedReadOutput | undefined {
-  if (part.type !== "tool" || part.tool !== "read") return undefined;
+  if (part.type !== "tool" || part.name !== "read") return undefined;
   const input = readInputSchema.parse(part.state?.input);
   const output = part.state?.output ?? "";
 
@@ -402,7 +402,7 @@ export function parseReadOutput(part: Part): ParsedReadOutput | undefined {
 
   const kind: "file" | "directory" =
     xmlType === "directory" || entriesMatch !== null ? "directory" : "file";
-  const rawPath = xmlPath ?? input.filePath ?? part.state?.title ?? "";
+  const rawPath = xmlPath ?? input.path ?? part.state?.title ?? "";
   const path = formatWorkspacePath(rawPath) || "File";
 
   let rawBody = output;
@@ -440,10 +440,10 @@ export function parseReadOutput(part: Part): ParsedReadOutput | undefined {
 
 /**
  * Extracts the subagent prompt and cleans `task_id:` headers and `<task_result>` wrappers from
- * `task` tool outputs so the result can be rendered as Markdown.
+ * subagent tool outputs so the result can be rendered as Markdown.
  */
 export function parseTaskOutput(part: Part): ParsedTaskOutput | undefined {
-  if (part.type !== "tool" || part.tool !== "task") return undefined;
+  if (part.type !== "tool" || part.name !== "subagent") return undefined;
   const input = taskInputSchema.parse(part.state?.input);
   const output = (part.state?.output ?? "").replaceAll("\r\n", "\n");
   const withoutTaskId = output.replace(/^task_id:\s*\S+[^\n]*\n*/u, "").trim();
@@ -453,7 +453,7 @@ export function parseTaskOutput(part: Part): ParsedTaskOutput | undefined {
     withoutTaskId.replace(/^<task_result>\s*/u, "").replace(/\s*<\/task_result>$/u, "")
   ).trim();
   const prompt = input.prompt?.trim();
-  const subagentType = input.subagent_type?.trim();
+  const subagentType = input.agent?.trim();
   return {
     ...(prompt !== undefined && prompt !== "" ? { prompt } : {}),
     ...(subagentType !== undefined && subagentType !== "" ? { subagentType } : {}),
@@ -465,7 +465,7 @@ export function parseTaskOutput(part: Part): ParsedTaskOutput | undefined {
 export function parseSearchOutput(part: Part): ParsedSearchOutput | undefined {
   if (
     part.type !== "tool" ||
-    (part.tool !== "glob" && part.tool !== "grep" && part.tool !== "list")
+    (part.name !== "glob" && part.name !== "grep" && part.name !== "list")
   ) {
     return undefined;
   }
@@ -481,7 +481,7 @@ export function parseSearchOutput(part: Part): ParsedSearchOutput | undefined {
       : rawOutput
           .split("\n")
           .map((line) => {
-            if (part.tool === "glob" || part.tool === "list") {
+            if (part.name === "glob" || part.name === "list") {
               const trimmed = line.trim();
               if (
                 trimmed.startsWith("/workspace") ||
@@ -508,11 +508,11 @@ export function parseSearchOutput(part: Part): ParsedSearchOutput | undefined {
 
 /** Extracts formatted path and raw file content from `write` tool inputs. */
 export function parseWriteInput(part: Part): ParsedWriteInput | undefined {
-  if (part.type !== "tool" || part.tool !== "write") return undefined;
+  if (part.type !== "tool" || part.name !== "write") return undefined;
   const input = writeInputSchema.parse(part.state?.input);
-  if (input.filePath === undefined || input.content === undefined) return undefined;
+  if (input.path === undefined || input.content === undefined) return undefined;
   return {
-    path: formatWorkspacePath(input.filePath) || "File",
+    path: formatWorkspacePath(input.path) || "File",
     content: input.content.replaceAll("\r\n", "\n"),
   };
 }

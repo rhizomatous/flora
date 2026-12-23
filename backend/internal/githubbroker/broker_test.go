@@ -37,7 +37,7 @@ func fixture(t *testing.T) (*storage.Store, storage.Chat, *Broker) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	chat, err := s.CreateChat(ctx, p.ID, "fixture", "fixture@sha256:"+strings.Repeat("a", 64), "1.2.27")
+	chat, err := s.CreateChat(ctx, p.ID, "fixture", "fixture@sha256:"+strings.Repeat("a", 64), "2.5.1")
 	if err != nil {
 		t.Fatal(err)
 	}

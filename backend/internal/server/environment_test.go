@@ -59,7 +59,7 @@ func TestEnvironmentAPISecretPresenceActionsAndImmutableChats(t *testing.T) {
 			t.Fatal("validation exposed request value")
 		}
 	}
-	existing, err := store.CreateChat(context.Background(), project.ID, "Environment", "flora@sha256:"+strings.Repeat("a", 64), "1.2.27")
+	existing, err := store.CreateChat(context.Background(), project.ID, "Environment", "flora@sha256:"+strings.Repeat("a", 64), "2.5.1")
 	if err != nil {
 		t.Fatal(err)
 	}

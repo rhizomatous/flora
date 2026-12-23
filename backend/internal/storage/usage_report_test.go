@@ -19,7 +19,7 @@ func TestUsageReportDateBoundariesAndBreakdowns(t *testing.T) {
 	end := start.Add(24 * time.Hour)
 	save := func(chat, session, id, model string, stamp time.Time, cost string) {
 		raw := strings.ReplaceAll(string(usageFixture(id, "user", cost, 100)), `"created":100`, `"created":`+strconv.FormatInt(stamp.UnixMilli(), 10))
-		raw = strings.ReplaceAll(raw, `"modelID":"model"`, `"modelID":"`+model+`"`)
+		raw = strings.ReplaceAll(raw, `"id":"model"`, `"id":"`+model+`"`)
 		must(t, s.SaveUsageMessage(ctx, chat, session, "", "", json.RawMessage(raw)))
 	}
 	for range 2 {

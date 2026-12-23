@@ -17,6 +17,8 @@ import (
 	"github.com/rhizomatous/flora/backend/internal/storage"
 )
 
+const fixtureModels = `{"data":[{"id":"model","limit":{"context":200000},"providerID":"anthropic","type":"chat","enabled":true,"capabilities":{"tools":true,"input":["image","pdf"]}},{"id":"claude-sonnet-4-6","providerID":"anthropic","type":"chat","enabled":true,"capabilities":{"tools":true},"variants":[{"id":"low"},{"id":"high"}]}]}`
+const fixtureForm = `{"id":"que_one","sessionID":"ses_one","metadata":{"kind":"question"},"fields":[{"type":"string","key":"q0","description":"Continue?","title":"Choice","options":[{"label":"Yes","description":"Proceed"}]}]}`
 const testImage = "flora@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 
 type testProvisioner struct {
@@ -28,7 +30,7 @@ type testProvisioner struct {
 	startError bool
 }
 
-func (p *testProvisioner) Identity() (string, string) { return testImage, "1.2.27" }
+func (p *testProvisioner) Identity() (string, string) { return testImage, "2.5.1" }
 func (p *testProvisioner) Start(ctx context.Context, id string) (provisioning.Endpoint, error) {
 	p.starts.Add(1)
 	if p.startError {
@@ -48,7 +50,7 @@ func (*testProvisioner) EndActivity(string)                             {}
 func (*testProvisioner) Stop(context.Context, string) error             { return nil }
 func (*testProvisioner) ConfirmInterrupt(context.Context, string) error { return nil }
 
-// The HTTP fixture exercises the same authenticated streaming and synchronous
+// The HTTP fixture exercises the same authenticated streaming and native
 // prompt contract as OpenCode. Turn delivery remains blocked until released.
 type runtimeFixture struct {
 	server              *httptest.Server
@@ -93,40 +95,44 @@ func newFixture(t *testing.T) *runtimeFixture {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		switch {
-		case r.Method == "GET" && r.URL.Path == "/command":
+		case r.Method == "GET" && r.URL.Path == "/api/command":
 			f.mu.Lock()
 			defer f.mu.Unlock()
 			if f.commandRegistry != nil {
-				w.Write(f.commandRegistry)
+				json.NewEncoder(w).Encode(object{"data": f.commandRegistry})
 			} else {
-				fmt.Fprint(w, `[{"name":"review","description":"Review changes","source":"command"},{"name":"init","description":"Create or update AGENTS.md","source":"command"},{"name":"audit","description":"Custom runtime command","source":"command"}]`)
+				fmt.Fprint(w, `{"data":[{"name":"review","description":"Review changes","source":"command"},{"name":"init","description":"Create or update AGENTS.md","source":"command"},{"name":"audit","description":"Custom runtime command","source":"command"}]}`)
 			}
-		case r.URL.Path == "/provider":
-			fmt.Fprint(w, `{"all":[]}`)
-		case strings.HasSuffix(r.URL.Path, "/children"):
-			fmt.Fprint(w, `[]`)
-		case r.URL.Path == "/config":
-			fmt.Fprint(w, `{"model":"anthropic/model","permission":"allow"}`)
-		case r.URL.Path == "/session":
+		case r.URL.Path == "/api/model":
+			fmt.Fprint(w, fixtureModels)
+		case r.URL.Path == "/api/session" && r.Method == "GET":
+			fmt.Fprint(w, `{"data":[]}`)
+		case r.URL.Path == "/api/config":
+			fmt.Fprint(w, `[{"info":{"model":{"providerID":"anthropic","model":"model"}}}]`)
+		case r.URL.Path == "/api/session":
 			f.sessions.Add(1)
-			fmt.Fprint(w, `{"id":"ses_one"}`)
-		case r.URL.Path == "/session/status":
+			fmt.Fprint(w, `{"data":{"id":"ses_one"}}`)
+		case r.URL.Path == "/api/session/ses_one":
+			fmt.Fprint(w, `{"data":{"id":"ses_one","title":"fixture"}}`)
+		case r.URL.Path == "/api/info":
+			fmt.Fprint(w, `{"version":"2.5.1"}`)
+		case r.URL.Path == "/api/session/active":
 			f.mu.Lock()
 			busy := f.busy
 			f.mu.Unlock()
 			if busy {
-				fmt.Fprint(w, `{"ses_one":{"type":"busy"}}`)
+				fmt.Fprint(w, `{"data":{"ses_one":{"type":"busy"}}}`)
 			} else {
-				fmt.Fprint(w, `{}`)
+				fmt.Fprint(w, `{"data":{}}`)
 			}
-		case r.URL.Path == "/instance/dispose":
+		case r.URL.Path == "/api/location/reload" || r.URL.Path == "/api/session/ses_one/model" || r.URL.Path == "/api/experimental/session/ses_one/wait":
 			fmt.Fprint(w, `true`)
-		case r.URL.Path == "/session/ses_one/abort":
+		case r.URL.Path == "/api/session/ses_one/interrupt":
 			f.mu.Lock()
 			f.question = false
 			f.mu.Unlock()
 			fmt.Fprint(w, `true`)
-		case r.URL.Path == "/event":
+		case r.URL.Path == "/api/event":
 			f.streams.Add(1)
 			if f.streamUnavailable.Load() {
 				w.WriteHeader(503)
@@ -147,7 +153,7 @@ func newFixture(t *testing.T) *runtimeFixture {
 					w.(http.Flusher).Flush()
 				}
 			}
-		case r.URL.Path == "/question":
+		case r.URL.Path == "/api/form":
 			f.mu.Lock()
 			question, failure := f.question, f.questionFailure
 			f.mu.Unlock()
@@ -180,11 +186,11 @@ func newFixture(t *testing.T) *runtimeFixture {
 				return
 			}
 			if question {
-				fmt.Fprint(w, `[{"id":"que_one","sessionID":"ses_one","questions":[{"question":"Continue?","header":"Choice","options":[{"label":"Yes","description":"Proceed"}]}]}]`)
+				fmt.Fprint(w, `{"data":[`+fixtureForm+`]}`)
 			} else {
-				fmt.Fprint(w, `[]`)
+				fmt.Fprint(w, `{"data":[]}`)
 			}
-		case r.URL.Path == "/question/que_one/reply":
+		case r.URL.Path == "/api/session/ses_one/form/que_one/reply":
 			f.questionReplies.Add(1)
 			if f.replyStarted != nil {
 				close(f.replyStarted)
@@ -197,59 +203,41 @@ func newFixture(t *testing.T) *runtimeFixture {
 			f.mu.Lock()
 			f.question = false
 			f.mu.Unlock()
-			f.events <- `{"type":"question.replied","properties":{"sessionID":"ses_one","requestID":"que_one"}}`
+			f.events <- `{"type":"form.replied","data":{"sessionID":"ses_one","id":"que_one"}}`
 			fmt.Fprint(w, `true`)
-		case r.Method == "GET" && r.URL.Path == "/session/ses_one/message":
+		case r.Method == "GET" && r.URL.Path == "/api/session/ses_one/message":
 			f.mu.Lock()
 			defer f.mu.Unlock()
 			if f.historyUnavailable {
 				w.WriteHeader(503)
 				return
 			}
-			json.NewEncoder(w).Encode(f.history)
-		case r.Method == "POST" && (r.URL.Path == "/session/ses_one/message" || r.URL.Path == "/session/ses_one/command"):
+			json.NewEncoder(w).Encode(object{"data": append([]json.RawMessage{}, f.history...)})
+		case r.Method == "POST" && (r.URL.Path == "/api/session/ses_one/prompt" || r.URL.Path == "/api/session/ses_one/command"):
 			if f.promptStatus != 0 {
 				w.WriteHeader(f.promptStatus)
 				fmt.Fprint(w, `{"error":"provider_SECRET unavailable model"}`)
 				return
 			}
-			var in struct {
-				Command   string `json:"command"`
-				Arguments string `json:"arguments"`
-				MessageID string `json:"messageID"`
-				System    string `json:"system"`
-				Parts     []struct {
-					Type string `json:"type"`
-					Text string `json:"text"`
-				} `json:"parts"`
-			}
+			var in struct{ Name, Text, System string }
 			if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 				t.Error(err)
 			}
 			if in.System != "" {
-				t.Error("standing instructions must come from OpenCode configuration")
+				t.Error("unexpected system instructions")
 			}
-			if in.Command != "" {
+			if in.Name != "" {
 				f.commands.Add(1)
-				in.Parts = []struct {
-					Type string `json:"type"`
-					Text string `json:"text"`
-				}{{Type: "text", Text: "Runtime expanded " + in.Command + ": " + in.Arguments}}
-				if in.Command == "review" {
-					in.Parts[0].Type = "subtask"
-				}
+				in.Text = "Runtime expanded " + in.Name + ": " + in.Text
 			}
-			n := f.prompts.Add(1)
-			if in.MessageID == "" {
-				in.MessageID = fmt.Sprintf("msg_runtime_%d", n)
-			}
-			user, _ := json.Marshal(map[string]any{"info": map[string]string{"id": in.MessageID, "role": "user"}, "parts": in.Parts})
+			messageID := fmt.Sprintf("msg_runtime_%d", f.prompts.Add(1))
+			user, _ := json.Marshal(object{"id": messageID, "type": "user", "text": in.Text})
 			f.mu.Lock()
 			if !f.noRuntimeAcceptance {
 				f.history = append(f.history, user)
 			}
 			f.mu.Unlock()
-			f.started <- in.MessageID
+			f.started <- messageID
 			if !f.noPromptHeaders {
 				w.WriteHeader(200)
 				w.(http.Flusher).Flush()
@@ -265,11 +253,11 @@ func newFixture(t *testing.T) *runtimeFixture {
 				conn.Close()
 				return
 			}
-			errorField := ""
+			assistant := object{"id": "assistant_" + messageID, "type": "assistant", "model": object{"providerID": "anthropic", "id": "model"}, "finish": "stop", "time": object{"completed": 1}, "content": []object{{"type": "text", "text": "Done provider_SECRET runtime_SECRET github_pat_SECRET"}, {"type": "tool", "name": "shell", "state": object{"status": "completed", "input": object{"command": "pwd"}, "content": []object{{"type": "text", "text": "/workspace\n"}}}}}}
 			if fail {
-				errorField = `,"error":{"name":"APIError","data":{"message":"provider_SECRET failed"}}`
+				assistant["error"] = object{"type": "provider.error", "message": "provider_SECRET failed"}
 			}
-			m := json.RawMessage(fmt.Sprintf(`{"info":{"id":%q,"parentID":%q,"role":"assistant","providerID":"anthropic","modelID":"model","finish":"stop","time":{"completed":1}%s},"parts":[{"type":"text","text":"Done provider_SECRET runtime_SECRET github_pat_SECRET"},{"type":"tool","tool":"bash","state":{"status":"completed","input":{"command":"pwd"},"output":"/workspace\n"}}]}`, "assistant_"+in.MessageID, in.MessageID, errorField))
+			m, _ := json.Marshal(assistant)
 			f.mu.Lock()
 			f.history = append(f.history, m)
 			f.mu.Unlock()
@@ -358,9 +346,9 @@ func TestPersistentTurnsQuestionsAndDeduplication(t *testing.T) {
 	f.question = true
 	f.mu.Unlock()
 	largeOutput := strings.Repeat("output line\n", 12000)
-	largeEvent, _ := json.Marshal(map[string]any{"type": "command.output", "properties": map[string]string{"sessionID": "ses_one", "output": largeOutput}})
+	largeEvent, _ := json.Marshal(map[string]any{"type": "session.execution.failed", "data": map[string]string{"sessionID": "unrelated", "output": largeOutput}})
 	f.events <- string(largeEvent)
-	f.events <- `{"type":"question.asked","properties":{"sessionID":"ses_one","id":"que_one","secret":"provider_SECRET"}}`
+	f.events <- `{"type":"form.created","data":{"form":` + fixtureForm + `}}`
 	waitStatus(t, s, c.ID, storage.Waiting)
 	questions, err := s.Questions(ctx, c.ID)
 	if err != nil || len(questions) != 1 {
@@ -409,18 +397,12 @@ func TestPersistentTurnsQuestionsAndDeduplication(t *testing.T) {
 		if row.Kind == "message.runtime" && strings.Contains(string(row.Payload), "assistant_msg_runtime_1") {
 			firstSnapshots++
 		}
-		if row.Kind == "runtime.command.output" {
-			var event struct {
-				Properties struct {
-					Output string `json:"output"`
-				} `json:"properties"`
-			}
-			json.Unmarshal(row.Payload, &event)
-			foundLarge = event.Properties.Output == largeOutput
+		if strings.Contains(string(row.Payload), "output line") {
+			foundLarge = true
 		}
 	}
-	if !foundLarge {
-		t.Fatal("large command output was not retained in full")
+	if foundLarge {
+		t.Fatal("saved unrelated session activity")
 	}
 	if firstSnapshots != 1 {
 		t.Fatalf("follow-up rewrote the unchanged first response %d times", firstSnapshots)
@@ -489,7 +471,7 @@ func TestUnavailableCaptureDoesNotLeaveQuestionTransportHanging(t *testing.T) {
 	f.mu.Lock()
 	f.historyUnavailable = true
 	f.mu.Unlock()
-	f.events <- `{"type":"question.asked","properties":{"sessionID":"ses_one","id":"que_one","questions":[]}}`
+	f.events <- `{"type":"form.created","data":{"form":` + fixtureForm + `}}`
 	waitStatus(t, s, c.ID, storage.Waiting)
 	deadline := time.Now().Add(3 * time.Second)
 	for time.Now().Before(deadline) {
@@ -515,14 +497,14 @@ func TestPinnedSessionErrorAttribution(t *testing.T) {
 				t.Fatal(err)
 			}
 			<-f.started
-			properties := map[string]any{"error": map[string]any{"name": "APIError", "data": map[string]any{"message": "provider rejected", "isRetryable": false, "statusCode": 401}}}
+			data := object{"error": object{"type": "provider.error", "message": "provider rejected"}}
 			if identified {
-				properties["sessionID"] = "ses_one"
+				data["sessionID"] = "ses_one"
 			}
-			b, _ := json.Marshal(map[string]any{"type": "session.error", "properties": properties})
+			b, _ := json.Marshal(map[string]any{"type": "session.execution.failed", "data": data})
 			f.events <- string(b)
 			// A subsequent same-session marker proves the earlier event was consumed.
-			f.events <- `{"type":"session.status","properties":{"sessionID":"ses_one","status":{"type":"retry","attempt":1,"message":"retrying","next":123}}}`
+			f.events <- `{"type":"session.retry.scheduled","data":{"sessionID":"ses_one","attempt":1,"at":123}}`
 			waitStatus(t, s, c.ID, storage.Waiting)
 			f.release <- false
 			want := storage.Idle

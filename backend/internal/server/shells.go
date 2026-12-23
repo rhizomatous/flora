@@ -90,10 +90,7 @@ func (a *api) shellRoutes(mux *http.ServeMux) {
 		}
 		upstreamURL, _ := url.Parse(ep.URL)
 		upstreamURL.Scheme = "ws"
-		upstreamURL.Path = "/pty/" + shell.RuntimeID + "/connect"
-		if ep.V2 {
-			upstreamURL.Path = "/api" + upstreamURL.Path
-		}
+		upstreamURL.Path = "/api/pty/" + shell.RuntimeID + "/connect"
 		upstreamURL.RawQuery = "directory=%2Fworkspace"
 		headers := http.Header{"Authorization": []string{"Basic " + base64.StdEncoding.EncodeToString([]byte(ep.Username+":"+ep.Password))}}
 		upstream, resp, err := (&websocket.Dialer{HandshakeTimeout: 10 * time.Second}).DialContext(r.Context(), upstreamURL.String(), headers)

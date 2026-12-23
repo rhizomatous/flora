@@ -20,7 +20,7 @@ function snapshot(id: string, completed: number): Part {
   return {
     id,
     type: "tool",
-    tool: "todowrite",
+    name: "todowrite",
     state: {
       status: "completed",
       title: "4 todos",
@@ -62,7 +62,7 @@ test("todo snapshots stay readable through live updates, history, completion, an
         message("failed", [
           {
             type: "tool",
-            tool: "todowrite",
+            name: "todowrite",
             state: { status: "error", input: { todos: [] }, error: "Could not save todos" },
           },
         ]),
@@ -73,7 +73,7 @@ test("todo snapshots stay readable through live updates, history, completion, an
         message("cleared", [
           {
             type: "tool",
-            tool: "todowrite",
+            name: "todowrite",
             state: { status: "completed", input: { todos: [] }, output: "[]" },
           },
         ]),

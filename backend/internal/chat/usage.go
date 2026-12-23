@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/url"
 	"sync"
 	"time"
 
@@ -11,32 +12,6 @@ import (
 	"github.com/rhizomatous/flora/backend/internal/redaction"
 	"github.com/rhizomatous/flora/backend/internal/storage"
 )
-
-type usageHistory struct {
-	Info struct {
-		ID        string `json:"id"`
-		Role      string `json:"role"`
-		SessionID string `json:"sessionID"`
-		ParentID  string `json:"parentID"`
-		Provider  string `json:"providerID"`
-		Model     string `json:"modelID"`
-		Time      struct {
-			Created int64 `json:"created"`
-		} `json:"time"`
-	} `json:"info"`
-	Parts []struct {
-		Type  string `json:"type"`
-		State struct {
-			Time struct {
-				Start int64 `json:"start"`
-				End   int64 `json:"end"`
-			} `json:"time"`
-			Metadata struct {
-				SessionID string `json:"sessionId"`
-			} `json:"metadata"`
-		} `json:"state"`
-	} `json:"parts"`
-}
 
 type usageInvocation struct {
 	start, end int64
@@ -73,37 +48,37 @@ func (s *Service) captureUsage(ctx context.Context, rt *runtime, c storage.Chat,
 			return false
 		}
 		visited[session] = true
-		parsed := make([]usageHistory, len(raws))
+		parsed := make([]runtimeMessage, len(raws))
 		userTimes := map[string]int64{}
 		for i, raw := range raws {
 			if json.Unmarshal(raw, &parsed[i]) != nil {
 				return false
 			}
 			m := parsed[i]
-			if m.Info.SessionID != "" && m.Info.SessionID != session {
+			if m.SessionID != "" && m.SessionID != session {
 				return false
 			}
-			if m.Info.Role == "user" {
-				userTimes[m.Info.ID] = m.Info.Time.Created
+			if m.Type == "user" {
+				userTimes[m.ID] = m.Time.Created
 			}
 		}
 		childrenTurns := map[string][]usageInvocation{}
 		for i, m := range parsed {
-			if m.Info.Role != "assistant" {
+			if m.Type != "assistant" && m.Type != "compaction" {
 				continue
 			}
 			turn := ""
 			if session == c.SessionID {
-				turn = turns[m.Info.ParentID]
+				turn = turns[m.ParentID]
 			} else {
-				turn = invocationTurn(userTimes[m.Info.ParentID], invocations)
+				turn = invocationTurn(userTimes[m.ParentID], invocations)
 			}
 			if err := s.Store.SaveUsageMessage(captureCtx, c.ID, session, turn, c.UpdatedAt, redaction.JSON(raws[i], secrets...)); err != nil {
 				return false
 			}
-			for _, p := range m.Parts {
-				if p.Type == "tool" && p.State.Metadata.SessionID != "" {
-					childrenTurns[p.State.Metadata.SessionID] = append(childrenTurns[p.State.Metadata.SessionID], usageInvocation{p.State.Time.Start, p.State.Time.End, turn})
+			for _, p := range m.Content {
+				if p.Type == "tool" && p.Name == "subagent" && p.State.Metadata.SessionID != "" {
+					childrenTurns[p.State.Metadata.SessionID] = append(childrenTurns[p.State.Metadata.SessionID], usageInvocation{p.Time.Created, p.Time.Completed, turn})
 				}
 			}
 		}
@@ -115,7 +90,7 @@ func (s *Service) captureUsage(ctx context.Context, rt *runtime, c storage.Chat,
 			ID       string `json:"id"`
 			ParentID string `json:"parentID"`
 		}
-		if err := usageCall(captureCtx, rt, "GET", sessionPath(session)+"/children", nil, &children); err != nil {
+		if err := usageCall(captureCtx, rt, "GET", "/session?parentID="+url.QueryEscape(session), nil, &children); err != nil {
 			return false
 		}
 		ok := true
@@ -291,18 +266,18 @@ func subagentStatus(history []json.RawMessage) string {
 		if json.Unmarshal(raw, &m) != nil {
 			return "unknown"
 		}
-		if m.Info.Role == "user" {
+		if m.Type == "user" {
 			status = "working"
 		}
-		if m.Info.Role != "assistant" {
+		if m.Type != "assistant" && m.Type != "compaction" {
 			continue
 		}
-		if len(m.Info.Error) > 0 && string(m.Info.Error) != "null" {
+		if len(m.Error) > 0 && string(m.Error) != "null" {
 			status = "failed"
 			continue
 		}
 		status = "working"
-		if m.Info.Time.Completed > 0 && m.Info.Finish != "" && m.Info.Finish != "tool-calls" {
+		if m.Time.Completed > 0 && m.Finish != "" && m.Finish != "tool-calls" {
 			status = "idle"
 		}
 	}

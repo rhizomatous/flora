@@ -122,12 +122,8 @@ export class PreviewAutomations {
       if (!chat) throw new Error(`Missing demo chat ${seed.chatID}`);
       const frame = chat.frames.at(-1);
       if (!frame) throw new Error(`Missing demo history ${seed.chatID}`);
-      const first = frame.history.find(({ info }) => info.role === "user");
-      const instruction =
-        first?.parts
-          .filter((part) => part.type === "text")
-          .map((part) => part.text)
-          .join("\n") ?? "Review this project.";
+      const first = frame.history.find((message) => message.type === "user");
+      const instruction = first?.text ?? "Review this project.";
       const item: Automation = {
         ...seed,
         chatID: seed.mode === "same" ? seed.chatID : "",
@@ -151,7 +147,7 @@ export class PreviewAutomations {
           automationID: item.id,
           chatID: chat.id,
           publicChatID: publicReference(chat.id, chat.projectID),
-          messageID: `saved-${first.info.id}`,
+          messageID: `saved-${first.id}`,
           scheduledAt: new Date(Date.now() - 86_400_000).toISOString(),
           status: frame.questions.length > 0 ? "waiting" : "completed",
           reason:

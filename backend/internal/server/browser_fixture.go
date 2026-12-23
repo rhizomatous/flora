@@ -118,7 +118,7 @@ func NewBrowserInstance(scenario string) (_ *BrowserInstance, err error) {
 		}
 	}
 	if scenario == "compaction" {
-		c, e := store.CreateChat(ctx, fixture.Project.ID, "Plan the garden", "flora@sha256:"+strings.Repeat("a", 64), "1.2.27")
+		c, e := store.CreateChat(ctx, fixture.Project.ID, "Plan the garden", "flora@sha256:"+strings.Repeat("a", 64), "2.5.1")
 		if e != nil {
 			return nil, e
 		}
@@ -135,7 +135,7 @@ func NewBrowserInstance(scenario string) (_ *BrowserInstance, err error) {
 		if e = store.BindRuntime(ctx, c.ID, "browser-container", "ses_browser"); e != nil {
 			return nil, e
 		}
-		raw := json.RawMessage(`{"info":{"id":"compaction-preview-assistant","role":"assistant","providerID":"anthropic","modelID":"compaction-fixture","time":{"created":1,"completed":2},"tokens":{"input":30000,"output":10,"cache":{"read":0,"write":0}}},"parts":[{"type":"text","text":"We will plant marigolds along the sunny border, then water the seedlings."}]}`)
+		raw := json.RawMessage(`{"id":"compaction-preview-assistant","time":{"created":1,"completed":2},"tokens":{"input":30000,"output":10,"cache":{"read":0,"write":0}},"type":"assistant","model":{"providerID":"anthropic","id":"compaction-fixture"},"content":[{"type":"text","text":"We will plant marigolds along the sunny border, then water the seedlings."}]}`)
 		if e = store.SaveUsageMessage(ctx, c.ID, "ses_browser", "", "", raw); e != nil {
 			return nil, e
 		}
@@ -250,7 +250,7 @@ func NewBrowserInstance(scenario string) (_ *BrowserInstance, err error) {
 			if !multi {
 				p = fixture.Project
 			}
-			c, createErr := store.CreateChat(ctx, p.ID, "Explore workspace files", "flora@sha256:"+strings.Repeat("a", 64), "1.2.27")
+			c, createErr := store.CreateChat(ctx, p.ID, "Explore workspace files", "flora@sha256:"+strings.Repeat("a", 64), "2.5.1")
 			if createErr != nil {
 				return nil, createErr
 			}
@@ -363,7 +363,7 @@ func NewBrowserInstance(scenario string) (_ *BrowserInstance, err error) {
 		instance.OtherChatID = other.ID
 	}
 	if scenario == "chat" {
-		missing, createErr := store.CreateChat(ctx, fixture.Project.ID, "Missing container", "flora@sha256:"+strings.Repeat("a", 64), "1.2.27")
+		missing, createErr := store.CreateChat(ctx, fixture.Project.ID, "Missing container", "flora@sha256:"+strings.Repeat("a", 64), "2.5.1")
 		if createErr != nil {
 			return nil, createErr
 		}

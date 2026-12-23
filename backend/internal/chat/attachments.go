@@ -122,7 +122,7 @@ func (s *Service) runtimeParts(ctx context.Context, rt *runtime, message storage
 				} `json:"models"`
 			} `json:"all"`
 		}
-		if err := rt.call(ctx, "GET", "/provider", nil, &providers); err != nil {
+		if err := rt.call(ctx, "GET", "/model", nil, &providers); err != nil {
 			return nil, err
 		}
 		for _, provider := range providers.All {
@@ -136,7 +136,7 @@ func (s *Service) runtimeParts(ctx context.Context, rt *runtime, message storage
 		if err != nil {
 			return nil, err
 		}
-		if a.MIME == "text/plain" && (rt.endpoint.V2 || storage.MessageCommand(message) == nil) {
+		if a.MIME == "text/plain" {
 			parts = append(parts, map[string]string{"type": "text", "text": "Attached document: " + a.Name + "\n\n" + string(data)})
 			continue
 		}

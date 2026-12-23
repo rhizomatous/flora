@@ -25,22 +25,16 @@ test("captures match the pinned SDK and cover real OpenCode tool and question st
   assert.match(manifest, /"@opencode\/sdk": "2\.5\.1"/);
   const frames: Frame[] = captured.flatMap<Frame>((s) => s.frames);
   const tools = frames
-    .flatMap((f) => f.history.flatMap((m) => m.parts))
+    .flatMap((f) => f.history.flatMap((m) => (m.type === "assistant" ? m.content : [])))
     .filter((p) => p.type === "tool");
   for (const status of ["running", "completed", "error"]) {
     assert.ok(tools.some((p) => p.state.status === status));
   }
   assert.ok(frames.some((f) => f.questions.length > 0));
   for (const frame of frames) {
-    for (const m of frame.history) {
-      for (const part of m.parts) {
-        assert.equal(part.messageID, m.info.id);
-        assert.equal(part.sessionID, m.info.sessionID);
-      }
-    }
     const saved = messages(frame, "fixture");
     for (const [i, row] of saved.entries()) {
-      assert.equal(row.RuntimeMessageID, frame.history[i]?.info.id);
+      assert.equal(row.RuntimeMessageID, frame.history[i]?.id);
       assert.deepEqual(row.Payload, row.Role === "user" ? {} : frame.history[i]);
       if (row.Role === "user") {
         assert.equal(row.Provider, "");
@@ -227,16 +221,19 @@ test("preview serves isolated fixtures and replays saved events with resumable I
 test("replay timestamps are fresh without changing recorded durations or inputs", () => {
   const original = captured.find((s) => s.name === "recovery")?.frames.at(-1);
   assert.ok(original);
-  const start = original.history[0]?.info.time.created;
+  const start = original.history[0]?.time.created;
   assert.ok(start !== undefined);
   const now = Date.now();
   const offset = now - start;
   const rebased = rebaseFrame(original, offset);
-  assert.equal(rebased.history[0]?.info.time.created, now);
+  assert.equal(rebased.history[0]?.time.created, now);
   assert.deepEqual(rebaseFrame(rebased, -offset), original);
   for (const [i, message] of original.history.entries()) {
-    for (const [j, part] of message.parts.entries()) {
-      const shifted = rebased.history[i]?.parts[j];
+    if (message.type === "user") continue;
+    const other = rebased.history[i];
+    assert.ok(other?.type === "assistant");
+    for (const [j, part] of message.content.entries()) {
+      const shifted: typeof part | undefined = other.content[j];
       if (part.type === "tool" && shifted?.type === "tool") {
         assert.deepEqual(shifted.state.input, part.state.input);
       }

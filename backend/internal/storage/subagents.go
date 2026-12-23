@@ -46,21 +46,14 @@ func (s *Store) SaveSubagent(ctx context.Context, chatID string, agent Subagent,
 			return err
 		}
 		for _, raw := range history {
-			var m struct {
-				Info struct {
-					ID        string
-					SessionID string
-					Role      string
-					Time      struct{ Created int64 }
-				}
-			}
-			if json.Unmarshal(raw, &m) != nil || m.Info.ID == "" || (m.Info.SessionID != "" && m.Info.SessionID != agent.ID) {
+			var m RuntimeMessage
+			if json.Unmarshal(raw, &m) != nil || m.ID == "" || (m.SessionID != "" && m.SessionID != agent.ID) {
 				return ErrInvalid
 			}
-			if m.Info.Role != "user" && m.Info.Role != "assistant" {
+			if m.Type != "user" && m.Type != "assistant" && m.Type != "compaction" {
 				continue
 			}
-			if _, err := tx.ExecContext(ctx, `INSERT INTO subagent_messages VALUES(?,?,?,?,?) ON CONFLICT(chat_id,session_id,message_id) DO UPDATE SET payload=excluded.payload`, chatID, agent.ID, m.Info.ID, m.Info.Time.Created, string(raw)); err != nil {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO subagent_messages VALUES(?,?,?,?,?) ON CONFLICT(chat_id,session_id,message_id) DO UPDATE SET payload=excluded.payload`, chatID, agent.ID, m.ID, m.Time.Created, string(raw)); err != nil {
 				return err
 			}
 		}
@@ -108,25 +101,22 @@ func (s *Store) SubagentMessages(ctx context.Context, chatID, sessionID string) 
 		}
 		m.ChatID = chatID
 		m.Payload = json.RawMessage(raw)
-		var body struct {
-			Info struct {
-				Role     string
-				Provider string `json:"providerID"`
-				Model    string `json:"modelID"`
-			}
-			Parts []struct {
-				Type string
-				Text string
-			}
-		}
+		var body RuntimeMessage
 		if err := json.Unmarshal(m.Payload, &body); err != nil {
 			return nil, err
 		}
-		m.Role = body.Info.Role
-		m.Provider = body.Info.Provider
-		m.Model = body.Info.Model
+		m.Role = body.Type
+		m.Provider = body.Model.ProviderID
+		m.Model = body.Model.ID
 		var text []string
-		for _, p := range body.Parts {
+		if body.Type == "user" {
+			text = append(text, body.Text)
+		}
+		if body.Type == "compaction" {
+			m.Role = "assistant"
+			text = append(text, body.Summary)
+		}
+		for _, p := range body.Content {
 			if p.Type == "text" {
 				text = append(text, p.Text)
 			}
@@ -154,25 +144,16 @@ func (s *Store) CaptureSubagentEvent(ctx context.Context, chatID, sessionID, kin
 		if !known {
 			return nil
 		}
-		var event struct {
-			Properties struct{ Status struct{ Type string } }
-		}
-		if err := json.Unmarshal(payload, &event); err != nil {
-			return err
-		}
 		status := ""
 		switch kind {
-		case "session.error":
+		case "session.execution.failed":
 			status = "failed"
-		case "question.asked":
+		case "form.created":
 			status = "waiting"
-		case "session.status":
-			switch event.Properties.Status.Type {
-			case "busy", "retry":
-				status = "working"
-			case "idle":
-				status = "idle"
-			}
+		case "session.execution.started", "session.step.started", "session.retry.scheduled":
+			status = "working"
+		case "session.execution.succeeded", "session.execution.interrupted":
+			status = "idle"
 		}
 		if status != "" {
 			if _, err := tx.ExecContext(ctx, `UPDATE subagents SET status=?,updated_at=? WHERE chat_id=? AND session_id=?`, status, now(), chatID, sessionID); err != nil {

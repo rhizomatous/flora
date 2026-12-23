@@ -17,12 +17,12 @@ import (
 // host mounts, checkout, setup command, GitHub credentials, or saved sessions.
 // The process deadline and AutoRemove also bound its lifetime if Flora exits.
 func (m *Manager) ModelMetadata(ctx context.Context, credentials storage.Credentials, imageDigest string) (json.RawMessage, error) {
-	return m.runtimeMetadata(ctx, credentials, imageDigest, "/provider")
+	return m.runtimeMetadata(ctx, credentials, imageDigest, "/api/model")
 }
 
 // CommandMetadata reads the selected runtime's command registry without starting a chat.
 func (m *Manager) CommandMetadata(ctx context.Context, credentials storage.Credentials, imageDigest string) (json.RawMessage, error) {
-	return m.runtimeMetadata(ctx, credentials, imageDigest, "/command")
+	return m.runtimeMetadata(ctx, credentials, imageDigest, "/api/command")
 }
 
 func (m *Manager) runtimeMetadata(ctx context.Context, credentials storage.Credentials, imageDigest, requested string) (result json.RawMessage, err error) {
@@ -76,39 +76,37 @@ func (m *Manager) runtimeMetadata(ctx context.Context, credentials storage.Crede
 		if inspectErr != nil || !info.State.Running {
 			return nil, errors.New("runtime discovery runtime is unavailable")
 		}
-		v2 := info.EnvValue("FLORA_OPENCODE_VERSION") == "2.5.1"
-		if address := info.LoopbackAddress(runtimePort); address != "" && m.ready(ctx, "http://"+address, password, v2) {
-			if v2 {
-				if route == "/provider" {
-					route = "/model"
+		if info.EnvValue("FLORA_OPENCODE_VERSION") != RuntimeVersion {
+			return nil, ErrRuntimeVersion
+		}
+		if address := info.LoopbackAddress(runtimePort); address != "" {
+			ready, err := m.health(ctx, "http://"+address, password)
+			if err != nil {
+				return nil, err
+			}
+			if ready {
+				req, requestErr := http.NewRequestWithContext(ctx, "GET", "http://"+address+route, nil)
+				if requestErr != nil {
+					return nil, requestErr
 				}
-				route = "/api" + route
-			}
-			req, requestErr := http.NewRequestWithContext(ctx, "GET", "http://"+address+route, nil)
-			if requestErr != nil {
-				return nil, requestErr
-			}
-			req.SetBasicAuth("opencode", password)
-			response, callErr := client.Do(req)
-			if callErr != nil {
-				return nil, errors.New("runtime discovery response is unavailable")
-			}
+				req.SetBasicAuth("opencode", password)
+				response, callErr := client.Do(req)
+				if callErr != nil {
+					return nil, errors.New("runtime discovery response is unavailable")
+				}
 
-			if response.StatusCode != 200 {
+				if response.StatusCode != 200 {
+					response.Body.Close()
+					return nil, errors.New("runtime discovery request failed")
+				}
+				raw, readErr := io.ReadAll(io.LimitReader(response.Body, (16<<20)+1))
 				response.Body.Close()
-				return nil, errors.New("runtime discovery request failed")
-			}
-			raw, readErr := io.ReadAll(io.LimitReader(response.Body, (16<<20)+1))
-			response.Body.Close()
-			if readErr != nil || len(raw) > 16<<20 || !json.Valid(raw) {
-				return nil, errors.New("runtime discovery response is incomplete")
-			}
-			if v2 {
+				if readErr != nil || len(raw) > 16<<20 || !json.Valid(raw) {
+					return nil, errors.New("runtime discovery response is incomplete")
+				}
 				if route != "/api/model" || ModelSnapshotReady(raw, credentials.Provider) {
 					return MetadataV2(route, credentials.Provider, raw)
 				}
-			} else {
-				return json.RawMessage(raw), nil
 			}
 		}
 		select {

@@ -304,7 +304,7 @@ func TestChatDetailIncludesUsageWithoutLeakingChildTranscript(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw := json.RawMessage(`{"info":{"id":"child-message","role":"assistant","time":{"completed":1}},"parts":[{"id":"step","type":"step-finish","cost":0.025,"tokens":{"input":12,"output":34,"reasoning":0,"cache":{"read":0,"write":0}}},{"type":"text","text":"child-only-transcript"}]}`)
+	raw := json.RawMessage(`{"id":"child-message","time":{"completed":1},"type":"assistant","content":[{"type":"text","text":"child-only-transcript"}],"cost":0.025,"tokens":{"input":12,"output":34,"reasoning":0,"cache":{"read":0,"write":0}}}`)
 	if err := store.SaveUsageMessage(ctx, c.ID, "child", "", "", raw); err != nil {
 		t.Fatal(err)
 	}
@@ -345,7 +345,7 @@ func TestSavedSubagentAPIWithoutRuntime(t *testing.T) {
 	if err := store.BindRuntime(ctx, c.ID, "container", "root"); err != nil {
 		t.Fatal(err)
 	}
-	raw := json.RawMessage(`{"info":{"id":"prompt","sessionID":"child","role":"user","time":{"created":1}},"parts":[{"type":"text","text":"Inspect code"}]}`)
+	raw := json.RawMessage(`{"id":"prompt","sessionID":"child","time":{"created":1},"type":"user","text":"Inspect code"}`)
 	if err := store.SaveSubagent(ctx, c.ID, storage.Subagent{ID: "child", ParentID: "root", Title: "Inspect code", Status: "idle", Collection: "complete"}, []json.RawMessage{raw}); err != nil {
 		t.Fatal(err)
 	}

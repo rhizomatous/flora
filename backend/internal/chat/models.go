@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/rhizomatous/flora/backend/internal/provisioning"
 	"github.com/rhizomatous/flora/backend/internal/storage"
 )
 
@@ -119,13 +120,17 @@ func (s *Service) modelsForProvider(ctx context.Context, credentials storage.Cre
 		}
 		if c.ContainerID != "" && c.Status != storage.Stopped {
 			endpoint, err := s.provisioner.Endpoint(lookup, c.ID)
+			if errors.Is(err, provisioning.ErrRuntimeVersion) {
+				fallback.Error = provisioning.ErrRuntimeVersion.Error()
+				return fallback
+			}
 			if err != nil {
 				return fallback
 			}
 			rt := newRuntime(endpoint)
 			defer rt.client.CloseIdleConnections()
 			var providers runtimeProviders
-			if rt.call(lookup, "GET", "/provider", nil, &providers) != nil {
+			if rt.call(lookup, "GET", "/model", nil, &providers) != nil {
 				return fallback
 			}
 			return providerOptions(providers, fallback)
@@ -145,6 +150,10 @@ func (s *Service) modelsForProvider(ctx context.Context, credentials storage.Cre
 		return cached
 	}
 	raw, err := s.provisioner.ModelMetadata(lookup, credentials, image)
+	if errors.Is(err, provisioning.ErrRuntimeVersion) {
+		fallback.Error = provisioning.ErrRuntimeVersion.Error()
+		return fallback
+	}
 	if err != nil {
 		return fallback
 	}
@@ -292,7 +301,7 @@ func (s *Service) validateExecution(ctx context.Context, selected storage.Execut
 
 func validateRuntimeExecution(ctx context.Context, rt *runtime, selected storage.Execution) error {
 	var providers runtimeProviders
-	if err := rt.call(ctx, "GET", "/provider", nil, &providers); err != nil {
+	if err := rt.call(ctx, "GET", "/model", nil, &providers); err != nil {
 		return err
 	}
 	unavailable := errors.New("selected model or reasoning effort is unavailable in this runtime")

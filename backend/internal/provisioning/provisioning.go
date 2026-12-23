@@ -193,7 +193,6 @@ type WorkspaceAccess interface {
 // password is per-container and is recovered from the container's own
 // configuration, so a Flora restart does not lose access.
 type Endpoint struct {
-	V2       bool
 	URL      string
 	Username string
 	Password string `json:"-"`
@@ -266,7 +265,7 @@ type Manager struct {
 	store  *storage.Store
 	cfg    Config
 	access WorkspaceAccess
-	health func(ctx context.Context, url, password string) bool
+	health func(ctx context.Context, url, password string) (bool, error)
 	// ownerOf reports the uid/gid owning a storage path. Tests override it;
 	// production stats the real directory.
 	ownerOf func(path string) (uid, gid int, err error)
@@ -347,6 +346,9 @@ func (m *Manager) start(ctx context.Context, chatID string, existingOnly bool) (
 	chat, err := m.store.Chat(ctx, chatID)
 	if err != nil {
 		return Endpoint{}, err
+	}
+	if strings.TrimPrefix(chat.HarnessVersion, "opencode/") != RuntimeVersion {
+		return Endpoint{}, ErrRuntimeVersion
 	}
 	if chat.ImagePending {
 		return Endpoint{}, errors.New("image selection is still pending")
@@ -710,9 +712,15 @@ func (m *Manager) awaitReady(ctx context.Context, chatID string, paths storage.P
 		if addr := info.LoopbackAddress(runtimePort); addr != "" {
 			password := info.EnvValue("OPENCODE_SERVER_PASSWORD")
 			url := "http://" + addr
-			v2 := info.EnvValue("FLORA_OPENCODE_VERSION") == "2.5.1"
-			if m.ready(ctx, url, password, v2) {
-				return Endpoint{V2: v2, URL: url, Username: "opencode", Password: password, ProviderKey: containerProviderKey(info), ContainerID: containerID}, nil
+			if info.EnvValue("FLORA_OPENCODE_VERSION") != RuntimeVersion {
+				return Endpoint{}, ErrRuntimeVersion
+			}
+			ready, err := m.health(ctx, url, password)
+			if err != nil {
+				return Endpoint{}, err
+			}
+			if ready {
+				return Endpoint{URL: url, Username: "opencode", Password: password, ProviderKey: containerProviderKey(info), ContainerID: containerID}, nil
 			}
 		}
 		select {
@@ -919,7 +927,10 @@ func (m *Manager) Endpoint(ctx context.Context, chatID string) (Endpoint, error)
 	if addr == "" {
 		return Endpoint{}, errors.New("container has no loopback runtime endpoint")
 	}
-	return Endpoint{V2: info.EnvValue("FLORA_OPENCODE_VERSION") == "2.5.1", URL: "http://" + addr, Username: "opencode", Password: info.EnvValue("OPENCODE_SERVER_PASSWORD"), ProviderKey: containerProviderKey(info), ContainerID: chat.ContainerID}, nil
+	if info.EnvValue("FLORA_OPENCODE_VERSION") != RuntimeVersion {
+		return Endpoint{}, ErrRuntimeVersion
+	}
+	return Endpoint{URL: "http://" + addr, Username: "opencode", Password: info.EnvValue("OPENCODE_SERVER_PASSWORD"), ProviderKey: containerProviderKey(info), ContainerID: chat.ContainerID}, nil
 }
 
 // ExecutionEndedError confirms that the saved container cannot still execute.
@@ -1028,41 +1039,36 @@ func (m *Manager) RunActivityEnforcement(ctx context.Context, interval time.Dura
 	}
 }
 
-// healthy requires an authenticated healthy response from the runtime. The
-// client rejects redirects so credentials are never forwarded elsewhere.
-func healthy(ctx context.Context, url, password string) bool {
-	return checkHealth(ctx, url+"/global/health", password, false)
-}
+const RuntimeVersion = "2.5.1"
 
-func (m *Manager) ready(ctx context.Context, url, password string, v2 bool) bool {
-	if !v2 {
-		return m.health(ctx, url, password)
-	}
-	return checkHealth(ctx, url+"/api/info", password, true)
-}
+var ErrRuntimeVersion = errors.New("Incompatible agent image. Flora requires OpenCode " + RuntimeVersion + ".")
 
-func checkHealth(ctx context.Context, url, password string, v2 bool) bool {
+// Connection failures are normal during setup. A different server protocol is permanent.
+func healthy(ctx context.Context, url, password string) (bool, error) {
 	client := &http.Client{
 		Timeout: 5 * time.Second,
 		CheckRedirect: func(*http.Request, []*http.Request) error {
 			return http.ErrUseLastResponse
 		},
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url+"/api/info", nil)
 	if err != nil {
-		return false
+		return false, nil
 	}
 	req.SetBasicAuth("opencode", password)
 	resp, err := client.Do(req)
 	if err != nil {
-		return false
+		return false, nil
 	}
 	defer resp.Body.Close()
-	var body struct {
-		Healthy bool `json:"healthy"`
-		Version string
+	var body struct{ Version string }
+	if resp.StatusCode >= 500 {
+		return false, nil
 	}
-	return resp.StatusCode == http.StatusOK && json.NewDecoder(resp.Body).Decode(&body) == nil && ((!v2 && body.Healthy) || (v2 && body.Version == "2.5.1"))
+	if resp.StatusCode != 200 || json.NewDecoder(resp.Body).Decode(&body) != nil || body.Version != RuntimeVersion {
+		return false, ErrRuntimeVersion
+	}
+	return true, nil
 }
 
 func newEventID() string {

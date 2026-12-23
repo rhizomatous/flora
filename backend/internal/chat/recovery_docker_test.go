@@ -133,7 +133,7 @@ func TestRecoveryDocker(t *testing.T) {
 	var health struct {
 		Version string `json:"version"`
 	}
-	err = rt.call(ctx, "GET", "/global/health", nil, &health)
+	err = rt.raw(ctx, "GET", "/api/info", nil, &health)
 	rt.client.CloseIdleConnections()
 	if err != nil || health.Version != "2.5.1" {
 		t.Fatalf("unexpected runtime version: %s, %v", health.Version, err)

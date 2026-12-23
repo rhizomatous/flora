@@ -149,7 +149,7 @@ func TestCheckoutUsesSavedAuthorAfterSettingsChange(t *testing.T) {
 	if err := s.SavePreferences(ctx, prefs); err != nil {
 		t.Fatal(err)
 	}
-	chat, err := s.CreateChat(ctx, original.ProjectID, "Author", original.ImageDigest, "1.2.27")
+	chat, err := s.CreateChat(ctx, original.ProjectID, "Author", original.ImageDigest, "2.5.1")
 	if err != nil {
 		t.Fatal(err)
 	}

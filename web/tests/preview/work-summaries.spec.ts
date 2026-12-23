@@ -78,11 +78,11 @@ test("live work grouping, disclosure state, and focus", async ({ page }) => {
     const read: Part = {
       id: "read",
       type: "tool",
-      tool: "read",
+      name: "read",
       state: {
         status: phase === 0 ? "running" : "error",
         title: "Read configuration",
-        input: { filePath: "/workspace/config.ts" },
+        input: { path: "/workspace/config.ts" },
         time: { start, ...(phase > 0 ? { end: start + 500 } : {}) },
         ...(phase > 0 ? { error: "File not found" } : {}),
       },
@@ -90,7 +90,7 @@ test("live work grouping, disclosure state, and focus", async ({ page }) => {
     const check: Part = {
       id: "check",
       type: "tool",
-      tool: "bash",
+      name: "shell",
       state: {
         status: phase < 2 ? "running" : "completed",
         title: "Run project checks",
@@ -236,18 +236,18 @@ test("empty reasoning, superseded todos, and container plumbing are filtered or 
             {
               id: "meta",
               type: "tool",
-              tool: "read",
+              name: "read",
               state: {
                 status: "completed",
                 title: "../home/flora/.flora-repositories.json",
-                input: { filePath: "/home/flora/.flora-repositories.json" },
+                input: { path: "/home/flora/.flora-repositories.json" },
                 time: { start: 4000, end: 4100 },
               },
             },
             {
               id: "todo0",
               type: "tool",
-              tool: "todowrite",
+              name: "todowrite",
               state: {
                 status: "completed",
                 input: { todos: [{ content: "Inspect", status: "in_progress" }] },
@@ -257,11 +257,11 @@ test("empty reasoning, superseded todos, and container plumbing are filtered or 
             {
               id: "read1",
               type: "tool",
-              tool: "read",
+              name: "read",
               state: {
                 status: "completed",
                 title: "css/tokens.css",
-                input: { filePath: "/workspace/css/tokens.css" },
+                input: { path: "/workspace/css/tokens.css" },
                 output: [
                   "<path>/workspace/css/tokens.css</path>",
                   "<type>file</type>",
@@ -278,7 +278,7 @@ test("empty reasoning, superseded todos, and container plumbing are filtered or 
             {
               id: "glob1",
               type: "tool",
-              tool: "glob",
+              name: "glob",
               state: {
                 status: "completed",
                 title: "app",
@@ -291,16 +291,16 @@ test("empty reasoning, superseded todos, and container plumbing are filtered or 
             {
               id: "task1",
               type: "tool",
-              tool: "task",
+              name: "subagent",
               state: {
                 status: "completed",
                 title: "Map website styling",
                 input: {
                   description: "Map website styling",
                   prompt: "Inspect styling tokens across /workspace.",
-                  subagent_type: "explore",
+                  agent: "explore",
                 },
-                metadata: { sessionId: "sub-1" },
+                metadata: { sessionID: "sub-1" },
                 output: [
                   "task_id: sub-1 (for resuming to continue this task if needed)",
                   "",
@@ -316,7 +316,7 @@ test("empty reasoning, superseded todos, and container plumbing are filtered or 
             {
               id: "patch1",
               type: "tool",
-              tool: "apply_patch",
+              name: "apply_patch",
               state: {
                 status: "completed",
                 title: "Success. Updated the following files:\nM css/tokens.css\nM app/layout.tsx",
@@ -364,18 +364,18 @@ test("empty reasoning, superseded todos, and container plumbing are filtered or 
             {
               id: "env1",
               type: "tool",
-              tool: "read",
+              name: "read",
               state: {
                 status: "completed",
                 title: "../home/flora/.bun",
-                input: { filePath: "/home/flora/.bun" },
+                input: { path: "/home/flora/.bun" },
                 time: { start: 4600, end: 4800 },
               },
             },
             {
               id: "env2",
               type: "tool",
-              tool: "bash",
+              name: "shell",
               state: {
                 status: "completed",
                 title: "Installs locked dependencies",
@@ -386,7 +386,7 @@ test("empty reasoning, superseded todos, and container plumbing are filtered or 
             {
               id: "chk1",
               type: "tool",
-              tool: "bash",
+              name: "shell",
               state: {
                 status: "completed",
                 title: "Runs linters",
@@ -397,7 +397,7 @@ test("empty reasoning, superseded todos, and container plumbing are filtered or 
             {
               id: "chk2",
               type: "tool",
-              tool: "bash",
+              name: "shell",
               state: {
                 status: "completed",
                 title: "Checks types",
@@ -408,18 +408,18 @@ test("empty reasoning, superseded todos, and container plumbing are filtered or 
             {
               id: "shot",
               type: "tool",
-              tool: "read",
+              name: "read",
               state: {
                 status: "completed",
                 title: "../tmp/preview.png",
-                input: { filePath: "/tmp/preview.png" },
+                input: { path: "/tmp/preview.png" },
                 time: { start: 6600, end: 7000 },
               },
             },
             {
               id: "todo1",
               type: "tool",
-              tool: "todowrite",
+              name: "todowrite",
               state: {
                 status: "completed",
                 input: { todos: [{ content: "Inspect", status: "completed" }] },

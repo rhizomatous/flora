@@ -3,11 +3,12 @@ package storage
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 	"testing"
 )
 
 func usageFixture(id, parent string, cost string, input int) json.RawMessage {
-	return json.RawMessage(fmt.Sprintf(`{"info":{"id":%q,"role":"assistant","parentID":%q,"providerID":"provider","modelID":"model","cost":999,"time":{"created":100,"completed":200}},"parts":[{"id":"step","type":"step-finish","cost":%s,"tokens":{"input":%d,"output":20,"reasoning":5,"cache":{"read":30,"write":40}}}]}`, id, parent, cost, input))
+	return json.RawMessage(fmt.Sprintf(`{"id":%q,"parentID":%q,"cost":%s,"time":{"created":100,"completed":200},"type":"assistant","model":{"providerID":"provider","id":"model"},"content":[],"tokens":{"input":%d,"output":20,"reasoning":5,"cache":{"read":30,"write":40}}}`, id, parent, cost, input))
 }
 
 func TestUsageReconciliationIsolationAndReopen(t *testing.T) {
@@ -53,7 +54,7 @@ func TestUsageReportedZeroAndInvalidCounters(t *testing.T) {
 	for _, test := range []struct {
 		cost  string
 		known bool
-	}{{"null", false}, {"0", true}, {"0.002", true}} {
+	}{{"null", false}, {`"invalid"`, false}, {"0", true}, {"0.002", true}} {
 		id := test.cost
 		must(t, s.SaveUsageMessage(ctx, c.ID, "root", "", "", usageFixture(id, "user", test.cost, 10)))
 		var cost any
@@ -62,11 +63,11 @@ func TestUsageReportedZeroAndInvalidCounters(t *testing.T) {
 			t.Fatalf("cost=%s saved=%v", test.cost, cost)
 		}
 	}
-	must(t, s.SaveUsageMessage(ctx, c.ID, "root", "", "", json.RawMessage(`{"info":{"id":"missing","role":"assistant","time":{"completed":1}},"parts":[{"type":"step-finish","id":"step","cost":0.1,"tokens":{"input":-1,"output":2.5}}]}`)))
+	must(t, s.SaveUsageMessage(ctx, c.ID, "root", "", "", json.RawMessage(`{"id":"missing","time":{"completed":1},"type":"assistant","content":[],"cost":0.1,"tokens":{"input":-1,"output":2.5}}`)))
 	must(t, s.SetUsageCapture(ctx, c.ID, UsageCapture{Complete: true, Revision: c.UpdatedAt}))
 	u, err := s.ChatUsage(ctx, c.ID)
 	must(t, err)
-	if u.Input != 30 || u.Output != 60 {
+	if u.Input != 40 || u.Output != 80 {
 		t.Fatalf("missing data was reported as known: %+v", u)
 	}
 }
@@ -145,14 +146,14 @@ func TestUsageBackgroundSnapshotCannotOverwriteNewerTranscript(t *testing.T) {
 func TestUnreportedUsageStaysUnknownAndMissingTokensDoNotEraseCost(t *testing.T) {
 	s := openTest(t, t.TempDir())
 	_, c := fixture(t, s)
-	must(t, s.SaveUsageMessage(ctx, c.ID, "root", "", "", json.RawMessage(`{"info":{"id":"running","role":"assistant"},"parts":[]}`)))
+	must(t, s.SaveUsageMessage(ctx, c.ID, "root", "", "", json.RawMessage(`{"id":"running","type":"assistant","content":[]}`)))
 	must(t, s.SetUsageCapture(ctx, c.ID, UsageCapture{Complete: true}))
 	u, err := s.ChatUsage(ctx, c.ID)
 	must(t, err)
 	if u.CostUSD != nil {
 		t.Fatal("unfinished response treated as a missing cost")
 	}
-	must(t, s.SaveUsageMessage(ctx, c.ID, "root", "", "", json.RawMessage(`{"info":{"id":"reported","role":"assistant","time":{"completed":1}},"parts":[{"type":"step-finish","id":"step","cost":0.01,"tokens":{"input":1}}]}`)))
+	must(t, s.SaveUsageMessage(ctx, c.ID, "root", "", "", json.RawMessage(`{"id":"reported","time":{"completed":1},"type":"assistant","content":[],"cost":0.01,"tokens":{"input":1}}`)))
 	u, err = s.ChatUsage(ctx, c.ID)
 	must(t, err)
 	if u.CostUSD == nil || *u.CostUSD != 0.01 {
@@ -168,6 +169,7 @@ func TestUsageMigrationRestoresReportedZero(t *testing.T) {
 	_, err := s.db.Exec(`DROP TABLE chat_environment_requests; DROP TABLE environment_variables; DROP TABLE compaction_choices; DROP INDEX chats_folder; ALTER TABLE chats DROP COLUMN folder_id; DROP TABLE chat_folders; ALTER TABLE usage_messages ADD COLUMN incomplete INTEGER NOT NULL DEFAULT 0;
  ALTER TABLE usage_messages ADD COLUMN pricing_known INTEGER NOT NULL DEFAULT 0;
  UPDATE usage_steps SET cost_nanos=NULL;
+ UPDATE usage_messages SET payload='{"info":{"id":"zero","role":"assistant"},"parts":[{"id":"zero","type":"step-finish","cost":0}]}';
  DROP INDEX usage_messages_created;
  DROP TABLE chat_read_state; ALTER TABLE chat_requests DROP COLUMN context_references; ALTER TABLE chat_requests DROP COLUMN branches; ALTER TABLE chats DROP COLUMN execution; ALTER TABLE chat_requests DROP COLUMN selection; DROP TABLE attachments; ALTER TABLE chat_requests DROP COLUMN attachments; ALTER TABLE chats DROP COLUMN pinned_at; ALTER TABLE chats DROP COLUMN archived; ALTER TABLE chats DROP COLUMN organization_revision; DROP TABLE subagent_messages; DROP TABLE subagents; DROP TABLE automation_runs; DROP TABLE automations; DROP TABLE context_limits;
  PRAGMA user_version=7;`)
@@ -178,5 +180,65 @@ func TestUsageMigrationRestoresReportedZero(t *testing.T) {
 	must(t, err)
 	if u.CostUSD == nil || *u.CostUSD != 0 || u.Input != 100 || u.Steps != 1 {
 		t.Fatalf("reported zero lost during migration: %+v", u)
+	}
+}
+
+func TestMigrateSavedRuntimeAndReconcileOnce(t *testing.T) {
+	root := t.TempDir()
+	s := openTest(t, root)
+	p, _ := fixture(t, s)
+	c, err := s.CreateChat(ctx, p.ID, "Retain", image, "2.5.1")
+	must(t, err)
+	must(t, s.BindRuntime(ctx, c.ID, "original", "root"))
+	raw := usageFixture("a", "u", "0.01", 100)
+	must(t, s.SaveRuntimeMessage(ctx, "capture", Message{Role: "assistant", ChatID: c.ID, RuntimeMessageID: "a", Payload: raw}))
+	old := `{"info":{"id":"a","role":"assistant","providerID":"provider","modelID":"model","tokens":{"total":120}},"parts":[{"id":"a_0","type":"tool","tool":"bash","callID":"call-1","state":{"status":"completed","time":{"start":10,"end":20},"output":"[REDACTED]"}},{"id":"a_1","type":"step-finish","cost":0.01}]}`
+	_, err = s.db.Exec("UPDATE messages SET payload=? WHERE chat_id=?", old, c.ID)
+	must(t, err)
+	_, err = s.db.Exec("UPDATE usage_messages SET payload=?", old)
+	must(t, err)
+	_, err = s.db.Exec("UPDATE usage_steps SET step_id='a_1'; PRAGMA user_version=39")
+	must(t, err)
+	must(t, s.Close())
+	s = openTest(t, root)
+	rows, err := s.Messages(ctx, c.ID)
+	must(t, err)
+	var m RuntimeMessage
+	must(t, json.Unmarshal(rows[0].Payload, &m))
+	if m.Type != "assistant" || len(m.Content) != 1 || m.Content[0].Name != "shell" || m.Content[0].ID != "call-1" || m.Content[0].Time.Completed != 20 || !strings.Contains(string(rows[0].Payload), "[REDACTED]") {
+		t.Fatal(string(rows[0].Payload))
+	}
+	contextUsage, err := s.ChatContext(ctx, c.ID)
+	must(t, err)
+	if contextUsage.Tokens == nil || *contextUsage.Tokens != 120 {
+		t.Fatal(contextUsage)
+	}
+	saved, err := s.Chat(ctx, c.ID)
+	must(t, err)
+	if saved.SessionID != "root" || saved.ContainerID != "original" {
+		t.Fatal("machine binding changed")
+	}
+	must(t, s.SaveUsageMessage(ctx, c.ID, "root", "", saved.UpdatedAt, raw))
+	must(t, s.Close())
+	s = openTest(t, root)
+	u, err := s.ChatUsage(ctx, c.ID)
+	must(t, err)
+	if u.Steps != 1 || u.Input != 100 || u.CostUSD == nil || *u.CostUSD != 0.01 {
+		t.Fatal(u)
+	}
+}
+
+func TestConvertSavedChildAndCompaction(t *testing.T) {
+	for _, tc := range []struct{ payload, kind, text string }{
+		{`{"info":{"id":"q","role":"user"},"parts":[{"type":"text","text":"Review "},{"type":"text","text":"this"}]}`, "user", "Review this"},
+		{`{"info":{"id":"a","role":"assistant","summary":true,"compactionStatus":"completed"},"parts":[{"type":"text","text":"Remember this"}]}`, "compaction", "Remember this"},
+	} {
+		raw, err := convertSavedMessage(tc.payload)
+		must(t, err)
+		var m RuntimeMessage
+		must(t, json.Unmarshal([]byte(raw), &m))
+		if m.Type != tc.kind || m.Text+m.Summary != tc.text || m.Type == "compaction" && m.Status != "completed" {
+			t.Fatal(raw)
+		}
 	}
 }

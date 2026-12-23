@@ -74,7 +74,6 @@ export const feedSchema = z.object({
 export const toolDisplayInputSchema = z
   .object({
     description: z.string().optional().catch(undefined),
-    filePath: z.string().optional().catch(undefined),
     path: z.string().optional().catch(undefined),
     command: z.string().optional().catch(undefined),
     pattern: z.string().optional().catch(undefined),
@@ -90,7 +89,7 @@ export const partSchema = z.looseObject({
   id: z.string().optional(),
   type: z.string(),
   text: z.string().optional(),
-  tool: z.string().optional(),
+  name: z.string().optional(),
   filename: z.string().optional(),
   mime: z.string().optional(),
   url: z.string().optional(),
@@ -107,18 +106,46 @@ export const partSchema = z.looseObject({
     .optional(),
 });
 export type Part = z.infer<typeof partSchema>;
-const messageInfoSchema = z.object({
-  error: z.unknown().optional(),
-  // Older runtimes also use summary for unrelated metadata on user messages.
-  summary: z.unknown().optional(),
-  compactionStatus: z.string().optional(),
+// Tool output is a list of content blocks. Only text blocks contribute to
+// the transcript preview. Preserve native IDs and the original metadata.
+const blockSchema = z.looseObject({ text: z.string().optional() });
+const runtimeStateSchema = z.looseObject({
+  status: z.string(),
+  content: z.array(blockSchema).optional(),
+  error: z.object({ message: z.string() }).optional(),
 });
-const payloadSchema = z.object({
-  command: z.object({ name: z.string(), arguments: z.string(), messageID: z.string() }).optional(),
-  references: z.array(messageReferenceSchema).optional(),
-  parts: z.array(partSchema).default([]),
-  info: messageInfoSchema.optional(),
-});
+const runtimePartSchema = z
+  .looseObject({
+    type: z.string(),
+    time: z.object({ created: z.number(), completed: z.number().optional() }).optional(),
+    state: runtimeStateSchema.optional(),
+  })
+  .transform(({ time, state, ...part }): unknown => {
+    const duration = time && { start: time.created, end: time.completed };
+    return {
+      ...part,
+      time: duration,
+      state: state && {
+        ...state,
+        status: state.status === "streaming" ? "pending" : state.status,
+        time: duration,
+        output: state.content?.map((block) => block.text ?? "").join(""),
+        error: state.error?.message,
+      },
+    };
+  })
+  .pipe(partSchema);
+const payloadSchema = z
+  .object({
+    command: z.object({ name: z.string(), arguments: z.string() }).optional(),
+    references: z.array(messageReferenceSchema).optional(),
+    type: z.string().optional(),
+    status: z.string().optional(),
+    error: z.unknown().optional(),
+    content: z.array(runtimePartSchema).optional(),
+    parts: z.array(partSchema).default([]),
+  })
+  .transform(({ content, parts, ...payload }) => ({ ...payload, parts: content ?? parts }));
 export const messageSchema = z.object({
   RequestID: z.string().optional(),
   ID: z.string(),

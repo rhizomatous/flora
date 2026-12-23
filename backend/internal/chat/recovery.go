@@ -103,12 +103,10 @@ func (s *Service) reconcileChat(ctx context.Context, chatID string) error {
 		err = endpointErr
 		if err == nil {
 			rt := newRuntime(e)
-			var health struct {
-				Healthy bool `json:"healthy"`
-			}
-			err = rt.call(check, "GET", "/global/health", nil, &health)
-			if err == nil && !health.Healthy {
-				err = errors.New("runtime unhealthy")
+			var health struct{ Version string }
+			err = rt.raw(check, "GET", "/api/info", nil, &health)
+			if err == nil && health.Version != provisioning.RuntimeVersion {
+				err = provisioning.ErrRuntimeVersion
 			}
 			rt.client.CloseIdleConnections()
 		}
@@ -272,14 +270,11 @@ func (s *Service) observeRecovery(ctx context.Context, c storage.Chat) {
 				done := streamDone
 				go func() {
 					done <- rt.stream(streamCtx, c.SessionID, ready, func(kind string, raw json.RawMessage) error {
-						if endpoint.V2 && kind == "session.renamed" {
+						if kind == "session.renamed" {
 							s.captureTitle(streamCtx, c.ID, c.ActiveMessageID, raw, secrets)
 							return nil
 						}
-						if kind == "message.part.delta" {
-							return nil
-						}
-						if kind == "session.error" {
+						if kind == "session.execution.failed" {
 							runtimeFailure.Store(true)
 						}
 						if err := s.Store.AppendActivity(streamCtx, c.ID, rand.Text(), "runtime."+kind, redaction.JSON(raw, secrets...)); err != nil {
@@ -292,11 +287,9 @@ func (s *Service) observeRecovery(ctx context.Context, c storage.Chat) {
 			var completed bool
 			var failure bool
 			failure, err = s.captureHistory(check, rt, c, secrets, c.ActiveMessageID, &runtimeID, &completed, known, seen)
-			var statuses map[string]struct {
-				Type string `json:"type"`
-			}
+			var active map[string]json.RawMessage
 			if err == nil {
-				err = rt.call(check, "GET", "/session/status", nil, &statuses)
+				active, err = rt.activeSessions(check)
 			}
 			if err == nil {
 				version := activity.questionVersion()
@@ -308,12 +301,8 @@ func (s *Service) observeRecovery(ctx context.Context, c storage.Chat) {
 					if err == nil && waiting {
 						s.recoveryStatus(ctx, c, storage.Waiting, "Flora needs your answer")
 					}
-					status := statuses[c.SessionID].Type
-					if rt.endpoint.V2 && len(statuses) > 0 {
-						// A background subagent can outlive its parent.
-						status = "busy"
-					}
-					if err == nil && !waiting && (status == "" || status == "idle") && completed && runtimeID != "" {
+					// A background subagent can outlive its parent.
+					if err == nil && !waiting && len(active) == 0 && completed && runtimeID != "" {
 						target, reason := storage.Idle, "Reconnected and recovered the saved terminal response; ready for new input. Transient activity may be missing."
 						if failure || runtimeFailure.Load() {
 							target, reason = storage.Failed, "The recovered response reports a provider or agent failure. Inspect saved activity before sending new input."
@@ -332,11 +321,8 @@ func (s *Service) observeRecovery(ctx context.Context, c storage.Chat) {
 					}
 					if err == nil && !waiting {
 						reason, target := uncertainRecovery, storage.Waiting
-						if status == "busy" || status == "retry" {
+						if len(active) > 0 {
 							target, reason = storage.Working, "Reconnected to existing execution; no message was resent"
-							if status == "retry" {
-								target, reason = storage.Waiting, "Waiting for the model provider to retry"
-							}
 						}
 						s.recoveryStatus(ctx, c, target, reason)
 					}

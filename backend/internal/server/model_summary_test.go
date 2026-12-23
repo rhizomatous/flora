@@ -19,7 +19,7 @@ func TestSaveChatModelAPI(t *testing.T) {
 	store, service, authentication, token, project, cleanup := chatAPI(t)
 	defer cleanup()
 	ctx := context.Background()
-	c, err := store.CreateChat(ctx, project.ID, "Current model", "flora@sha256:"+strings.Repeat("a", 64), "1.2.27")
+	c, err := store.CreateChat(ctx, project.ID, "Current model", "flora@sha256:"+strings.Repeat("a", 64), "2.5.1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,18 +82,18 @@ func TestReportedModelAPIsWithoutRuntime(t *testing.T) {
 	if err = store.BindRuntime(ctx, c.ID, "stopped-container", "main"); err != nil {
 		t.Fatal(err)
 	}
-	raw := json.RawMessage(`{"info":{"id":"response","role":"assistant","providerID":"reported-provider","modelID":"reported-model","time":{"created":1,"completed":2}},"parts":[]}`)
+	raw := json.RawMessage(`{"id":"response","time":{"created":1,"completed":2},"type":"assistant","model":{"providerID":"reported-provider","id":"reported-model"},"content":[]}`)
 	if err = store.SaveUsageMessage(ctx, c.ID, "main", "", "", raw); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.SaveSubagent(ctx, c.ID, storage.Subagent{ID: "child", ParentID: "main", Title: "Inspect code"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	task := json.RawMessage(`{"info":{"id":"task","role":"assistant"},"parts":[{"type":"tool","tool":"task","state":{"metadata":{"sessionId":"child"},"time":{"start":1000,"end":4000}}}]}`)
+	task := json.RawMessage(`{"id":"task","type":"assistant","content":[{"type":"tool","name":"subagent","state":{"metadata":{"sessionID":"child"}},"time":{"created":1000,"completed":4000}}]}`)
 	if err := store.SaveUsageMessage(ctx, c.ID, "main", "", "", task); err != nil {
 		t.Fatal(err)
 	}
-	reply := json.RawMessage(`{"info":{"id":"reply","role":"assistant","providerID":"other","modelID":"child-model","time":{"created":1001,"completed":3999}}}`)
+	reply := json.RawMessage(`{"id":"reply","time":{"created":1001,"completed":3999},"type":"assistant","model":{"providerID":"other","id":"child-model"},"content":[]}`)
 	if err := store.SaveUsageMessage(ctx, c.ID, "child", "", "", reply); err != nil {
 		t.Fatal(err)
 	}

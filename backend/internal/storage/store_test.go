@@ -100,7 +100,7 @@ func TestDurableRecordsAndImmutableSnapshot(t *testing.T) {
 	wantError(t, s.RecordStartingCommit(ctx, c.ID, "unknown", sha), ErrInvalid)
 	accepted, err := s.AcceptMessage(ctx, c.ID, "request-1", "Please fix this ✿")
 	must(t, err)
-	runtime := Message{ChatID: c.ID, RuntimeMessageID: "runtime-message-1", Role: "assistant", Text: "Done", Provider: "anthropic", Model: "claude-sonnet-4-6", Payload: json.RawMessage(`{"info":{"cost":0.0123},"parts":[{"type":"tool","output":"full output"},{"id":"step-1","type":"step-finish","cost":0.0123,"tokens":{"input":123,"output":45,"reasoning":6,"cache":{"read":78,"write":9}}}]}`)}
+	runtime := Message{ChatID: c.ID, RuntimeMessageID: "runtime-message-1", Role: "assistant", Text: "Done", Provider: "anthropic", Model: "claude-sonnet-4-6", Payload: json.RawMessage(`{"cost":0.0123,"content":[{"type":"tool","output":"full output"}],"tokens":{"input":123,"output":45,"reasoning":6,"cache":{"read":78,"write":9}}}`)}
 	must(t, s.SaveRuntimeMessage(ctx, "runtime-event-1", runtime))
 	must(t, s.AppendActivity(ctx, c.ID, "question-1", "question", json.RawMessage(`{"request_id":"question-local-only"}`)))
 	must(t, s.Transition(ctx, c.ID, accepted.Message.ID, Waiting, "Runtime requested input"))

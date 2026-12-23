@@ -272,7 +272,7 @@ func (f *fakeEngine) ContainerInspect(_ context.Context, idOrName string) (docke
 	} else {
 		info.State.Status = "exited"
 	}
-	info.Config.Env = c.env
+	info.Config.Env = append(c.env, "FLORA_OPENCODE_VERSION=2.5.1")
 	info.Config.Labels = c.labels
 	info.HostConfig.Binds = c.binds
 	info.HostConfig.NetworkMode = c.networkID
@@ -336,7 +336,7 @@ func TestFailedCheckoutStopsBeforeReadinessAndRetries(t *testing.T) {
 		return nil
 	}}
 	m.access = a
-	m.health = func(context.Context, string, string) bool { checks++; return true }
+	m.health = func(context.Context, string, string) (bool, error) { checks++; return true, nil }
 	if _, err := m.Start(context.Background(), chat.ID); err == nil {
 		t.Fatal("checkout failure allowed startup")
 	}
@@ -377,7 +377,7 @@ func newTestManager(t *testing.T, engine *fakeEngine, cfg Config, checkout Works
 		cfg.ImageRef = testDigest
 	}
 	if cfg.HarnessVersion == "" {
-		cfg.HarnessVersion = "1.2.27"
+		cfg.HarnessVersion = "2.5.1"
 	}
 	if cfg.NetworkID == "" && cfg.BrokerGateway == "" {
 		cfg.NetworkID, cfg.BrokerGateway = strings.Repeat("a", 64), "172.29.80.1"
@@ -386,7 +386,7 @@ func newTestManager(t *testing.T, engine *fakeEngine, cfg Config, checkout Works
 	if err != nil {
 		t.Fatal(err)
 	}
-	m.health = func(context.Context, string, string) bool { return true }
+	m.health = func(context.Context, string, string) (bool, error) { return true, nil }
 	return m, store
 }
 
@@ -407,7 +407,7 @@ func newChat(t *testing.T, store *storage.Store, environment ...storage.Environm
 			t.Fatal(err)
 		}
 	}
-	chat, err := store.CreateChat(context.Background(), project.ID, "demo chat", testDigest, "1.2.27")
+	chat, err := store.CreateChat(context.Background(), project.ID, "demo chat", testDigest, "2.5.1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -424,18 +424,18 @@ func TestConfigDefaultsAndValidation(t *testing.T) {
 	}
 	defer store.Close()
 	for name, cfg := range map[string]Config{
-		"unpinned identity":        {ImageRef: "flora/agent:latest", ImageDigest: "flora/agent:latest", HarnessVersion: "1.2.27"},
-		"digest without reference": {ImageRef: "flora/agent:latest", ImageDigest: testDigest, HarnessVersion: "1.2.27"},
-		"tag without image ID":     {ImageRef: "flora/agent:dev", HarnessVersion: "1.2.27"},
-		"tag with bad image ID":    {ImageRef: "flora/agent:dev", ImageID: "not-a-sha", HarnessVersion: "1.2.27"},
-		"identity mismatch":        {ImageRef: testDigest, ImageDigest: "flora/agent@sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", HarnessVersion: "1.2.27"},
+		"unpinned identity":        {ImageRef: "flora/agent:latest", ImageDigest: "flora/agent:latest", HarnessVersion: "2.5.1"},
+		"digest without reference": {ImageRef: "flora/agent:latest", ImageDigest: testDigest, HarnessVersion: "2.5.1"},
+		"tag without image ID":     {ImageRef: "flora/agent:dev", HarnessVersion: "2.5.1"},
+		"tag with bad image ID":    {ImageRef: "flora/agent:dev", ImageID: "not-a-sha", HarnessVersion: "2.5.1"},
+		"identity mismatch":        {ImageRef: testDigest, ImageDigest: "flora/agent@sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", HarnessVersion: "2.5.1"},
 	} {
 		cfg.NetworkID, cfg.BrokerGateway = strings.Repeat("a", 64), "172.29.80.1"
 		if _, err := New(newFakeEngine(), store, cfg, nil); err == nil {
 			t.Errorf("%s: config must be rejected", name)
 		}
 	}
-	m, err := New(newFakeEngine(), store, Config{NetworkID: strings.Repeat("a", 64), BrokerGateway: "172.29.80.1", ImageRef: testDigest, HarnessVersion: "1.2.27"}, nil)
+	m, err := New(newFakeEngine(), store, Config{NetworkID: strings.Repeat("a", 64), BrokerGateway: "172.29.80.1", ImageRef: testDigest, HarnessVersion: "2.5.1"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -449,7 +449,7 @@ func TestConfigDefaultsAndValidation(t *testing.T) {
 		t.Fatalf("resource defaults not applied: %+v", m.cfg)
 	}
 	digest, harness := m.Identity()
-	if digest != testDigest || harness != "1.2.27" {
+	if digest != testDigest || harness != "2.5.1" {
 		t.Fatalf("identity: %q %q", digest, harness)
 	}
 }
@@ -955,7 +955,7 @@ func TestStaleSetupSuccessIsNotSetupFailure(t *testing.T) {
 func TestReadinessIsBounded(t *testing.T) {
 	engine := newFakeEngine()
 	m, store := newTestManager(t, engine, Config{ReadyTimeout: 300 * time.Millisecond}, nil)
-	m.health = func(context.Context, string, string) bool { return false }
+	m.health = func(context.Context, string, string) (bool, error) { return false, nil }
 	chat := newChat(t, store)
 	start := time.Now()
 	_, err := m.Start(context.Background(), chat.ID)
@@ -1130,5 +1130,24 @@ func TestOwnershipErrorsDoNotExposeInternalIdentities(t *testing.T) {
 				t.Fatalf("expected an ownership error without internal IDs, got %v", err)
 			}
 		})
+	}
+}
+
+func TestIncompatibleChatCannotStartOrWake(t *testing.T) {
+	engine := newFakeEngine()
+	manager, store := newTestManager(t, engine, Config{}, nil)
+	project := newChat(t, store).ProjectID
+	old, err := store.CreateChat(t.Context(), project, "Archive", testDigest, "1.2.27")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = manager.Start(t.Context(), old.ID); !errors.Is(err, ErrRuntimeVersion) {
+		t.Fatal(err)
+	}
+	if _, err = manager.Wake(t.Context(), old.ID); !errors.Is(err, ErrRuntimeVersion) {
+		t.Fatal(err)
+	}
+	if len(engine.containers) > 0 {
+		t.Fatal("incompatible machine was created")
 	}
 }

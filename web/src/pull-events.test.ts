@@ -21,7 +21,7 @@ test("each PR gets one event card for its creation announcement", () => {
       message("user", "user", `Please inspect ${pull.url}`),
       {
         ...message("summary", "assistant", `Opened ${pull.url}`),
-        Payload: { parts: [], info: { summary: true } },
+        Payload: { parts: [], type: "compaction" },
       },
       message("opened", "assistant", `Opened [PR #7](${pull.url}).`),
       message("updated", "assistant", `Updated ${pull.url}/files.`),

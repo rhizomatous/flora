@@ -67,7 +67,7 @@ func TestAttachmentCapabilityPreflightAndRuntimeDelivery(t *testing.T) {
 	if err := s.checkAttachments(ctx, project.ID, []string{screen.ID, pdf.ID, document.ID}); err != nil {
 		t.Fatal(err)
 	}
-	c, err := s.Store.CreateChat(ctx, project.ID, "Attachments", testImage, "1.2.27")
+	c, err := s.Store.CreateChat(ctx, project.ID, "Attachments", testImage, "2.5.1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +76,7 @@ func TestAttachmentCapabilityPreflightAndRuntimeDelivery(t *testing.T) {
 		t.Fatal(err)
 	}
 	runtime := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprint(w, `{"all":[{"id":"anthropic","models":{"model":{"capabilities":{"input":{"image":true,"pdf":true}}}}}]}`)
+		fmt.Fprint(w, fixtureModels)
 	}))
 	defer runtime.Close()
 	credentials, _ := s.Store.Credentials(ctx)
@@ -94,7 +94,9 @@ func TestAttachmentCapabilityPreflightAndRuntimeDelivery(t *testing.T) {
 	if err != nil || !duplicate.Duplicate {
 		t.Fatalf("accepted retry failed: %v", err)
 	}
-	unsupported := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, `{"all":[]}`) }))
+	unsupported := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"data":[{"providerID":"anthropic","type":"chat","id":"other","enabled":true}]}`)
+	}))
 	defer unsupported.Close()
 	if _, err := s.runtimeParts(ctx, newRuntime(provisioning.Endpoint{URL: unsupported.URL}), accepted.Message, credentials); err == nil {
 		t.Fatal("delivered binary to unsupported runtime")

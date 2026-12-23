@@ -27,15 +27,14 @@ func (m *Manager) disposeMCPs(ctx context.Context, chatID string, info docker.Co
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	if info.EnvValue("FLORA_OPENCODE_VERSION") == "2.5.1" {
-		for _, server := range servers {
-			if server.Enabled {
-				disconnect(ctx, address, info, "/api/experimental/mcp/"+url.PathEscape(server.Name)+"/disconnect")
-			}
-		}
+	if info.EnvValue("FLORA_OPENCODE_VERSION") != RuntimeVersion {
 		return
 	}
-	disconnect(ctx, address, info, "/instance/dispose")
+	for _, server := range servers {
+		if server.Enabled {
+			disconnect(ctx, address, info, "/api/experimental/mcp/"+url.PathEscape(server.Name)+"/disconnect")
+		}
+	}
 }
 
 func disconnect(ctx context.Context, address string, info docker.ContainerInfo, path string) {

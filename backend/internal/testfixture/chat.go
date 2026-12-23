@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -34,7 +35,7 @@ type Provisioner struct {
 }
 
 func (*Provisioner) Identity() (string, string) {
-	return "flora@sha256:" + strings.Repeat("a", 64), "1.2.27"
+	return "flora@sha256:" + strings.Repeat("a", 64), "2.5.1"
 }
 func (p *Provisioner) Start(ctx context.Context, id string) (provisioning.Endpoint, error) {
 	if err := p.store.BindRuntime(ctx, id, "browser-container", ""); err != nil {
@@ -106,7 +107,8 @@ func New(ctx context.Context, directory string, interactive bool, compaction ...
 	}
 	var mu sync.Mutex
 	history := []json.RawMessage{}
-	var reserved *int64
+	var model struct{ ID string }
+	const form = `{"id":"que_browser","sessionID":"ses_browser","metadata":{"kind":"question"},"fields":[{"type":"string","key":"q0","description":"Continue workspace inspection?","title":"Continue","options":[{"label":"Yes","description":"Continue"}],"custom":false}]}`
 	turn := 0
 	pending := false
 	answer := make(chan struct{})
@@ -119,58 +121,81 @@ func New(ctx context.Context, directory string, interactive bool, compaction ...
 		}
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
-		case "/command":
-			fmt.Fprint(w, `[{"name":"review","description":"Review changes","source":"command"},{"name":"init","description":"Create or update AGENTS.md","source":"command"},{"name":"audit","description":"Custom runtime command","source":"command"}]`)
-		case "/provider":
-			metadata := `{"connected":["anthropic"],"all":[{"id":"anthropic","models":{"model":{"name":"Installation default","limit":{"context":200000,"output":64000},"variants":{},"capabilities":{"toolcall":true,"input":{"image":true,"pdf":true}}},"claude-sonnet-4-6":{"name":"Claude Sonnet 4.6","cost":{"input":3,"output":15},"variants":{"low":{},"medium":{},"high":{},"max":{}},"capabilities":{"toolcall":true,"input":{"image":true,"pdf":true}}},"claude-haiku-4-5":{"name":"Claude Haiku 4.5","cost":{"input":1,"output":5},"capabilities":{"toolcall":true,"input":{"image":true,"pdf":true}}}}}]}`
+		case "/api/command":
+			fmt.Fprint(w, `{"data":[{"name":"review","description":"Review changes","source":"command"},{"name":"init","description":"Create or update AGENTS.md","source":"command"},{"name":"audit","description":"Custom runtime command","source":"command"}]}`)
+		case "/api/model":
+			type obj = map[string]any
+			models := []obj{}
+			for _, item := range []struct {
+				id, name               string
+				input, context, output int
+				costIn, costOut        float64
+			}{
+				{"model", "Installation default", 0, 200000, 64000, 0, 0}, {"claude-sonnet-4-6", "Claude Sonnet 4.6", 0, 0, 0, 3, 15}, {"claude-haiku-4-5", "Claude Haiku 4.5", 0, 0, 0, 1, 5}, {"compaction-fixture", "Compaction fixture", 90000, 100000, 8000, 0, 0}} {
+				if item.id == "compaction-fixture" && (len(compaction) == 0 || !compaction[0]) {
+					continue
+				}
+				m := obj{"id": item.id, "name": item.name, "enabled": true, "type": "chat", "providerID": "anthropic", "capabilities": obj{"tools": true, "input": []string{"image", "pdf"}}, "limit": obj{"context": item.context, "input": item.input, "output": item.output}}
+				if item.costIn > 0 {
+					m["cost"] = []obj{{"input": item.costIn, "output": item.costOut}}
+				}
+				if item.id == "claude-sonnet-4-6" {
+					m["variants"] = []obj{{"id": "low"}, {"id": "medium"}, {"id": "high"}, {"id": "max"}}
+				}
+				models = append(models, m)
+			}
+			json.NewEncoder(w).Encode(obj{"data": models})
+		case "/api/config":
+			docs := []json.RawMessage{json.RawMessage(`{"info":{"model":{"providerID":"anthropic","model":"model"}}}`)}
 			if len(compaction) > 0 && compaction[0] {
-				metadata = strings.Replace(metadata, `"models":{`, `"models":{"compaction-fixture":{"name":"Compaction fixture","limit":{"context":100000,"input":90000,"output":8000},"variants":{},"capabilities":{"toolcall":true,"input":{}}},`, 1)
+				chats, _ := store.Chats(r.Context())
+				for _, c := range chats {
+					if c.SessionID != "ses_browser" {
+						continue
+					}
+					paths, _ := store.Paths(r.Context(), c.ID)
+					if raw, err := os.ReadFile(filepath.Join(paths.RuntimeState, storage.MCPRuntimeFile)); err == nil {
+						docs = append(docs, json.RawMessage(fmt.Sprintf(`{"info":%s}`, raw)))
+					}
+				}
 			}
-			fmt.Fprint(w, metadata)
-		case "/config":
-			mu.Lock()
-			defer mu.Unlock()
-			json.NewEncoder(w).Encode(map[string]any{"model": "anthropic/model", "compaction": map[string]any{"reserved": reserved}})
-		case "/global/config":
-			var in struct {
-				Compaction struct {
-					Reserved int64 `json:"reserved"`
-				} `json:"compaction"`
-			}
-			if r.Method != "PATCH" || json.NewDecoder(r.Body).Decode(&in) != nil {
-				w.WriteHeader(400)
+			json.NewEncoder(w).Encode(docs)
+		case "/api/session":
+			if r.Method == "GET" {
+				fmt.Fprint(w, `{"data":[]}`)
 				return
 			}
+			fmt.Fprint(w, `{"data":{"id":"ses_browser"}}`)
+		case "/api/session/ses_browser/model":
 			mu.Lock()
-			reserved = &in.Compaction.Reserved
-			mu.Unlock()
-			fmt.Fprint(w, `{}`)
-		case "/session":
-			fmt.Fprint(w, `{"id":"ses_browser"}`)
-		case "/session/status":
-			fmt.Fprint(w, `{}`)
-		case "/instance/dispose":
-			fmt.Fprint(w, `true`)
-		case "/session/ses_browser/abort":
+			defer mu.Unlock()
+			if json.NewDecoder(r.Body).Decode(&struct{ Model any }{&model}) != nil {
+				w.WriteHeader(400)
+			}
+		case "/api/session/active":
+			fmt.Fprint(w, `{"data":{}}`)
+		case "/api/experimental/session/ses_browser/wait", "/api/location/reload":
+			w.WriteHeader(204)
+		case "/api/session/ses_browser/interrupt":
 			mu.Lock()
 			pending = false
 			mu.Unlock()
 			fmt.Fprint(w, `true`)
-		case "/question":
+		case "/api/form":
 			mu.Lock()
 			defer mu.Unlock()
 			if pending {
-				fmt.Fprint(w, `[{"id":"que_browser","sessionID":"ses_browser","questions":[{"question":"Continue workspace inspection?","header":"Continue","options":[{"label":"Yes","description":"Continue"}],"custom":false}]}]`)
+				fmt.Fprint(w, `{"data":[`+form+`]}`)
 			} else {
-				fmt.Fprint(w, `[]`)
+				fmt.Fprint(w, `{"data":[]}`)
 			}
-		case "/question/que_browser/reply":
+		case "/api/session/ses_browser/form/que_browser/reply":
 			mu.Lock()
 			pending = false
 			mu.Unlock()
 			close(answer)
 			fmt.Fprint(w, `true`)
-		case "/event":
+		case "/api/event":
 			w.Header().Set("Content-Type", "text/event-stream")
 			fmt.Fprint(w, ": connected\n\n")
 			w.(http.Flusher).Flush()
@@ -183,66 +208,44 @@ func New(ctx context.Context, directory string, interactive bool, compaction ...
 					w.(http.Flusher).Flush()
 				}
 			}
-		case "/session/ses_browser/message", "/session/ses_browser/command":
-			if r.Method == "GET" {
-				mu.Lock()
-				defer mu.Unlock()
-				json.NewEncoder(w).Encode(history)
-				return
-			}
+		case "/api/session/ses_browser/message":
+			mu.Lock()
+			defer mu.Unlock()
+			json.NewEncoder(w).Encode(map[string]any{"data": history})
+		case "/api/session/ses_browser/prompt", "/api/session/ses_browser/command":
 			var input struct {
-				Model     json.RawMessage `json:"model"`
-				Command   string          `json:"command"`
-				Arguments string          `json:"arguments"`
-				MessageID string          `json:"messageID"`
-				Variant   string          `json:"variant"`
-				Parts     []struct {
-					Type     string `json:"type"`
-					Text     string `json:"text"`
-					Filename string `json:"filename,omitempty"`
-					MIME     string `json:"mime,omitempty"`
-					URL      string `json:"url,omitempty"`
-				} `json:"parts"`
+				Name, Text string
+				Files      []struct{ Name, URI string }
 			}
 			if json.NewDecoder(r.Body).Decode(&input) != nil {
 				w.WriteHeader(400)
 				return
 			}
-			var model struct {
-				ID string `json:"modelID"`
+			if input.Name != "" {
+				input.Text = "Runtime expanded " + input.Name + ": " + input.Text
 			}
-			_ = json.Unmarshal(input.Model, &model)
-			if input.Command != "" {
-				var selected string
-				_ = json.Unmarshal(input.Model, &selected)
-				_, model.ID, _ = strings.Cut(selected, "/")
-				input.Parts = append(input.Parts, struct {
-					Type     string `json:"type"`
-					Text     string `json:"text"`
-					Filename string `json:"filename,omitempty"`
-					MIME     string `json:"mime,omitempty"`
-					URL      string `json:"url,omitempty"`
-				}{Type: "text", Text: "Runtime expanded " + input.Command + ": " + input.Arguments})
+			files := []map[string]string{}
+			for _, f := range input.Files {
+				mime, data, _ := strings.Cut(strings.TrimPrefix(f.URI, "data:"), ";base64,")
+				files = append(files, map[string]string{"name": f.Name, "mime": mime, "data": data})
 			}
 			mu.Lock()
 			turn++
 			n := turn
-			if input.MessageID == "" {
-				input.MessageID = fmt.Sprintf("user_%d", n)
-			}
-			user, _ := json.Marshal(map[string]any{"info": map[string]string{"id": input.MessageID, "role": "user"}, "parts": input.Parts})
+			selected := model.ID
+			user, _ := json.Marshal(map[string]any{"id": fmt.Sprintf("user_%d", n), "type": "user", "text": input.Text, "files": files})
 			history = append(history, user)
 			ask := interactive && n == 1
 			if ask {
 				pending = true
 			}
 			mu.Unlock()
-			if strings.Contains(input.Arguments, "control work") || strings.Contains(input.Parts[0].Text, "control work") {
+			if strings.Contains(input.Text, "control work") {
 				<-r.Context().Done()
 				return
 			}
 			if ask {
-				events <- `{"type":"question.asked","properties":{"id":"que_browser","sessionID":"ses_browser"}}`
+				events <- `{"type":"form.created","data":{"form":` + form + `}}`
 				select {
 				case <-r.Context().Done():
 					return
@@ -254,7 +257,7 @@ func New(ctx context.Context, directory string, interactive bool, compaction ...
 				return
 			case <-time.After(750 * time.Millisecond):
 			}
-			response := json.RawMessage(fmt.Sprintf(`{"info":{"id":"assistant_%d","parentID":%q,"role":"assistant","providerID":"anthropic","modelID":%q},"parts":[{"type":"text","text":"Saved response %d"},{"type":"tool","tool":"bash","state":{"status":"completed","input":{"command":"pwd"},"output":"/workspace\nprovider-test-secret"}}]}`, n, input.MessageID, model.ID, n))
+			response := json.RawMessage(fmt.Sprintf(`{"id":"assistant_%d","type":"assistant","model":{"providerID":"anthropic","id":%q},"time":{"completed":1},"finish":"stop","content":[{"type":"text","text":"Saved response %d"},{"type":"tool","name":"shell","state":{"status":"completed","input":{"command":"pwd"},"content":[{"type":"text","text":"/workspace\nprovider-test-secret"}]}}]}`, n, selected, n))
 			mu.Lock()
 			history = append(history, response)
 			mu.Unlock()
@@ -277,7 +280,7 @@ func (p *Provisioner) ModelMetadata(ctx context.Context, c storage.Credentials, 
 		return json.RawMessage(`{"connected":["google"],"default":{"google":"gemini-2.5-pro"},"all":[{"id":"google","models":{"gemini-2.5-pro":{"name":"Gemini 2.5 Pro","limit":{"context":1048576,"output":65536},"cost":{"input":1.25,"output":10},"capabilities":{"toolcall":true,"input":{"image":true,"pdf":true}}}}}]}`), nil
 	}
 
-	req, err := http.NewRequestWithContext(ctx, "GET", p.url+"/provider", nil)
+	req, err := http.NewRequestWithContext(ctx, "GET", p.url+"/api/model", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -288,11 +291,14 @@ func (p *Provisioner) ModelMetadata(ctx context.Context, c storage.Credentials, 
 	}
 	defer response.Body.Close()
 	raw, err := io.ReadAll(response.Body)
-	return json.RawMessage(raw), err
+	if err != nil {
+		return nil, err
+	}
+	return provisioning.MetadataV2("/api/model", "anthropic", raw)
 }
 
 func (p *Provisioner) CommandMetadata(ctx context.Context, _ storage.Credentials, _ string) (json.RawMessage, error) {
-	req, err := http.NewRequestWithContext(ctx, "GET", p.url+"/command", nil)
+	req, err := http.NewRequestWithContext(ctx, "GET", p.url+"/api/command", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -303,7 +309,10 @@ func (p *Provisioner) CommandMetadata(ctx context.Context, _ storage.Credentials
 	}
 	defer response.Body.Close()
 	raw, err := io.ReadAll(response.Body)
-	return json.RawMessage(raw), err
+	if err != nil {
+		return nil, err
+	}
+	return provisioning.MetadataV2("/api/command", "anthropic", raw)
 }
 
 // Bootstrap exercises ownership exchange before creating a fixture account.

@@ -13,12 +13,13 @@ func addAttentionNotifications(ctx context.Context, tx *sql.Tx, chatID, kind str
 		ID string `json:"id"`
 	}
 	var event struct {
-		Properties request   `json:"properties"`
-		Questions  []request `json:"questions"`
+		Data       struct{ Form request } `json:"data"`
+		Properties request                `json:"properties"`
+		Questions  []request              `json:"questions"`
 	}
 	category := "question"
 	switch kind {
-	case "runtime.question.asked", "question.snapshot":
+	case "runtime.form.created", "question.snapshot":
 	case "runtime.permission.asked":
 		category = "approval"
 	default:
@@ -28,7 +29,9 @@ func addAttentionNotifications(ctx context.Context, tx *sql.Tx, chatID, kind str
 		return nil
 	}
 	requests := event.Questions
-	if kind != "question.snapshot" {
+	if kind == "runtime.form.created" {
+		requests = []request{event.Data.Form}
+	} else if kind != "question.snapshot" {
 		requests = []request{event.Properties}
 	}
 	for _, request := range requests {

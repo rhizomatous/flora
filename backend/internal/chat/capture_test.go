@@ -15,8 +15,8 @@ func TestCapturePreservesUsageAcrossUpdatesAndTerminalOutcomes(t *testing.T) {
 		name, errorJSON string
 	}{
 		{"completed", "null"},
-		{"failed", `{"name":"APIError","data":{"message":"request failed"}}`},
-		{"interrupted", `{"name":"MessageAbortedError","data":{"message":"aborted"}}`},
+		{"failed", `{"type":"provider.error","message":"request failed"}`},
+		{"interrupted", `{"type":"aborted","message":"aborted"}`},
 	} {
 		t.Run(outcome.name, func(t *testing.T) {
 			f := newFixture(t)
@@ -24,11 +24,10 @@ func TestCapturePreservesUsageAcrossUpdatesAndTerminalOutcomes(t *testing.T) {
 			c, accepted := savedRecoveryTurn(t, s, project)
 			rt := newRuntime(provisioning.Endpoint{URL: f.server.URL, Username: "opencode", Password: "runtime_SECRET"})
 			ctx := context.Background()
-			user := json.RawMessage(`{"info":{"id":"user-1","role":"user"},"parts":[{"type":"text","text":"original input"}]}`)
-			step := `{"id":"step-1","type":"step-finish","cost":0.0123,"tokens":{"input":123,"output":45,"reasoning":6,"cache":{"read":78,"write":9}}}`
+			user := json.RawMessage(`{"id":"user-1","type":"user","text":"original input"}`)
 			snapshots := []json.RawMessage{
-				json.RawMessage(`{"info":{"id":"assistant-1","role":"assistant","parentID":"user-1","providerID":"fixture","modelID":"model","cost":0.0123},"parts":[` + step + `]}`),
-				json.RawMessage(fmt.Sprintf(`{"info":{"id":"assistant-1","role":"assistant","parentID":"user-1","providerID":"fixture","modelID":"model","cost":0.0456,"finish":"stop","time":{"completed":1},"error":%s},"parts":[%s,{"id":"step-2","type":"step-finish","cost":0.0333,"tokens":{"input":456,"output":78,"reasoning":9,"cache":{"read":12,"write":34}}}]}`, outcome.errorJSON, step)),
+				json.RawMessage(`{"id":"assistant-1","sessionID":"ses_one","parentID":"user-1","type":"assistant","model":{"providerID":"fixture","id":"model"},"cost":0.0123,"tokens":{"input":123}}`),
+				json.RawMessage(fmt.Sprintf(`{"id":"assistant-1","sessionID":"ses_one","parentID":"user-1","type":"assistant","model":{"providerID":"fixture","id":"model"},"cost":0.0456,"finish":"stop","time":{"completed":1},"error":%s,"tokens":{"input":456,"output":78,"reasoning":9,"cache":{"read":12,"write":34}}}`, outcome.errorJSON)),
 			}
 			known, seen := map[string]bool{}, map[string][32]byte{}
 			runtimeID, savedID := "", ""

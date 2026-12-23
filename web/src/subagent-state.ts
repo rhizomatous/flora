@@ -52,9 +52,9 @@ export function subagentSession(part: Part): string | undefined {
     metadata === null ||
     metadata === undefined ||
     typeof metadata !== "object" ||
-    !("sessionId" in metadata)
+    !("sessionID" in metadata)
   ) {
     return;
   }
-  return typeof metadata.sessionId === "string" ? metadata.sessionId : undefined;
+  return typeof metadata.sessionID === "string" ? metadata.sessionID : undefined;
 }

@@ -13,8 +13,8 @@ func TestSubagentsPersistSeparateScopedHistory(t *testing.T) {
 	must(t, s.BindRuntime(ctx, c.ID, "container", "root"))
 	child := Subagent{ID: "child", ParentID: "root", Title: "Inspect code", Status: "working", Collection: "complete"}
 	history := []json.RawMessage{
-		json.RawMessage(`{"info":{"id":"u","sessionID":"child","role":"user","time":{"created":1}},"parts":[{"type":"text","text":"Inspect code"}]}`),
-		json.RawMessage(`{"info":{"id":"a","sessionID":"child","role":"assistant","time":{"created":2}},"parts":[{"type":"text","text":"Result"}]}`),
+		json.RawMessage(`{"id":"u","sessionID":"child","time":{"created":1},"type":"user","text":"Inspect code"}`),
+		json.RawMessage(`{"id":"a","sessionID":"child","time":{"created":2},"type":"assistant","content":[{"type":"text","text":"Result"}]}`),
 	}
 	must(t, s.SaveSubagent(ctx, c.ID, child, history))
 	must(t, s.SaveSubagent(ctx, c.ID, child, history))
@@ -38,14 +38,14 @@ func TestSubagentsPersistSeparateScopedHistory(t *testing.T) {
 		t.Fatal("accepted foreign parent", err)
 	}
 	invalid := append([]json.RawMessage{}, history...)
-	invalid[1] = json.RawMessage(`{"info":{"id":"bad","sessionID":"foreign","role":"assistant"}}`)
+	invalid[1] = json.RawMessage(`{"id":"bad","sessionID":"foreign","type":"assistant","content":[]}`)
 	if err := s.SaveSubagent(ctx, c.ID, child, invalid); !errors.Is(err, ErrInvalid) {
 		t.Fatal("accepted foreign message", err)
 	}
-	must(t, s.CaptureSubagentEvent(ctx, c.ID, "foreign", "session.error", json.RawMessage(`{}`)))
+	must(t, s.CaptureSubagentEvent(ctx, c.ID, "foreign", "session.execution.failed", json.RawMessage(`{}`)))
 	before, err := s.Chat(ctx, c.ID)
 	must(t, err)
-	must(t, s.CaptureSubagentEvent(ctx, c.ID, "child", "session.error", json.RawMessage(`{}`)))
+	must(t, s.CaptureSubagentEvent(ctx, c.ID, "child", "session.execution.failed", json.RawMessage(`{}`)))
 	after, err := s.Chat(ctx, c.ID)
 	must(t, err)
 	if before.Status != after.Status || before.ActiveMessageID != after.ActiveMessageID {

@@ -69,7 +69,7 @@ test("commands support keyboard selection, cancellation, IME, literal slashes an
   expect(response.status()).toBe(202);
   const body = await response.json();
   expect(body.Message.Payload.command).toMatchObject({ name: "review", arguments: expect.stringMatching(/^@[A-Z]+-\d+ main$/u) });
-  expect(body.Message.Payload.command.messageID).toMatch(/^msg_/u);
+  expect(body.Message.Payload.command.messageID).toBeUndefined();
   expect(body.Message.Payload.runtimeText).toBeUndefined();
   await expect(page.getByLabel("Sent command")).toHaveText("Command /review");
   await expect(page.getByLabel("Sent context")).toContainText("Explore workspace files");

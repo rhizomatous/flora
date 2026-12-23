@@ -267,6 +267,33 @@ while everything is stopped. Never run original and restored copies together.
 Restore can revive old sessions or capabilities, so replace compromised upstream
 keys and keep browser access restricted until recovery is checked.
 
+## OpenCode transition
+
+Flora requires OpenCode 2.5.1. Before retiring any machine, use a private
+backup made as described above. Check the saved image versions and unfinished
+work on the backup with this read-only query.
+
+```sh
+sqlite3 -readonly /path/to/backup/flora.db "
+SELECT id, harness_version, image_digest, container_id, session_id, status,
+       active_message_id
+FROM chats
+WHERE harness_version NOT IN ('2.5.1', 'opencode/2.5.1')
+   OR active_message_id IS NOT NULL;"
+```
+
+Resolve unfinished work on the original installation. Keep unpushed commits,
+uncommitted and untracked files, artifacts and any needed machine-local files
+before removing a machine. Check automations that reuse those chats. Start a
+new chat for work that needs to continue from an incompatible machine.
+Changing a saved image digest cannot transfer an OpenCode session.
+
+On first open Flora converts saved transcripts, subagent messages and usage
+snapshots in one database transaction. The original activity log, workspace,
+runtime files and machine bindings stay in place. Check saved tools, usage
+totals and files against the backup before retiring anything. For rollback,
+restore the complete matching backup with the original binary.
+
 ## Credential storage and recovery
 
 Flora encrypts recoverable GitHub and model-provider credentials and MCP secret headers with AES-256-GCM,
@@ -384,6 +411,5 @@ has a 1 to 30 second timeout. Configure at most 16 servers and 16 headers per se
 
 Connections belong to the chat runtime. Before stopping a machine, Flora asks
 OpenCode 2.5.1 to disconnect each enabled server. Restart loads the latest settings.
-Older machines running OpenCode 1.2.27 close HTTP streams on disposal without
-explicitly terminating remote sessions. Servers should expire abandoned sessions. Flora's temporary
+Servers should expire abandoned sessions. Flora's temporary
 connection checks send session termination requests on completion.

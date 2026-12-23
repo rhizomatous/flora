@@ -87,9 +87,8 @@ func (s *Service) quiesce(ctx context.Context, chatID string) error {
 	}
 }
 
-// Interrupt cancels local delivery, then asks OpenCode to abort the persisted
-// session. The pinned abort endpoint reports idle before tools finish, so saved
-// terminal parts and a container-side process check must also confirm teardown.
+// Interrupt cancels local delivery and interrupts all active sessions.
+// OpenCode can finish before tool processes exit, so verify teardown in the machine.
 func (s *Service) Interrupt(ctx context.Context, chatID string) error {
 	return s.control(ctx, chatID, false, false)
 }

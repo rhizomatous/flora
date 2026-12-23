@@ -22,9 +22,9 @@ import (
 // Run with both images present to check a stopped chat across a change of
 // installation defaults. No data or runtime session is copied between images.
 func TestSavedImageUpgradeDocker(t *testing.T) {
-	old, image := os.Getenv("FLORA_CHAT_V1_IMAGE"), os.Getenv("FLORA_CHAT_TEST_IMAGE")
+	old, image := os.Getenv("FLORA_CHAT_PREVIOUS_IMAGE"), os.Getenv("FLORA_CHAT_TEST_IMAGE")
 	if old == "" || image == "" {
-		t.Skip("set FLORA_CHAT_V1_IMAGE and FLORA_CHAT_TEST_IMAGE to the two local Flora images")
+		t.Skip("set FLORA_CHAT_PREVIOUS_IMAGE and FLORA_CHAT_TEST_IMAGE to the two local Flora images")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	t.Cleanup(cancel)
@@ -97,7 +97,7 @@ func TestSavedImageUpgradeDocker(t *testing.T) {
 	}
 	url := fmt.Sprintf("http://%s:%d/v1", host, listener.Addr().(*net.TCPAddr).Port)
 	dir := t.TempDir()
-	open := func(ref, version string) *Service {
+	open := func(ref string) *Service {
 		st, err := storage.Open(ctx, dir)
 		if err != nil {
 			t.Fatal(err)
@@ -106,13 +106,13 @@ func TestSavedImageUpgradeDocker(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		manager, err := provisioning.New(providerEngine{engine, url}, st, provisioning.Config{NetworkID: network.ID, BrokerGateway: network.Gateways[0], ImageRef: ref, ImageID: img.ID, ImageDigest: provisioning.LocalImageDigest(img.ID), HarnessVersion: version}, localCheckout{engine, st})
+		manager, err := provisioning.New(providerEngine{engine, url}, st, provisioning.Config{NetworkID: network.ID, BrokerGateway: network.Gateways[0], ImageRef: ref, ImageID: img.ID, ImageDigest: provisioning.LocalImageDigest(img.ID), HarnessVersion: provisioning.RuntimeVersion}, localCheckout{engine, st})
 		if err != nil {
 			t.Fatal(err)
 		}
 		return New(ctx, st, manager)
 	}
-	original := open(old, "1.2.27")
+	original := open(old)
 	if err := original.Store.SaveCredentials(ctx, storage.Credentials{Provider: "anthropic", Model: "claude-sonnet-4-6", ProviderKey: "offline-test-key", GitHubToken: "github_pat_offline"}); err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +135,7 @@ func TestSavedImageUpgradeDocker(t *testing.T) {
 	if err := original.Store.Close(); err != nil {
 		t.Fatal(err)
 	}
-	upgraded := open(image, "2.5.1")
+	upgraded := open(image)
 	defer upgraded.Store.Close()
 	if got := upgraded.Models(ctx, first.ID); got.Error != "" {
 		t.Fatal(got.Error)
@@ -147,7 +147,7 @@ func TestSavedImageUpgradeDocker(t *testing.T) {
 		t.Fatal(err)
 	}
 	second := waitStatus(t, upgraded, first.ID, storage.Idle)
-	if !retained.Load() || second.ImageDigest != first.ImageDigest || second.HarnessVersion != "1.2.27" || second.SessionID != first.SessionID || second.ContainerID != first.ContainerID {
+	if !retained.Load() || second.ImageDigest != first.ImageDigest || second.HarnessVersion != "2.5.1" || second.SessionID != first.SessionID || second.ContainerID != first.ContainerID {
 		t.Fatal("lost original context or changed saved machine")
 	}
 	fresh := create(upgraded, "fresh", "")

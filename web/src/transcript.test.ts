@@ -9,13 +9,13 @@ function message(id: string, parts: Part[], role = "assistant"): Message {
   return { ID: id, Role: role, Text: "", Provider: "", Model: "", Payload: { parts } };
 }
 function tool(id: string, [start, end]: [number, number], status = "completed"): Part {
-  return { id, type: "tool", tool: "bash", state: { status, time: { start, end } } };
+  return { id, type: "tool", name: "shell", state: { status, time: { start, end } } };
 }
 const user = message("user", [{ type: "text", text: "Please fix it" }], "user");
 
 test("compaction separates work groups without becoming a reply or a step", () => {
   const checkpoint = message("checkpoint", [{ type: "text", text: "" }]);
-  checkpoint.Payload.info = { summary: true, compactionStatus: "running" };
+  checkpoint.Payload = { ...checkpoint.Payload, type: "compaction", status: "running" };
   const before = message("before", [tool("read", [1, 2])]);
   const messages = [user, before, checkpoint];
   assert.deepEqual(buildTranscript(messages, "working").at(-1), {
@@ -29,9 +29,9 @@ test("compaction separates work groups without becoming a reply or a step", () =
   }
   assert.equal(buildTranscript([...messages, user], "working").length, 3);
 
-  checkpoint.Payload.info.compactionStatus = "completed";
+  checkpoint.Payload.status = "completed";
   checkpoint.Text = "Earlier work";
-  checkpoint.Payload.parts = [{ type: "text", text: checkpoint.Text }, { type: "step-finish" }];
+  checkpoint.Payload.parts = [{ type: "text", text: checkpoint.Text }];
   const after = message("after", [tool("check", [3, 4])]);
   const rows = buildTranscript([...messages, after], "working");
   assert.deepEqual(
@@ -52,7 +52,7 @@ test("compaction separates work groups without becoming a reply or a step", () =
 
 test("saved summaries without status never imply success or running work", () => {
   const checkpoint = message("checkpoint", []);
-  checkpoint.Payload.info = { summary: true };
+  checkpoint.Payload = { ...checkpoint.Payload, type: "compaction" };
   assert.deepEqual(buildTranscript([checkpoint], "working"), []);
   checkpoint.Text = "Keep this";
   assert.deepEqual(buildTranscript([checkpoint], "idle"), [
@@ -62,9 +62,10 @@ test("saved summaries without status never imply success or running work", () =>
 
 test("compaction errors keep the usual message error display", () => {
   const checkpoint = message("checkpoint", [{ type: "text", text: "" }]);
-  checkpoint.Payload.info = {
-    summary: true,
-    compactionStatus: "failed",
+  checkpoint.Payload = {
+    ...checkpoint.Payload,
+    type: "compaction",
+    status: "failed",
     error: { name: "compaction.failed" },
   };
   const rows = buildTranscript([checkpoint], "failed");
@@ -76,7 +77,7 @@ test("only the latest saved todo list stays visible across work groups and user 
   const first: Part = {
     id: "todos",
     type: "tool",
-    tool: "todowrite",
+    name: "todowrite",
     state: {
       status: "completed",
       input: { todos: [{ content: "Inspect", status: "pending" }] },
@@ -120,11 +121,11 @@ test("empty reasoning and internal container reads are hidden while preserving d
         {
           id: "meta",
           type: "tool",
-          tool: "read",
+          name: "read",
           state: {
             status: "completed",
             title: "../home/flora/.flora-repositories.json",
-            input: { filePath: "/home/flora/.flora-repositories.json" },
+            input: { path: "/home/flora/.flora-repositories.json" },
             time: { start: 4000, end: 4200 },
           },
         },
@@ -164,11 +165,9 @@ test("work spans runtime messages and ignores empty text and runtime bookkeeping
       message("snapshot", [{ type: "snapshot", snapshot: "before" }]),
       message("a", [tool("read", [0, 500], "error")]),
       message("b", [
-        { type: "step-start" },
         { type: "text", text: "  " },
         tool("check", [500, 2500]),
         { type: "patch", hash: "after", files: ["/workspace/config.ts"] },
-        { type: "step-finish" },
       ]),
       message("c", [{ type: "text", text: "Finished." }]),
       message("patch", [{ type: "patch", hash: "final", files: ["/workspace/config.ts"] }]),
@@ -252,14 +251,14 @@ test("failures are emphasized only when the current turn has an explicit failed 
 
 test("message-level errors stay visible and preserve their order", () => {
   const failed = message("a", [tool("one", [0, 1000])]);
-  failed.Payload.info = { error: { message: "Provider disconnected" } };
+  failed.Payload.error = { message: "Provider disconnected" };
   const rows = buildTranscript([user, failed, message("b", [tool("two", [1000, 2000])])], "failed");
   assert.deepEqual(
     rows.map((row) => row.kind),
     ["message", "work", "message", "work"],
   );
   assert.ok(rows[2]?.kind === "message");
-  assert.deepEqual(rows[2].message.Payload.info?.error, { message: "Provider disconnected" });
+  assert.deepEqual(rows[2].message.Payload.error, { message: "Provider disconnected" });
 });
 
 test("timing uses elapsed wall time for parallel work and refuses incomplete or invalid timing", () => {

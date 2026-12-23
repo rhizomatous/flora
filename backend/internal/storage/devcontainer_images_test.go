@@ -16,7 +16,7 @@ func TestUnusedImagesProtectArchivedChatsAndGroupTags(t *testing.T) {
 	}
 	_, err := s.db.Exec(`UPDATE devcontainer_images SET last_used=CASE tag WHEN 'old' THEN 1 WHEN 'middle' THEN 2 ELSE 3 END`)
 	must(t, err)
-	c, err := s.CreateChatRequestWithImage(ctx, project.ID, "Pinned", ChatImage{Digest: image, HarnessVersion: "1.2.27", Prepare: true, Discover: true}, "req", "hello", nil, nil, nil, nil)
+	c, err := s.CreateChatRequestWithImage(ctx, project.ID, "Pinned", ChatImage{Digest: image, HarnessVersion: "2.5.1", Prepare: true, Discover: true}, "req", "hello", nil, nil, nil, nil)
 	must(t, err)
 	a, err := s.AcceptMessage(ctx, c.ID, "req", "hello")
 	must(t, err)
