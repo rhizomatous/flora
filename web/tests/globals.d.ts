@@ -7,6 +7,4 @@ interface Window {
   audioDenied: boolean;
   /** Number of tones started through the fake AudioContext in settings.spec.ts. */
   tones: number;
-  /** Focus observed by projects.spec.ts when a repository row is inserted. */
-  repositoryFocusAtInsert: Promise<{ insertedFocused: boolean; branchRetained: boolean }>;
 }

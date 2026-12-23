@@ -279,7 +279,14 @@ function App() {
   const settingsPage = path === "settings" || path.startsWith("settings/");
   const usagePage = path === "usage";
   const automationEditor = path.startsWith("automations/");
-  const managesScrolling = mcpPage || pullsPage || chatsPage || automationsPage || conversation;
+  const managesScrolling =
+    path === "projects" ||
+    path === "projects/new" ||
+    mcpPage ||
+    pullsPage ||
+    chatsPage ||
+    automationsPage ||
+    conversation;
   let contentLayout = "mx-auto w-full max-w-3xl px-4 py-5 sm:px-6 sm:py-7";
   if (modelsPage || connectionsPage) contentLayout = "";
   else if (automationEditor) contentLayout = "px-4 py-4 sm:px-8";

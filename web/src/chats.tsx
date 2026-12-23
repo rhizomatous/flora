@@ -706,7 +706,7 @@ export function Chats({
                       <Text tone="muted">
                         Choose a GitHub repository so Flora can start working.
                       </Text>
-                      <ButtonLink href="#projects/new">Connect a project</ButtonLink>
+                      <ButtonLink href="#projects/new">New project</ButtonLink>
                     </div>
                   )}
                   {isNew && projects !== undefined && projects.length > 0 && (

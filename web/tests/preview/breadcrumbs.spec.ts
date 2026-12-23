@@ -15,7 +15,6 @@ for (const width of [1440, 390]) {
       ["automations/new", "Automations", "automations"],
       ["automations/accessibility", "Automations", "automations"],
       ["projects/preview", "Projects", "projects"],
-      ["projects/new", "Projects", "projects"],
       ["chats?view=archived", "Chats", "chats"],
       [`chats/${chat}`, "Fieldnotes API", "projects/fieldnotes"],
     ] as const) {

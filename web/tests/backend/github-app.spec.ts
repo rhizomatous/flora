@@ -122,17 +122,16 @@ test("Connections and GitHub details support keyboard navigation, search and nar
   await expect(page.getByRole("heading",{name:"Repositories",exact:true})).toHaveCount(0);
   stateOverride="";
   await page.getByRole("button",{name:"Refresh GitHub connection",exact:true}).click();
-  await page.getByRole("link",{name:"Connect project",exact:true}).click();
-  const select=page.getByRole("combobox",{name:"Choose a repository",exact:true});
-  await expect(select).toBeVisible();await select.fill("a-long-repository");await page.getByRole("option",{name:`${account}/a-long-repository-name-for-testing`,exact:true}).click();
-  await expect(page.getByRole("textbox",{name:"GitHub repository",exact:true})).toHaveValue(`https://github.com/${account}/a-long-repository-name-for-testing`);
-  await expect(page.locator('[data-slot="combobox-content"]')).toHaveCount(0);
+  await page.getByRole("link",{name:"New project",exact:true}).click();
+  const select=page.getByRole("combobox",{name:"Search repositories"});
+  await expect(select).toBeFocused();
+  await select.fill("a-long-repository");
+  await page.getByRole("option",{name:`${account}/a-long-repository-name-for-testing`,exact:true}).click();
+  await expect(page.getByRole("button",{name:`Remove ${account}/a-long-repository-name-for-testing`})).toBeVisible();
   await assertFitsPhone(page);
-  await page.getByRole("button",{name:"Change repository",exact:true}).click();
-  await expect(page.getByRole("option",{name:`${account}/a-long-repository-name-for-testing`,exact:true})).toBeVisible();
-  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("button",{name:"Change repository",exact:true})).toBeFocused();assert.deepEqual(errors,[]);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  assert.deepEqual(errors,[]);
 });
 
 test("Media uploads confirm an existing private repo, support cancellation, and preserve state on failure", async ({page},testInfo)=>{
