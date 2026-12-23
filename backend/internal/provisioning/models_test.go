@@ -44,16 +44,16 @@ func (e *metadataEngine) ContainerRemove(ctx context.Context, id string, force b
 func TestMetadataContainerIsolationAndCleanup(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		user, password, ok := r.BasicAuth()
-		if !ok || user != "opencode" || password == "" || (r.URL.Path != "/provider" && r.URL.Path != "/command") || r.Method != "GET" {
+		if !ok || user != "opencode" || password == "" || (r.URL.Path != "/api/model" && r.URL.Path != "/api/command") || r.Method != "GET" {
 			t.Error("unexpected metadata request")
 			w.WriteHeader(400)
 			return
 		}
-		if r.URL.Path == "/command" {
-			w.Write([]byte(`[]`))
+		if r.URL.Path == "/api/command" {
+			w.Write([]byte(`{"data":[]}`))
 			return
 		}
-		w.Write([]byte(`{"all":[],"connected":[]}`))
+		w.Write([]byte(`{"data":[{"providerID":"anthropic","enabled":true,"type":"chat","id":"model"}]}`))
 	}))
 	defer server.Close()
 	_, port, _ := net.SplitHostPort(server.Listener.Addr().String())
@@ -68,7 +68,7 @@ func TestMetadataContainerIsolationAndCleanup(t *testing.T) {
 				var cancel context.CancelFunc
 				ctx, cancel = context.WithTimeout(ctx, 10*time.Millisecond)
 				defer cancel()
-				m.health = func(context.Context, string, string) bool { return false }
+				m.health = func(context.Context, string, string) (bool, error) { return false, nil }
 			}
 			digest, wantID := testDigest, testImageID
 			if mode == "success" || mode == "commands" {
@@ -120,6 +120,24 @@ func TestMetadataContainerIsolationAndCleanup(t *testing.T) {
 			chats, err := store.Chats(context.Background())
 			if err != nil || len(chats) != 0 {
 				t.Fatal("discovery created a chat")
+			}
+		})
+	}
+}
+
+func TestRejectIncompatibleRuntimeWithoutFallback(t *testing.T) {
+	for _, response := range []string{`{"healthy":true}`, `{"version":"1.2.27"}`, `{"version":"2.5.2"}`, "<html>"} {
+		t.Run(response, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				user, password, ok := r.BasicAuth()
+				if r.URL.Path != "/api/info" || !ok || user != "opencode" || password != "fixture" {
+					t.Error("unexpected health request", r.URL.Path)
+				}
+				w.Write([]byte(response))
+			}))
+			defer server.Close()
+			if ready, err := healthy(t.Context(), server.URL, "fixture"); ready || !errors.Is(err, ErrRuntimeVersion) {
+				t.Fatal(ready, err)
 			}
 		})
 	}

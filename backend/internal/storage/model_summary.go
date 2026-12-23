@@ -54,33 +54,16 @@ func (s *Store) ChatPreviewUsage(ctx context.Context, chatID string, agents []Su
 		if !main && (child == nil || child.Model != nil && !parents[session]) {
 			continue
 		}
-		var payload struct {
-			Info struct {
-				Time struct {
-					Completed int64 `json:"completed"`
-				} `json:"time"`
-			} `json:"info"`
-			Parts []struct {
-				Type  string `json:"type"`
-				Tool  string `json:"tool"`
-				State struct {
-					Metadata struct {
-						SessionID string `json:"sessionId"`
-					}
-					Time struct{ Start, End int64 }
-				} `json:"state"`
-			} `json:"parts"`
-		}
+		var payload RuntimeMessage
 		if json.Unmarshal(raw, &payload) != nil {
 			continue
 		}
-		reported := payload.Info.Time.Completed > 0
-		for _, part := range payload.Parts {
-			reported = reported || part.Type == "step-finish"
-			if part.Type == "tool" && part.Tool == "task" {
+		reported := payload.Time.Completed > 0 || len(payload.Tokens) > 0 && string(payload.Tokens) != "null"
+		for _, part := range payload.Content {
+			if part.Type == "tool" && part.Name == "subagent" {
 				target := children[part.State.Metadata.SessionID]
 				if target != nil && target.parentID == session {
-					target.recordTask(part.State.Time.Start, part.State.Time.End)
+					target.recordTask(part.Time.Created, part.Time.Completed)
 				}
 			}
 		}

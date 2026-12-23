@@ -147,7 +147,7 @@ export function ConversationMessage({
   pullEvents?: { pull: Pull; opened: boolean }[] | undefined;
 }) {
   const parts = m.Payload.parts.filter(isVisiblePart);
-  const failure = m.Payload.info?.error ?? null;
+  const failure = m.Payload.error ?? null;
   const [copyStatus, setCopyStatus] = useState("Copy");
   const copyText =
     parts
@@ -638,7 +638,7 @@ function ToolError({ error }: { error: string }) {
 function ToolDetails({ part }: { part: Part }) {
   const error = part.state?.error ?? "";
 
-  if (part.tool === "apply_patch" || part.tool === "edit") {
+  if (part.name === "apply_patch" || part.name === "edit") {
     const { files, sections } = extractPatchView(part);
     if (files.length > 0 || sections.length > 0) {
       return (
@@ -748,7 +748,7 @@ function ToolDetails({ part }: { part: Part }) {
       search.pattern,
       search.path === undefined ? undefined : `in ${search.path}`,
     ].filter((item): item is string => item !== undefined);
-    const headerLabel = headerParts.join(" ") || (part.tool ?? "Search");
+    const headerLabel = headerParts.join(" ") || (part.name ?? "Search");
     return (
       <>
         <CodeBlock size="sm">
@@ -794,7 +794,7 @@ function ToolDetails({ part }: { part: Part }) {
   }
 
   const command =
-    part.tool === "bash" ? toolDisplayInputSchema.parse(part.state?.input).command : undefined;
+    part.name === "shell" ? toolDisplayInputSchema.parse(part.state?.input).command : undefined;
   const output = part.state?.output ?? "";
   return (
     <>
@@ -814,45 +814,45 @@ function ToolDetails({ part }: { part: Part }) {
 }
 
 function ToolStepIcon({ part }: { part: Part }) {
-  if (part.tool === "bash") {
+  if (part.name === "shell") {
     return (
       <TraceIcon>
         <TerminalIcon />
       </TraceIcon>
     );
   }
-  if (part.tool === "read") {
+  if (part.name === "read") {
     return <TraceIcon>{isDirectoryRead(part) ? <FolderIcon /> : <FilesIcon />}</TraceIcon>;
   }
-  if (part.tool === "glob" || part.tool === "list") {
+  if (part.name === "glob" || part.name === "list") {
     return (
       <TraceIcon>
         <FolderIcon />
       </TraceIcon>
     );
   }
-  if (part.tool === "grep") {
+  if (part.name === "grep") {
     return (
       <TraceIcon>
         <SearchIcon />
       </TraceIcon>
     );
   }
-  if (part.tool === "apply_patch" || part.tool === "edit" || part.tool === "write") {
+  if (part.name === "apply_patch" || part.name === "edit" || part.name === "write") {
     return (
       <TraceIcon>
         <PencilIcon />
       </TraceIcon>
     );
   }
-  if (part.tool === "webfetch") {
+  if (part.name === "webfetch") {
     return (
       <TraceIcon>
         <GlobeIcon />
       </TraceIcon>
     );
   }
-  if (part.tool === "task") {
+  if (part.name === "subagent") {
     return (
       <TraceIcon>
         <TreeStructureIcon />
@@ -885,7 +885,7 @@ function WorkGroupIcon({ kind, steps }: { kind: WorkGroupKind; steps: readonly W
     );
   }
   const allFileReads = steps.every(
-    (step) => step.part.tool === "read" && !isDirectoryRead(step.part),
+    (step) => step.part.name === "read" && !isDirectoryRead(step.part),
   );
   if (allFileReads) {
     return (
@@ -895,7 +895,7 @@ function WorkGroupIcon({ kind, steps }: { kind: WorkGroupKind; steps: readonly W
     );
   }
   const allLists = steps.every(
-    (step) => step.part.tool === "glob" || step.part.tool === "list" || isDirectoryRead(step.part),
+    (step) => step.part.name === "glob" || step.part.name === "list" || isDirectoryRead(step.part),
   );
   if (allLists) {
     return (

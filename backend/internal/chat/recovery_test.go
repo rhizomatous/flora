@@ -20,7 +20,7 @@ import (
 func savedRecoveryTurn(t *testing.T, s *Service, project storage.Project) (storage.Chat, storage.Message) {
 	t.Helper()
 	ctx := context.Background()
-	c, err := s.Store.CreateChat(ctx, project.ID, "Recovery", testImage, "1.2.27")
+	c, err := s.Store.CreateChat(ctx, project.ID, "Recovery", testImage, "2.5.1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +48,7 @@ func TestRecoveryReconnectsWithoutSubmitting(t *testing.T) {
 			}
 			f.mu.Lock()
 			f.busy = true
-			f.history = []json.RawMessage{json.RawMessage(`{"info":{"id":"msg_original","role":"user"},"parts":[{"type":"text","text":"original input"}]}`)}
+			f.history = []json.RawMessage{json.RawMessage(`{"id":"msg_original","type":"user","text":"original input"}`)}
 			f.mu.Unlock()
 			ctx, cancel := context.WithCancel(context.Background())
 			recovered := New(ctx, original.Store, p)
@@ -68,11 +68,7 @@ func TestRecoveryReconnectsWithoutSubmitting(t *testing.T) {
 			}
 			f.mu.Lock()
 			usage := map[string]any{"input": float64(120), "output": float64(35), "reasoning": float64(8), "cache": map[string]any{"read": float64(90), "write": float64(15)}}
-			part := map[string]any{"id": "usage-step", "type": "step-finish", "cost": 0.0123, "tokens": usage}
-			assistant, err := json.Marshal(map[string]any{
-				"info":  map[string]any{"id": "assistant_original", "role": "assistant", "parentID": "msg_original", "finish": "stop", "time": map[string]int{"completed": 1}},
-				"parts": []any{map[string]string{"type": "text", "text": "recovered provider_SECRET"}, part},
-			})
+			assistant, err := json.Marshal(object{"id": "assistant_original", "type": "assistant", "finish": "stop", "time": object{"completed": 1}, "cost": 0.0123, "tokens": usage, "content": []object{{"type": "text", "text": "recovered provider_SECRET"}}})
 			if err != nil {
 				f.mu.Unlock()
 				t.Fatal(err)
@@ -94,12 +90,12 @@ func TestRecoveryReconnectsWithoutSubmitting(t *testing.T) {
 				t.Fatalf("incorrect recovered messages: %+v", messages)
 			}
 			var payload struct {
-				Parts []map[string]any `json:"parts"`
+				Tokens map[string]any
 			}
 			if err := json.Unmarshal(messages[1].Payload, &payload); err != nil {
 				t.Fatal(err)
 			}
-			if len(payload.Parts) != 2 || !reflect.DeepEqual(payload.Parts[1], part) {
+			if !reflect.DeepEqual(payload.Tokens, usage) {
 				t.Fatalf("recovery lost reported usage: %s", messages[1].Payload)
 			}
 			rows, _ := original.Store.Activities(ctx, c.ID, 0, 1000)
@@ -252,7 +248,7 @@ func TestRecoveryGapIsRecordedOncePerDisconnection(t *testing.T) {
 	f.mu.Lock()
 	f.historyUnavailable = false
 	f.busy = true
-	f.history = []json.RawMessage{json.RawMessage(`{"info":{"id":"user","role":"user"},"parts":[{"type":"text","text":"original input"}]}`)}
+	f.history = []json.RawMessage{json.RawMessage(`{"id":"user","type":"user","text":"original input"}`)}
 	f.mu.Unlock()
 	f.streamUnavailable.Store(false)
 	waitStatus(t, recovered, c.ID, storage.Working)
@@ -341,7 +337,7 @@ func TestRecoveryKeepsObserverThroughTransientStorageReadFailure(t *testing.T) {
 	}
 	f.mu.Lock()
 	f.busy = false
-	f.history = []json.RawMessage{json.RawMessage(`{"info":{"id":"user","role":"user"},"parts":[{"type":"text","text":"original input"}]}`), json.RawMessage(`{"info":{"id":"answer","role":"assistant","parentID":"user","finish":"stop","time":{"completed":1}},"parts":[]}`)}
+	f.history = []json.RawMessage{json.RawMessage(`{"id":"user","type":"user","text":"original input"}`), json.RawMessage(`{"id":"answer","parentID":"user","finish":"stop","time":{"completed":1},"type":"assistant","content":[]}`)}
 	f.mu.Unlock()
 	waitStatus(t, recovered, c.ID, storage.Idle)
 	if f.prompts.Load() != 0 || p.starts.Load() != 0 {
@@ -364,7 +360,7 @@ func TestRecoveryRetainsPartialCoreCheckoutWithoutRestart(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			c, err := original.Store.CreateChat(ctx, project.ID, "Partial", testImage, "1.2.27")
+			c, err := original.Store.CreateChat(ctx, project.ID, "Partial", testImage, "2.5.1")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -406,10 +402,10 @@ func TestRecoveryRetainsPartialCoreCheckoutWithoutRestart(t *testing.T) {
 func TestRecoveryDoesNotInferCompletionFromIdleOrAmbiguousHistory(t *testing.T) {
 	for _, history := range []string{
 		`[]`,
-		`[{"info":{"id":"other","role":"user"},"parts":[{"type":"text","text":"different input"}]}]`,
-		`[{"info":{"id":"one","role":"user"}},{"info":{"id":"two","role":"user"}}]`,
-		`[{"info":{"id":"user","role":"user"},"parts":[{"type":"text","text":"original input"}]},{"info":{"id":"answer","role":"assistant","parentID":"user","finish":"stop","time":{"completed":1}},"parts":[{"type":"tool","state":{"status":"running"}}]}]`,
-		`[{"info":{"id":"user","role":"user"},"parts":[{"type":"text","text":"original input"}]},{"info":{"id":"answer","role":"assistant","parentID":"user","error":{"name":"MessageAbortedError"},"time":{"completed":1}},"parts":[]}]`,
+		`[{"id":"other","type":"user","text":"different input"}]`,
+		`[{"id":"one","type":"user","text":""},{"id":"two","type":"user","text":""}]`,
+		`[{"id":"user","type":"user","text":"original input"},{"id":"answer","parentID":"user","finish":"stop","time":{"completed":1},"type":"assistant","content":[{"type":"tool","state":{"status":"running"}}]}]`,
+		`[{"id":"user","type":"user","text":"original input"},{"id":"answer","parentID":"user","error":{"type":"aborted"},"time":{"completed":1},"type":"assistant","content":[]}]`,
 	} {
 		t.Run(history, func(t *testing.T) {
 			f := newFixture(t)
@@ -439,7 +435,7 @@ func TestRecoveryRestoresLiveQuestionWithoutAnswerReplay(t *testing.T) {
 	f.mu.Lock()
 	f.question = true
 	f.busy = true
-	f.history = []json.RawMessage{json.RawMessage(`{"info":{"id":"user","role":"user"},"parts":[{"type":"text","text":"original input"}]}`)}
+	f.history = []json.RawMessage{json.RawMessage(`{"id":"user","type":"user","text":"original input"}`)}
 	f.mu.Unlock()
 	ctx, cancel := context.WithCancel(context.Background())
 	recovered := New(ctx, original.Store, p)
@@ -463,7 +459,7 @@ func TestRecoveryRestoresLiveQuestionWithoutAnswerReplay(t *testing.T) {
 	}
 	f.mu.Lock()
 	f.busy = false
-	f.history = append(f.history, json.RawMessage(`{"info":{"id":"answer","role":"assistant","parentID":"user","finish":"stop","time":{"completed":1}},"parts":[]}`))
+	f.history = append(f.history, json.RawMessage(`{"id":"answer","parentID":"user","finish":"stop","time":{"completed":1},"type":"assistant","content":[]}`))
 	f.mu.Unlock()
 	waitStatus(t, recovered, c.ID, storage.Idle)
 }
@@ -481,7 +477,7 @@ func TestRecoveryConnectionReturnsAndHistoryFinishes(t *testing.T) {
 	}
 	waitStatus(t, recovered, c.ID, storage.Waiting)
 	f.mu.Lock()
-	f.history = []json.RawMessage{json.RawMessage(`{"info":{"id":"msg_original","role":"user"},"parts":[{"type":"text","text":"original input"}]}`), json.RawMessage(`{"info":{"id":"answer","role":"assistant","parentID":"msg_original","finish":"stop","time":{"completed":1}},"parts":[]}`)}
+	f.history = []json.RawMessage{json.RawMessage(`{"id":"msg_original","type":"user","text":"original input"}`), json.RawMessage(`{"id":"answer","parentID":"msg_original","finish":"stop","time":{"completed":1},"type":"assistant","content":[]}`)}
 	f.mu.Unlock()
 	p.mu.Lock()
 	p.err = nil
@@ -500,7 +496,7 @@ func TestRecoveryDoesNotReplaceUnconfirmedControlWithTerminalResponse(t *testing
 		t.Fatal(err)
 	}
 	f.mu.Lock()
-	f.history = []json.RawMessage{json.RawMessage(`{"info":{"id":"user","role":"user"},"parts":[{"type":"text","text":"original input"}]}`), json.RawMessage(`{"info":{"id":"answer","role":"assistant","parentID":"user","finish":"stop","time":{"completed":1}},"parts":[]}`)}
+	f.history = []json.RawMessage{json.RawMessage(`{"id":"user","type":"user","text":"original input"}`), json.RawMessage(`{"id":"answer","parentID":"user","finish":"stop","time":{"completed":1},"type":"assistant","content":[]}`)}
 	f.mu.Unlock()
 	ctx, cancel := context.WithCancel(context.Background())
 	recovered := New(ctx, original.Store, p)
@@ -536,7 +532,7 @@ func TestRecoveryAfterLostPromptConnectionWithoutBackendRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.mu.Lock()
-	f.history = append(f.history, json.RawMessage(fmt.Sprintf(`{"info":{"id":"recovered","role":"assistant","parentID":%q,"finish":"stop","time":{"completed":1}},"parts":[{"type":"text","text":"Recovered final output"}]}`, runtimeID)))
+	f.history = append(f.history, json.RawMessage(fmt.Sprintf(`{"id":"recovered","parentID":%q,"finish":"stop","time":{"completed":1},"type":"assistant","content":[{"type":"text","text":"Recovered final output"}]}`, runtimeID)))
 	f.mu.Unlock()
 	if err := s.Reconcile(context.Background()); err != nil {
 		t.Fatal(err)

@@ -316,7 +316,7 @@ func TestChatDocker(t *testing.T) {
 					for _, row := range rows {
 						var event runtimeEvent
 						_ = json.Unmarshal(row.Payload, &event)
-						if row.Kind == "runtime.question.replied" && event.Properties.SessionID == current.SessionID && event.Properties.RequestID == questions[0].ID {
+						if row.Kind == "runtime.form.replied" && event.session() == current.SessionID && event.Data.ID == questions[0].ID {
 							captured = true
 						}
 					}
@@ -334,8 +334,8 @@ func TestChatDocker(t *testing.T) {
 				messages, _ := store.Messages(ctx, c.ID)
 				for _, message := range messages {
 					var saved runtimeMessage
-					if json.Unmarshal(message.Payload, &saved) == nil && len(saved.Info.Error) > 0 {
-						t.Logf("Saved runtime error: %s", saved.Info.Error)
+					if json.Unmarshal(message.Payload, &saved) == nil && len(saved.Error) > 0 {
+						t.Logf("Saved runtime error: %s", saved.Error)
 					}
 				}
 				t.Fatalf("runtime failed: %s", current.StatusReason)
@@ -485,7 +485,7 @@ func TestChatDocker(t *testing.T) {
 	messages, _ := store.Messages(ctx, c.ID)
 	foundTool, foundModel := false, false
 	for _, m := range messages {
-		if strings.Contains(string(m.Payload), "/workspace") && strings.Contains(string(m.Payload), `"tool":"bash"`) &&
+		if strings.Contains(string(m.Payload), "/workspace") && strings.Contains(string(m.Payload), `"name":"shell"`) &&
 			(!testTypeScript || strings.Contains(string(m.Payload), "typescript-result 42")) {
 			foundTool = true
 		}
@@ -510,16 +510,16 @@ func TestChatDocker(t *testing.T) {
 	for _, row := range rows {
 		var event runtimeEvent
 		_ = json.Unmarshal(row.Payload, &event)
-		if event.Properties.SessionID != second.SessionID {
+		if event.session() != second.SessionID {
 			continue
 		}
-		if event.Type == "session.status" && event.Properties.Status.Type == "busy" {
+		if event.Type == "session.execution.started" {
 			foundBusy = true
 		}
-		if event.Type == "question.asked" && event.Properties.ID != "" {
+		if event.Type == "form.created" && event.Data.Form.ID != "" {
 			foundAsked = true
 		}
-		if event.Type == "question.replied" && event.Properties.RequestID != "" {
+		if event.Type == "form.replied" && event.Data.ID != "" {
 			foundReplied = true
 		}
 	}
@@ -578,7 +578,7 @@ func TestChatDocker(t *testing.T) {
 		for _, raw := range history {
 			var message runtimeMessage
 			_ = json.Unmarshal(raw, &message)
-			if message.Info.ID == saved.RuntimeMessageID && !strings.Contains(string(raw), "native document marker") {
+			if message.ID == saved.RuntimeMessageID && !strings.Contains(string(raw), "native document marker") {
 				t.Fatal("attachment handling differs from the native command path")
 			}
 		}
@@ -623,7 +623,7 @@ func TestChatDocker(t *testing.T) {
 	observedError := make(chan json.RawMessage, 1)
 	go func() {
 		errorDone <- errorRuntime.stream(errorCtx, second.SessionID, errorReady, func(kind string, payload json.RawMessage) error {
-			if kind == "session.error" {
+			if kind == "session.execution.failed" {
 				select {
 				case observedError <- payload:
 				default:
@@ -654,11 +654,11 @@ func TestChatDocker(t *testing.T) {
 	select {
 	case raw := <-observedError:
 		var event runtimeEvent
-		if json.Unmarshal(raw, &event) != nil || event.Properties.SessionID != second.SessionID || !strings.Contains(string(event.Properties.Error), `"type":"provider.`) {
-			t.Fatal("pinned session.error schema did not match", string(raw))
+		if json.Unmarshal(raw, &event) != nil || event.session() != second.SessionID || !strings.Contains(string(event.Data.Error), `"type":"provider.`) {
+			t.Fatal("pinned session.execution.failed schema did not match", string(raw))
 		}
 	case <-time.After(10 * time.Second):
-		t.Fatal("pinned session.error was not observed")
+		t.Fatal("pinned session.execution.failed was not observed")
 	}
 	rows, _ = store.Activities(ctx, c.ID, 0, 1000)
 	t.Logf("Pinned OpenCode: %d provider fixture calls, %d saved messages, %d saved events; same session/workspace on follow-up", calls.Load(), len(messages), len(rows))

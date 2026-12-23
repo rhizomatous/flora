@@ -33,31 +33,11 @@ func (s *Store) ChatContext(ctx context.Context, chatID string) (ContextUsage, e
 		if err := rows.Scan(&raw, &limit); err != nil {
 			return result, err
 		}
-		var payload struct {
-			Info struct {
-				Provider string `json:"providerID"`
-				Model    string `json:"modelID"`
-				Time     struct {
-					Completed int64 `json:"completed"`
-				} `json:"time"`
-				Tokens struct {
-					Total  *float64 `json:"total"`
-					Input  *float64 `json:"input"`
-					Output *float64 `json:"output"`
-					Cache  struct {
-						Read  *float64 `json:"read"`
-						Write *float64 `json:"write"`
-					} `json:"cache"`
-				} `json:"tokens"`
-			} `json:"info"`
-			Parts []struct {
-				Type string `json:"type"`
-			} `json:"parts"`
-		}
-		if json.Unmarshal(raw, &payload) != nil {
+		var payload RuntimeMessage
+		var t usageTokens
+		if json.Unmarshal(raw, &payload) != nil || json.Unmarshal(payload.Tokens, &t) != nil {
 			continue
 		}
-		t := payload.Info.Tokens
 		total := tokenCount(t.Total)
 		if total == nil || *total == 0 {
 			var sum int64
@@ -75,20 +55,12 @@ func (s *Store) ChatContext(ctx context.Context, chatID string) (ContextUsage, e
 			}
 			total = &sum
 		}
-		if *total == 0 && payload.Info.Time.Completed == 0 {
-			reported := false
-			for _, part := range payload.Parts {
-				if part.Type == "step-finish" {
-					reported = true
-				}
-			}
-			if !reported {
-				continue
-			}
+		if *total == 0 && payload.Time.Completed == 0 {
+			continue
 		}
 		result.Tokens = total
-		result.Provider = payload.Info.Provider
-		result.Model = payload.Info.Model
+		result.Provider = payload.Model.ProviderID
+		result.Model = payload.Model.ID
 		if limit.Valid {
 			result.Limit = &limit.Int64
 		}

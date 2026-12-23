@@ -30,37 +30,37 @@ func (a *turnActivity) event(kind string, payload json.RawMessage) (storage.Stat
 		return "", ""
 	}
 	switch kind {
-	case "question.asked":
-		if event.Properties.ID == "" || a.resolved[event.Properties.ID] || a.questions[event.Properties.ID] {
+	case "form.created":
+		if event.Data.Form.ID == "" || a.resolved[event.Data.Form.ID] || a.questions[event.Data.Form.ID] {
 			return "", ""
 		}
-		a.questions[event.Properties.ID] = true
+		a.questions[event.Data.Form.ID] = true
 		a.version++
 		a.provisioner.EndActivity(a.containerID)
-	case "question.replied", "question.rejected":
-		if !a.questions[event.Properties.RequestID] {
+	case "form.replied", "form.cancelled":
+		if !a.questions[event.Data.ID] {
 			return "", ""
 		}
-		delete(a.questions, event.Properties.RequestID)
+		delete(a.questions, event.Data.ID)
 		a.version++
 		if a.resolved == nil {
 			a.resolved = map[string]bool{}
 		}
-		a.resolved[event.Properties.RequestID] = true
+		a.resolved[event.Data.ID] = true
 		if len(a.questions) == 0 {
 			a.provisioner.BeginActivity(a.containerID)
 			return storage.Working, "Continuing after question"
 		}
-	case "session.status":
+	case "session.retry.scheduled":
 		if len(a.questions) == 0 {
-			switch event.Properties.Status.Type {
-			case "retry":
-				return storage.Waiting, "Waiting for the model provider to retry"
-			case "busy":
-				a.provisioner.BeginActivity(a.containerID)
-				return storage.Working, "Flora is working"
-			}
+			return storage.Waiting, "Waiting for the model provider to retry"
 		}
+	case "session.execution.started", "session.step.started":
+		if len(a.questions) == 0 {
+			a.provisioner.BeginActivity(a.containerID)
+			return storage.Working, "Flora is working"
+		}
+
 	default:
 		return "", ""
 	}
@@ -104,11 +104,13 @@ func (s *Service) questionActivity(chatID, messageID, questionID string, answere
 		return false
 	}
 	a := s.turns[chatID]
-	kind, key := "question.asked", "id"
+	kind := "form.created"
+	data := object{"form": object{"id": questionID}}
 	if answered {
-		kind, key = "question.replied", "requestID"
+		kind = "form.replied"
+		data = object{"id": questionID}
 	}
-	b, _ := json.Marshal(map[string]any{"properties": map[string]string{key: questionID}})
+	b, _ := json.Marshal(object{"data": data})
 	status, reason := a.event(kind, b)
 	if status != "" {
 		_ = s.transition(chatID, messageID, status, reason)

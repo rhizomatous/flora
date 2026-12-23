@@ -43,7 +43,7 @@ func TestShellOwnershipLifecycleAndBounds(t *testing.T) {
 	defer cleanup()
 	ctx := context.Background()
 	createChat := func() storage.Chat {
-		c, err := store.CreateChat(ctx, project.ID, "Shells", "flora@sha256:"+strings.Repeat("a", 64), "1.2.27")
+		c, err := store.CreateChat(ctx, project.ID, "Shells", "flora@sha256:"+strings.Repeat("a", 64), "2.5.1")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -64,19 +64,19 @@ func TestShellOwnershipLifecycleAndBounds(t *testing.T) {
 		mu.Lock()
 		defer mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
-		id := strings.TrimPrefix(r.URL.Path, "/pty/")
+		id := strings.TrimPrefix(r.URL.Path, "/api/pty/")
 		switch r.Method {
 		case "GET":
 			items := []map[string]string{}
 			for id := range live {
 				items = append(items, map[string]string{"id": id, "status": "running"})
 			}
-			json.NewEncoder(w).Encode(items)
+			json.NewEncoder(w).Encode(map[string]any{"data": items})
 		case "POST":
 			serial++
 			id = fmt.Sprintf("pty_%d", serial)
 			live[id] = true
-			json.NewEncoder(w).Encode(map[string]string{"id": id, "status": "running"})
+			json.NewEncoder(w).Encode(map[string]any{"data": map[string]string{"id": id, "status": "running"}})
 		case "DELETE":
 			delete(live, id)
 			fmt.Fprint(w, "true")
@@ -84,7 +84,7 @@ func TestShellOwnershipLifecycleAndBounds(t *testing.T) {
 			if !live[id] {
 				t.Error("resized wrong shell")
 			}
-			fmt.Fprint(w, `{"status":"running"}`)
+			fmt.Fprint(w, `{"data":{"status":"running"}}`)
 		}
 	}))
 	defer runtime.Close()

@@ -10,8 +10,9 @@ chat containers through the Docker Engine API; the Docker CLI is not a runtime
 dependency.
 
 Both standard and development images set `FLORA_OPENCODE_VERSION=2.5.1`.
-Flora checks the running container's marker to select the server API. Saved
-1.2.27 images have no marker and continue using the original endpoints.
+Flora checks this marker and the authenticated `/api/info` response during
+startup and discovery. Rebuild incompatible images using the pinned Dockerfile.
+Saved chats retain their original machine and image binding.
 
 Build and live-test locally:
 

@@ -108,7 +108,7 @@ func TestOwnedNetworkConfigRejectsPartialAndUnsafeValues(t *testing.T) {
 		{NetworkID: strings.Repeat("a", 64), BrokerGateway: "8.8.8.8"},
 		{NetworkID: strings.Repeat("a", 64), BrokerGateway: "fd00::1"},
 	} {
-		cfg.ImageRef, cfg.HarnessVersion = testDigest, "1.2.27"
+		cfg.ImageRef, cfg.HarnessVersion = testDigest, "2.5.1"
 		if _, err := cfg.withDefaults(); err == nil {
 			t.Fatal("accepted invalid network configuration")
 		}

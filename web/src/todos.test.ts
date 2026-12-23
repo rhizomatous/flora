@@ -10,7 +10,7 @@ const todos = [
   { content: "Run checks", status: "pending", priority: "medium" },
 ];
 function write(state: NonNullable<Part["state"]>): Part {
-  return { type: "tool", tool: "todowrite", state };
+  return { type: "tool", name: "todowrite", state };
 }
 
 test("successful todo writes use the returned snapshot once, with input as an acknowledgement fallback", () => {
@@ -22,7 +22,7 @@ test("successful todo writes use the returned snapshot once, with input as an ac
   assert.deepEqual(
     readTodos({
       type: "tool",
-      tool: "todoread",
+      name: "todoread",
       state: { status: "completed", output: JSON.stringify(todos) },
     }),
     expected,
@@ -46,13 +46,13 @@ test("failed, partial, unrelated, and malformed calls stay in the ordinary tool 
     assert.equal(readTodos(write({ status: "completed", input })), undefined);
   }
   assert.equal(
-    readTodos({ type: "tool", tool: "other", state: { status: "completed", input: { todos } } }),
+    readTodos({ type: "tool", name: "other", state: { status: "completed", input: { todos } } }),
     undefined,
   );
   assert.equal(
     readTodos({
       type: "tool",
-      tool: "todoread",
+      name: "todoread",
       state: { status: "completed", output: "not JSON" },
     }),
     undefined,

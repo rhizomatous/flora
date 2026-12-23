@@ -29,17 +29,17 @@ test("subagent links, menus, and restored tabs share a saved conversation", asyn
     const detail = detailSchema.parse(await response.json());
     detail.subagents = [agent];
     detail.messages.push({
-      ...message("task", "assistant", ""),
+      ...message("subagent", "assistant", ""),
       Payload: {
         parts: [
           {
-            id: "task",
+            id: "subagent",
             type: "tool",
-            tool: "task",
+            name: "subagent",
             state: {
               status: "completed",
               title: "Review agent reliability",
-              metadata: { sessionId: "child" },
+              metadata: { sessionID: "child" },
               time: { start: 1000, end: 3000 },
               output: "Reviewed",
             },
@@ -56,7 +56,7 @@ test("subagent links, menus, and restored tabs share a saved conversation", asyn
           message("prompt", "user", "Inspect the agent runtime."),
           {
             ...message("checkpoint", "assistant", ""),
-            Payload: { info: { summary: true, compactionStatus: "completed" }, parts: [] },
+            Payload: { type: "compaction", status: "completed", parts: [] },
           },
           message("result", "assistant", "The saved result is available."),
         ],

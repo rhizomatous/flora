@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/rhizomatous/flora/backend/internal/provisioning"
+	"github.com/rhizomatous/flora/backend/internal/storage"
 	sse "github.com/tmaxmax/go-sse"
 )
 
@@ -51,13 +52,6 @@ func (c *runtime) request(ctx context.Context, method, path string, in any) (*ht
 	return c.client.Do(r)
 }
 
-func (c *runtime) call(ctx context.Context, method, path string, in, out any) error {
-	if c.endpoint.V2 {
-		return c.callV2(ctx, method, path, in, out)
-	}
-	return c.raw(ctx, method, path, in, out)
-}
-
 func (c *runtime) raw(ctx context.Context, method, path string, in, out any) error {
 	res, err := c.request(ctx, method, path, in)
 	if err != nil {
@@ -79,140 +73,21 @@ func (c *runtime) raw(ctx context.Context, method, path string, in, out any) err
 
 func sessionPath(id string) string { return "/session/" + url.PathEscape(id) }
 
-func (c *runtime) abort(ctx context.Context, session string) error {
-	if c.endpoint.V2 {
-		return c.interruptV2(ctx, session)
-	}
-	var confirmed bool
-	if err := c.call(ctx, "POST", sessionPath(session)+"/abort", nil, &confirmed); err != nil {
-		return err
-	}
-	if !confirmed {
-		return errors.New("runtime did not confirm interruption")
-	}
-	questions, err := c.pendingQuestions(ctx)
-	if err != nil {
-		return err
-	}
-	for _, q := range questions {
-		if q.SessionID == session {
-			if err := c.call(ctx, "POST", "/question/"+url.PathEscape(q.ID)+"/reject", nil, nil); err != nil {
-				return err
-			}
-		}
-	}
-	for {
-		var statuses map[string]struct {
-			Type string `json:"type"`
-		}
-		if err := c.call(ctx, "GET", "/session/status", nil, &statuses); err != nil {
-			return err
-		}
-		questions, err := c.pendingQuestions(ctx)
-		if err != nil {
-			return err
-		}
-		var history []runtimeMessage
-		if err := c.call(ctx, "GET", sessionPath(session)+"/message", nil, &history); err != nil {
-			return err
-		}
-		waiting := false
-		for _, q := range questions {
-			if q.SessionID == session {
-				waiting = true
-			}
-		}
-		latestUser := ""
-		for _, m := range history {
-			if m.Info.Role == "user" {
-				latestUser = m.Info.ID
-			}
-		}
-		for _, m := range history {
-			if m.Info.Role != "assistant" || m.Info.ParentID != latestUser {
-				continue
-			}
-			if m.Info.Role == "assistant" && m.Info.Time.Completed == 0 {
-				waiting = true
-			}
-			for _, p := range m.Parts {
-				if p.Type == "tool" && p.State.Status != "completed" && p.State.Status != "error" {
-					waiting = true
-				}
-			}
-		}
-		if status := statuses[session].Type; (status == "" || status == "idle") && !waiting {
-			// Abort reports idle before tools exit. Dispose closes the runtime's
-			// owned LSP clients and other workspace services without deleting its
-			// persisted session. The caller still verifies actual process exit.
-			var disposed bool
-			if err := c.call(ctx, "POST", "/instance/dispose", nil, &disposed); err != nil {
-				return err
-			}
-			if !disposed {
-				return errors.New("runtime workspace resource shutdown unconfirmed")
-			}
-			return nil
-		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(100 * time.Millisecond):
-		}
-	}
-}
-
-type runtimeMessage struct {
-	Info struct {
-		ID       string          `json:"id"`
-		Role     string          `json:"role"`
-		ParentID string          `json:"parentID"`
-		Provider string          `json:"providerID"`
-		Model    string          `json:"modelID"`
-		Error    json.RawMessage `json:"error"`
-		Finish   string          `json:"finish"`
-		Time     struct {
-			Completed int64 `json:"completed"`
-		} `json:"time"`
-	} `json:"info"`
-	Parts []struct {
-		Synthetic bool   `json:"synthetic"`
-		Type      string `json:"type"`
-		Text      string `json:"text"`
-		Filename  string `json:"filename"`
-		MIME      string `json:"mime"`
-		URL       string `json:"url"`
-		State     struct {
-			Status string `json:"status"`
-		} `json:"state"`
-	} `json:"parts"`
-}
-
-// OpenCode 1.2.27 emits status as properties.status, and question request IDs as
-// properties.id (asked) or properties.requestID (replied/rejected). Session errors
-// without a sessionID cannot be attributed to a particular chat.
+type runtimeMessage = storage.RuntimeMessage
 type runtimeEvent struct {
-	Type       string `json:"type"`
-	Properties struct {
-		SessionID string `json:"sessionID"`
-		ID        string `json:"id"`
-		RequestID string `json:"requestID"`
-		Status    struct {
-			Type    string `json:"type"`
-			Attempt int    `json:"attempt"`
-			Message string `json:"message"`
-			Next    int64  `json:"next"`
-		} `json:"status"`
-		Error json.RawMessage `json:"error"`
-		Info  struct {
-			SessionID string `json:"sessionID"`
-			ID        string `json:"id"`
-			Role      string `json:"role"`
-		} `json:"info"`
-		Part struct {
-			SessionID string `json:"sessionID"`
-		} `json:"part"`
-	} `json:"properties"`
+	Type string
+	Data struct {
+		SessionID, ID, InboxID, Title string
+		Form                          v2Form
+		Error                         json.RawMessage
+	}
+}
+
+func (e runtimeEvent) session() string {
+	if e.Type == "form.created" {
+		return e.Data.Form.SessionID
+	}
+	return e.Data.SessionID
 }
 
 // stream uses a standards-compliant SSE decoder. Upstream has no replay cursor;
@@ -222,10 +97,7 @@ func (c *runtime) stream(ctx context.Context, session string, ready chan<- error
 	streamClient := newRuntime(c.endpoint)
 	streamClient.client.Transport.(*http.Transport).ResponseHeaderTimeout = 10 * time.Second
 	defer streamClient.client.CloseIdleConnections()
-	route := "/event"
-	if c.endpoint.V2 {
-		route = "/api/event"
-	}
+	route := "/api/event"
 	res, err := streamClient.request(ctx, "GET", route, nil)
 	if err != nil {
 		ready <- errors.New("runtime activity connection unavailable")
@@ -242,29 +114,18 @@ func (c *runtime) stream(ctx context.Context, session string, ready chan<- error
 		if err != nil {
 			return err
 		}
-		if c.endpoint.V2 {
-			raw, err := eventV2([]byte(event.Data))
-			if err != nil {
-				return err
-			}
-			if raw == nil {
-				continue
-			}
-			event.Data = string(raw)
-		}
 		var envelope runtimeEvent
-		if json.Unmarshal([]byte(event.Data), &envelope) != nil {
+		if err := json.Unmarshal([]byte(event.Data), &envelope); err != nil {
 			return errors.New("invalid runtime event")
 		}
-		p := envelope.Properties
-		if p.SessionID != session && p.Info.SessionID != session && p.Part.SessionID != session {
-			child := p.SessionID
-			if child == "" {
-				child = p.Info.SessionID
-			}
-			if child == "" {
-				child = p.Part.SessionID
-			}
+		keep, err := envelope.capture()
+		if err != nil {
+			return err
+		}
+		if !keep {
+			continue
+		}
+		if child := envelope.session(); child != session {
 			if child != "" {
 				for _, captureChild := range descendants {
 					if err := captureChild(child, envelope.Type, json.RawMessage(event.Data)); err != nil {

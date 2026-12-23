@@ -32,7 +32,7 @@ func TestWorkspaceAuthenticatedPersistedAccess(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		c, err := store.CreateChat(context.Background(), project.ID, "Files", "flora@sha256:"+strings.Repeat("a", 64), "1.2.27")
+		c, err := store.CreateChat(context.Background(), project.ID, "Files", "flora@sha256:"+strings.Repeat("a", 64), "2.5.1")
 		if err != nil {
 			t.Fatal(err)
 		}

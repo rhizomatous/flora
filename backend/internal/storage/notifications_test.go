@@ -19,9 +19,9 @@ func TestNotificationsRecordAttentionOnceAndSkipRetries(t *testing.T) {
 	if len(events) != 0 {
 		t.Fatal("provider retry produced notification")
 	}
-	question := json.RawMessage(`{"properties":{"id":"question-1","sessionID":"session-1","questions":[{"question":"private question"}]}}`)
-	must(t, s.AppendActivity(ctx, c.ID, "stream-1", "runtime.question.asked", question))
-	must(t, s.AppendActivity(ctx, c.ID, "stream-2", "runtime.question.asked", question))
+	question := json.RawMessage(`{"data":{"form":{"id":"question-1","sessionID":"session-1"}}}`)
+	must(t, s.AppendActivity(ctx, c.ID, "stream-1", "runtime.form.created", question))
+	must(t, s.AppendActivity(ctx, c.ID, "stream-2", "runtime.form.created", question))
 	must(t, s.AppendActivity(ctx, c.ID, "poll", "question.snapshot", json.RawMessage(`{"questions":[{"id":"question-1"},{"id":"question-2"}]}`)))
 	must(t, s.AppendActivity(ctx, c.ID, "approval", "runtime.permission.asked", json.RawMessage(`{"properties":{"id":"approval-1"}}`)))
 	must(t, s.Transition(ctx, c.ID, a.Message.ID, Failed, "Runtime unavailable"))
@@ -65,8 +65,8 @@ func TestNotificationFeedPagesMixedEvents(t *testing.T) {
 	_, cursor, err := s.Notifications(ctx, nil)
 	must(t, err)
 	for i := range 103 {
-		payload := json.RawMessage(fmt.Sprintf(`{"properties":{"id":"question-%d"}}`, i))
-		must(t, s.AppendActivity(ctx, c.ID, fmt.Sprint(i), "runtime.question.asked", payload))
+		payload := json.RawMessage(fmt.Sprintf(`{"data":{"form":{"id":"question-%d"}}}`, i))
+		must(t, s.AppendActivity(ctx, c.ID, fmt.Sprint(i), "runtime.form.created", payload))
 	}
 	first, cursor, err := s.Notifications(ctx, &cursor)
 	must(t, err)

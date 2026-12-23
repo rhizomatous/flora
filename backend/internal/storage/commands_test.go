@@ -3,7 +3,7 @@ package storage
 import (
 	"encoding/json"
 	"errors"
-	"strings"
+
 	"testing"
 )
 
@@ -11,12 +11,12 @@ func TestCommandAcceptanceAndRetryAcrossRestart(t *testing.T) {
 	root := t.TempDir()
 	s := openTest(t, root)
 	p, _ := fixture(t, s)
-	c, err := s.CreateChatRequest(ctx, p.ID, "Review", image, "1.2.27", "create", "/review main")
+	c, err := s.CreateChatRequest(ctx, p.ID, "Review", image, "2.5.1", "create", "/review main")
 	must(t, err)
 	a, err := s.AcceptMessageWithCommand(ctx, c.ID, "create", "/review main", nil, nil, &Command{Name: "review", Arguments: "main"})
 	must(t, err)
 	command := MessageCommand(a.Message)
-	if command == nil || command.Name != "review" || command.Arguments != "main" || !strings.HasPrefix(command.MessageID, "msg_") || len(command.MessageID) != 30 {
+	if command == nil || command.Name != "review" || command.Arguments != "main" {
 		t.Fatal(command)
 	}
 	if _, err := s.AcceptMessage(ctx, c.ID, "another", "/init"); !errors.Is(err, ErrActive) {

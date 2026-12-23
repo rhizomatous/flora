@@ -35,7 +35,7 @@ func TestQuestionPollingPausesWithoutSSEOrBrowserAndPreservesPauseOnFailure(t *t
 	rows, _ := s.Store.Activities(context.Background(), c.ID, 0, 1000)
 	foundSnapshot := false
 	for _, row := range rows {
-		if row.Kind == "runtime.question.asked" {
+		if row.Kind == "runtime.form.created" {
 			t.Fatal("test did not miss the question event")
 		}
 		if row.Kind == "question.snapshot" {
@@ -104,7 +104,7 @@ func TestQuestionSnapshotsCannotUndoNewerEventsOrConfirmedAnswers(t *testing.T) 
 	f := newFixture(t)
 	s, p, project := testService(t, f)
 	ctx := context.Background()
-	c, err := s.Store.CreateChat(ctx, project.ID, "Question", testImage, "1.2.27")
+	c, err := s.Store.CreateChat(ctx, project.ID, "Question", testImage, "2.5.1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,8 +119,8 @@ func TestQuestionSnapshotsCannotUndoNewerEventsOrConfirmedAnswers(t *testing.T) 
 	clock.BeginActivity("container")
 	event := func(id string) {
 		t.Helper()
-		b, _ := json.Marshal(map[string]any{"properties": map[string]string{"id": id}})
-		if err := s.runtimeActivity(c.ID, a, "question.asked", b); err != nil {
+		b, _ := json.Marshal(object{"data": object{"form": object{"id": id}}})
+		if err := s.runtimeActivity(c.ID, a, "form.created", b); err != nil {
 			t.Fatal(err)
 		}
 	}

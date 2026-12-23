@@ -15,21 +15,21 @@ func TestContextLimitRetriesAndCachesRuntimeModel(t *testing.T) {
 	f := newFixture(t)
 	s, _, project := testService(t, f)
 	c, _ := savedRecoveryTurn(t, s, project)
-	raw := json.RawMessage(`{"info":{"id":"context","role":"assistant","providerID":"provider","modelID":"model","time":{"created":1,"completed":2},"tokens":{"total":1200}}}`)
+	raw := json.RawMessage(`{"id":"context","time":{"created":1,"completed":2},"tokens":{"total":1200},"type":"assistant","model":{"providerID":"anthropic","id":"model"},"content":[]}`)
 	if err := s.Store.SaveUsageMessage(context.Background(), c.ID, c.SessionID, "", "", raw); err != nil {
 		t.Fatal(err)
 	}
 	requests := 0
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		requests++
-		if r.Method != "GET" || r.URL.Path != "/provider" {
+		if r.Method != "GET" || r.URL.Path != "/api/model" {
 			t.Errorf("unexpected runtime request %s %s", r.Method, r.URL.Path)
 		}
 		if requests == 1 {
 			w.WriteHeader(503)
 			return
 		}
-		fmt.Fprint(w, `{"all":[{"id":"wrong","models":{"model":{"limit":{"context":999}}}},{"id":"provider","models":{"model":{"limit":{"context":200000}}}}]}`)
+		fmt.Fprint(w, `{"data":[{"providerID":"wrong","id":"model","enabled":true,"type":"chat","limit":{"context":999}},{"providerID":"anthropic","id":"model","enabled":true,"type":"chat","limit":{"context":200000}}]}`)
 	}))
 	defer server.Close()
 	rt := newRuntime(provisioning.Endpoint{URL: server.URL})

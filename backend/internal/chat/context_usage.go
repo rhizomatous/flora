@@ -22,7 +22,7 @@ func (s *Service) captureContextLimit(ctx context.Context, rt *runtime, c storag
 			} `json:"models"`
 		} `json:"all"`
 	}
-	if usageCall(ctx, rt, "GET", "/provider", nil, &providers) != nil {
+	if usageCall(ctx, rt, "GET", "/model", nil, &providers) != nil {
 		return
 	}
 	for _, p := range providers.All {

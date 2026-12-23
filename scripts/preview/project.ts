@@ -21,43 +21,37 @@ type Snapshot = {
 };
 export type Capture = { name: string; frames: Snapshot[] };
 
-type Base = {
+export type Part =
+  | { type: "text" | "reasoning"; text: string }
+  | {
+      type: "tool";
+      id: string;
+      name: string;
+      time: { created: number; completed?: number };
+      state: {
+        status: string;
+        input: unknown;
+        metadata?: unknown;
+        content?: readonly unknown[];
+        error?: unknown;
+        title?: string;
+      };
+    };
+export type Message = {
   id: string;
   sessionID: string;
   time: { created: number; completed?: number };
-  agent: string;
-};
-export type Message = Base &
-  (
-    | { role: "user"; model?: { providerID: string; modelID: string } }
-    | {
-        role: "assistant";
-        parentID: string;
-        providerID: string;
-        modelID: string;
-        mode?: string;
-        path?: unknown;
-        cost?: number;
-        tokens?: unknown;
-      }
-  );
-type State = {
-  input: unknown;
-  metadata?: Record<string, unknown>;
-  output?: string;
-  error?: string;
-  title?: string;
 } & (
-  | { status: "completed"; time: { start: number; end: number } }
-  | { status: "running" | "error" | "pending"; time: { start: number; end?: number } }
-);
-export type Part = { id: string; messageID: string; sessionID: string } & (
-  | { type: "text"; text: string }
-  | { type: "reasoning"; text: string }
-  | { type: "tool"; tool: string; callID: string; state: State }
+  | { type: "user"; text: string }
+  | {
+      type: "assistant";
+      parentID: string;
+      model: { providerID: string; id: string };
+      content: readonly Part[];
+    }
 );
 export type Frame = {
-  history: { info: Message; parts: Part[] }[];
+  history: Message[];
   questions: {
     id: string;
     sessionID: string;
@@ -65,64 +59,15 @@ export type Frame = {
   }[];
 };
 
-// Captures retain native wire data. The preview replays the saved chat format
-// used by the browser, with stable part IDs across successive snapshots.
 function frame({ history, forms, sessionID }: Snapshot): Frame {
-  const saved: Frame["history"] = [];
+  const saved: Message[] = [];
   let parentID = "";
   for (const m of history) {
-    if (m.type !== "user" && m.type !== "assistant") continue;
-    const common = { id: m.id, time: { ...m.time }, sessionID };
-    const part = { messageID: m.id, sessionID };
     if (m.type === "user") {
       parentID = m.id;
-      saved.push({
-        info: { ...common, role: "user", agent: "build" },
-        parts: [{ ...part, id: `${m.id}_0`, type: "text", text: m.text }],
-      });
-      continue;
+      saved.push({ ...m, sessionID });
     }
-    const info: Message = {
-      ...common,
-      role: "assistant",
-      agent: m.agent,
-      parentID,
-      providerID: m.model.providerID,
-      modelID: m.model.id,
-    };
-    const parts = m.content.map((p, i): Part => {
-      const id = `${m.id}_${i}`;
-      if (p.type !== "tool") return { ...part, id, type: p.type, text: p.text };
-      const s = p.state;
-      const base = { input: s.input, time: { start: p.time.created } };
-      let state: State;
-      if (s.status === "completed") {
-        state = {
-          ...base,
-          status: "completed",
-          time: { ...base.time, end: p.time.completed ?? p.time.created },
-          output: s.content.map((b) => ("text" in b ? b.text : "")).join(""),
-        };
-      } else if (s.status === "error") {
-        state = {
-          ...base,
-          status: "error",
-          error: s.error.message,
-          time: { ...base.time, end: p.time.completed ?? p.time.created },
-        };
-      } else {
-        state = { ...base, status: s.status === "streaming" ? "pending" : "running" };
-      }
-      return {
-        ...part,
-        id,
-        type: "tool",
-        tool: p.name === "shell" ? "bash" : p.name,
-        callID: p.id,
-        state,
-      };
-    });
-    saved.push({ info, parts });
+    if (m.type === "assistant") saved.push({ ...m, sessionID, parentID });
   }
   return {
     history: saved,

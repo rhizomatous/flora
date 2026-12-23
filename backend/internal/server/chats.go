@@ -29,6 +29,8 @@ func chatError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.As(err, &environment):
 		failure(w, 400, environment.Message)
+	case errors.Is(err, provisioning.ErrRuntimeVersion):
+		failure(w, 409, provisioning.ErrRuntimeVersion.Error())
 	case errors.As(err, &capacity):
 		failure(w, 409, capacity.Error())
 	case errors.As(err, &attachment):

@@ -114,8 +114,8 @@ func TestAutomationExecutionOverrides(t *testing.T) {
 			s.provisioner.(*testProvisioner).metadata = (&attachmentCatalogTransport{status: 200, body: testModelCatalog}).read
 			original := f.server.Config.Handler
 			f.server.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if r.URL.Path == "/provider" {
-					io.WriteString(w, testModelCatalog)
+				if r.URL.Path == "/api/model" {
+					io.WriteString(w, fixtureModels)
 					return
 				}
 				original.ServeHTTP(w, r)

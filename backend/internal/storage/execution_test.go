@@ -14,7 +14,7 @@ func TestExecutionSnapshotsAndRetryAcrossRestart(t *testing.T) {
 	project, legacy := fixture(t, s)
 	must(t, s.SaveCredentials(ctx, Credentials{Provider: "anthropic", Model: "default", ProviderKey: "key", GitHubToken: "github"}))
 	selected := Execution{Provider: "anthropic", Model: "claude-sonnet-4-6", Variant: "high"}
-	c, err := s.CreateChatRequestWithExecution(ctx, project.ID, "Selected", image, "1.2.27", "create", "First", &selected)
+	c, err := s.CreateChatRequestWithExecution(ctx, project.ID, "Selected", image, "2.5.1", "create", "First", &selected)
 	must(t, err)
 	first, err := s.AcceptMessageWithExecution(ctx, c.ID, "create", "First", &selected)
 	must(t, err)
@@ -68,14 +68,14 @@ func TestExecutionSnapshotsAndRetryAcrossRestart(t *testing.T) {
 	if !duplicate.Duplicate {
 		t.Fatal(duplicate)
 	}
-	reported := json.RawMessage(fmt.Sprintf(`{"info":{"id":"reported","role":"assistant","providerID":"anthropic","modelID":"reported-model","time":{"created":%d,"completed":1}},"parts":[{"id":"step","type":"step-finish","cost":0.01,"tokens":{"input":10,"output":5}}]}`, time.Now().UnixMilli()))
+	reported := json.RawMessage(fmt.Sprintf(`{"id":"reported","time":{"created":%d,"completed":1},"type":"assistant","model":{"providerID":"anthropic","id":"reported-model"},"content":[],"cost":0.01,"tokens":{"input":10,"output":5}}`, time.Now().UnixMilli()))
 	must(t, s.SaveUsageMessage(ctx, c.ID, "runtime", "", first.Message.ID, reported))
 	report, err := s.UsageReport(ctx, time.Now().Add(-time.Hour), time.Now().Add(time.Hour))
 	must(t, err)
 	if len(report.Models) != 1 || report.Models[0].ID != "anthropic/reported-model" {
 		t.Fatal(report.Models)
 	}
-	if _, err := s.CreateChatRequestWithExecution(ctx, project.ID, "Selected", image, "1.2.27", "create", "First", &changed); !errors.Is(err, ErrConflict) {
+	if _, err := s.CreateChatRequestWithExecution(ctx, project.ID, "Selected", image, "2.5.1", "create", "First", &changed); !errors.Is(err, ErrConflict) {
 		t.Fatal(err)
 	}
 }
@@ -133,7 +133,7 @@ func TestExecutionUpgradePreservesLegacyRequests(t *testing.T) {
 	s := openTest(t, root)
 	project, _ := fixture(t, s)
 	must(t, s.SaveCredentials(ctx, Credentials{Provider: "anthropic", Model: "default", ProviderKey: "key", GitHubToken: "github"}))
-	c, err := s.CreateChatRequest(ctx, project.ID, "Old chat", image, "1.2.27", "old-create", "Old prompt")
+	c, err := s.CreateChatRequest(ctx, project.ID, "Old chat", image, "2.5.1", "old-create", "Old prompt")
 	must(t, err)
 	first, err := s.AcceptMessage(ctx, c.ID, "old-create", "Old prompt")
 	must(t, err)
@@ -143,7 +143,7 @@ func TestExecutionUpgradePreservesLegacyRequests(t *testing.T) {
 	must(t, s.Close())
 	s = openTest(t, root)
 	defer s.Close()
-	retried, err := s.CreateChatRequest(ctx, project.ID, "Old chat", image, "1.2.27", "old-create", "Old prompt")
+	retried, err := s.CreateChatRequest(ctx, project.ID, "Old chat", image, "2.5.1", "old-create", "Old prompt")
 	must(t, err)
 	if retried.ID != c.ID {
 		t.Fatal(retried)

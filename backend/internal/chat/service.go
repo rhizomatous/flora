@@ -302,6 +302,8 @@ func (s *Service) run(ctx context.Context, chatID string, message storage.Messag
 		var runtimeStart *provisioning.RuntimeStartError
 		var stopped *provisioning.StoppedError
 		switch {
+		case errors.Is(err, provisioning.ErrRuntimeVersion):
+			fail(provisioning.ErrRuntimeVersion.Error() + " No message was delivered.")
 		case errors.As(err, &dependency):
 			fail(dependency.Error() + " No message was delivered.")
 		case errors.As(err, &runtimeStart):
@@ -351,10 +353,8 @@ func (s *Service) run(ctx context.Context, chatID string, message storage.Messag
 	}
 	setupCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	if c.SessionID != "" {
-		var statuses map[string]struct {
-			Type string `json:"type"`
-		}
-		if err := rt.call(setupCtx, "GET", "/session/status", nil, &statuses); err != nil || rt.endpoint.V2 && len(statuses) != 0 || (statuses[c.SessionID].Type != "" && statuses[c.SessionID].Type != "idle") {
+		statuses, err := rt.activeSessions(setupCtx)
+		if err != nil || len(statuses) != 0 {
 			cancel()
 			if ctx.Err() == nil {
 				_ = s.transition(chatID, message.ID, storage.Waiting, "Existing agent execution could not be confirmed idle. No new message was delivered. Interrupt current work or stop the machine before continuing.")
@@ -377,11 +377,10 @@ func (s *Service) run(ctx context.Context, chatID string, message storage.Messag
 		}
 		// OpenCode names untitled sessions from the first user message.
 		input := map[string]string{"title": c.Title}
-		if endpoint.V2 {
-			if pending, _ := s.Store.ChatTitlePending(setupCtx, chatID, message.ID); pending {
-				delete(input, "title")
-			}
+		if pending, _ := s.Store.ChatTitlePending(setupCtx, chatID, message.ID); pending {
+			delete(input, "title")
 		}
+
 		err = rt.call(setupCtx, "POST", "/session", input, &session)
 		if err == nil && session.ID == "" {
 			err = errors.New("missing session identity")
@@ -405,15 +404,14 @@ func (s *Service) run(ctx context.Context, chatID string, message storage.Messag
 	}
 	// V2 can answer /config before the selected provider has loaded.
 	// Check the catalog even when using the configured default.
-	if rt.endpoint.V2 || configuration.Model != execution.Provider+"/"+execution.Model || execution.Variant != "" {
-		checkCtx, checkCancel := context.WithTimeout(ctx, 10*time.Second)
-		checkErr := validateRuntimeExecution(checkCtx, rt, execution)
-		checkCancel()
-		if checkErr != nil {
-			fail("The selected model or reasoning effort is unavailable for this agent. No message was delivered. Choose another configuration and send again.")
-			return
-		}
+	checkCtx, checkCancel := context.WithTimeout(ctx, 10*time.Second)
+	checkErr := validateRuntimeExecution(checkCtx, rt, execution)
+	checkCancel()
+	if checkErr != nil {
+		fail("The selected model or reasoning effort is unavailable for this agent. No message was delivered. Choose another configuration and send again.")
+		return
 	}
+
 	compactCtx, compactCancel := context.WithTimeout(ctx, 15*time.Second)
 	compactErr := s.applyCompaction(compactCtx, rt, c, execution, job.compactionThreshold)
 	compactCancel()
@@ -456,8 +454,8 @@ func (s *Service) run(ctx context.Context, chatID string, message storage.Messag
 		return
 	}
 	for _, prior := range priorHistory {
-		if prior.Info.Role == "user" {
-			knownUsers[prior.Info.ID] = true
+		if prior.Type == "user" {
+			knownUsers[prior.ID] = true
 		}
 	}
 	var runtimeID string
@@ -472,25 +470,20 @@ func (s *Service) run(ctx context.Context, chatID string, message storage.Messag
 	priorUsers := maps.Clone(knownUsers)
 	secrets := redaction.Values(ctx, s.Store, chatID, endpoint.Password, endpoint.ProviderKey)
 	captureEvent := func(kind string, payload json.RawMessage) error {
-		if endpoint.V2 && kind == "session.renamed" {
+		if kind == "session.renamed" {
 			s.captureTitle(turnCtx, chatID, message.ID, payload, secrets)
-			return nil
-		}
-		// Persist complete part snapshots rather than text fragments. Separate
-		// deltas could expose a credential split across multiple observations.
-		if kind == "message.part.delta" {
 			return nil
 		}
 		clean := redaction.JSON(payload, secrets...)
 		if err := s.Store.AppendActivity(turnCtx, chatID, rand.Text(), "runtime."+kind, clean); err != nil {
 			return err
 		}
-		if kind == "session.error" {
+		if kind == "session.execution.failed" {
 			runtimeFailure.Store(true)
 		}
 		var event runtimeEvent
 		_ = json.Unmarshal(payload, &event)
-		if kind == "question.asked" && event.Properties.ID != "" || kind == "message.updated" && event.Properties.Info.Role == "user" && !priorUsers[event.Properties.Info.ID] {
+		if kind == "form.created" && event.Data.Form.ID != "" || kind == "session.inbox.delivered" && event.Data.InboxID != "" && !priorUsers[event.Data.InboxID] {
 			runtimeAccepted.Store(true)
 		}
 		return s.runtimeActivity(chatID, activity, kind, payload)
@@ -501,9 +494,6 @@ func (s *Service) run(ctx context.Context, chatID string, message storage.Messag
 		result := captureErrors
 		go func() {
 			result <- rt.stream(turnCtx, c.SessionID, ready, captureEvent, func(session, kind string, payload json.RawMessage) error {
-				if kind == "message.part.delta" {
-					return nil
-				}
 				return s.Store.CaptureSubagentEvent(turnCtx, chatID, session, kind, redaction.JSON(payload, secrets...))
 			})
 		}()
@@ -538,31 +528,7 @@ func (s *Service) run(ctx context.Context, chatID string, message storage.Messag
 	job.attempted.Store(true)
 	go func() {
 		defer close(promptDone)
-		if rt.endpoint.V2 {
-			result <- rt.submitV2(promptCtx, c.SessionID, execution, storage.MessageCommand(message), parts)
-			return
-		}
-		var response runtimeMessage
-		route := sessionPath(c.SessionID) + "/message"
-		input := map[string]any{"model": map[string]string{"providerID": execution.Provider, "modelID": execution.Model}, "variant": execution.Variant, "parts": parts}
-		if command := storage.MessageCommand(message); command != nil {
-			route = sessionPath(c.SessionID) + "/command"
-			arguments := command.Arguments
-			files := []map[string]string{}
-			for _, part := range parts {
-				if part["type"] == "text" {
-					arguments += "\n\n" + part["text"]
-				} else {
-					files = append(files, part)
-				}
-			}
-			input = map[string]any{"command": command.Name, "arguments": arguments, "messageID": command.MessageID, "model": execution.Provider + "/" + execution.Model, "variant": execution.Variant, "parts": files}
-		}
-		err := rt.call(promptCtx, "POST", route, input, &response)
-		if err == nil && (response.Info.ID == "" || response.Info.Role != "assistant") {
-			err = errors.New("runtime completion response was incomplete")
-		}
-		result <- err
+		result <- rt.submitV2(promptCtx, c.SessionID, execution, storage.MessageCommand(message), parts)
 	}()
 	ticker := time.NewTicker(250 * time.Millisecond)
 	defer ticker.Stop()
@@ -700,7 +666,7 @@ func (s *Service) run(ctx context.Context, chatID string, message storage.Messag
 			var rejected *responseError
 			if errors.As(err, &rejected) && rejected.status >= 400 && rejected.status < 500 && rejected.status != 409 {
 				fail(rejected.Error() + ". Check the installation model and agent configuration.")
-			} else if err != nil || captureErr != nil || runtimeID == "" || (rt.endpoint.V2 && !completed && !providerFailure) {
+			} else if err != nil || captureErr != nil || runtimeID == "" || (!completed && !providerFailure) {
 				keepActivity = true
 				_ = s.transition(chatID, message.ID, storage.Waiting, "Agent delivery or completion is uncertain. The accepted message will not be resent. Saved activity may be incomplete.")
 			} else if providerFailure || runtimeFailure.Load() {
@@ -737,33 +703,6 @@ func (s *Service) captureHistory(ctx context.Context, rt *runtime, c storage.Cha
 		}
 	}
 	command := storage.MessageCommand(accepted)
-	parents := map[string]bool{}
-	if command != nil && !rt.endpoint.V2 {
-		// OpenCode adds synthetic user text after a command subtask. The parent
-		// agent's summary of that text completes the same accepted turn.
-		rootSeen := false
-		for _, raw := range history {
-			var m runtimeMessage
-			if err := json.Unmarshal(raw, &m); err != nil {
-				return false, err
-			}
-			if m.Info.ID == command.MessageID {
-				rootSeen = true
-				parents[m.Info.ID] = true
-			}
-			if !rootSeen || m.Info.Role != "user" || len(m.Parts) == 0 {
-				continue
-			}
-			synthetic := true
-			for _, part := range m.Parts {
-				synthetic = synthetic && part.Type == "text" && part.Synthetic
-			}
-			if synthetic {
-				parents[m.Info.ID] = true
-				knownUsers[m.Info.ID] = true
-			}
-		}
-	}
 	providerFailure := false
 	*completed = false
 	unknownUsers := 0
@@ -772,7 +711,7 @@ func (s *Service) captureHistory(ctx context.Context, rt *runtime, c storage.Cha
 		if err := json.Unmarshal(raw, &m); err != nil {
 			return false, err
 		}
-		if m.Info.Role == "user" && !knownUsers[m.Info.ID] {
+		if m.Type == "user" && !knownUsers[m.ID] {
 			unknownUsers++
 		}
 	}
@@ -820,73 +759,66 @@ func (s *Service) captureHistory(ctx context.Context, rt *runtime, c storage.Cha
 		if err := json.Unmarshal(raw, &m); err != nil {
 			return false, err
 		}
-		if m.Info.Role == "user" && !knownUsers[m.Info.ID] {
-			var text strings.Builder
+		if m.Type == "user" && !knownUsers[m.ID] {
 			var files []string
-			for _, part := range m.Parts {
-				if part.Type == "file" {
-					files = append(files, part.Filename+"\x00"+part.MIME+"\x00"+part.URL)
-				}
-				if part.Type == "text" {
-					text.WriteString(part.Text)
-				}
+			for _, file := range m.Files {
+				files = append(files, file.Name+"\x00"+file.Mime+"\x00data:"+file.Mime+";base64,"+file.Data)
 			}
-			if command != nil && !rt.endpoint.V2 && m.Info.ID != command.MessageID {
-				return false, errors.New("runtime command message identity does not match accepted input")
-			}
-			if command == nil && (text.String() != redaction.Text(acceptedText, secrets...) || strings.Join(files, "\x01") != strings.Join(acceptedFiles, "\x01")) {
+			if command == nil && (m.Text != redaction.Text(acceptedText, secrets...) || strings.Join(files, "\x01") != strings.Join(acceptedFiles, "\x01")) {
 				return false, errors.New("runtime user message does not match accepted input")
 			}
-			if *runtimeID != "" && *runtimeID != m.Info.ID {
+			if *runtimeID != "" && *runtimeID != m.ID {
 				return false, errors.New("unexpected concurrent runtime user message")
 			}
-			if err := s.Store.LinkRuntimeMessage(ctx, c.ID, messageID, m.Info.ID); err != nil {
+			if err := s.Store.LinkRuntimeMessage(ctx, c.ID, messageID, m.ID); err != nil {
 				return false, err
 			}
-			*runtimeID = m.Info.ID
-			knownUsers[m.Info.ID] = true
+			*runtimeID = m.ID
+			knownUsers[m.ID] = true
 		}
-		if rt.endpoint.V2 && m.Info.Role == "idle" && *runtimeID != "" && m.Info.ParentID == *runtimeID {
-			*completed = m.Info.Finish == "succeeded" || m.Info.Finish == "failed"
-			providerFailure = m.Info.Finish == "failed"
+		if m.Type == "idle" && *runtimeID != "" && m.ParentID == *runtimeID {
+			*completed = m.Outcome == "succeeded" || m.Outcome == "failed"
+			providerFailure = m.Outcome == "failed"
 			continue
 		}
-		if m.Info.Role != "assistant" {
+		if m.Type != "assistant" && m.Type != "compaction" {
 			continue
 		}
-		if (m.Info.ParentID == *runtimeID || parents[m.Info.ParentID]) && len(m.Info.Error) > 0 && string(m.Info.Error) != "null" {
-			providerFailure = true
-		}
-		if m.Info.ParentID == *runtimeID || parents[m.Info.ParentID] {
-			*completed = m.Info.Time.Completed > 0 && (m.Info.Finish != "" && m.Info.Finish != "tool-calls" || len(m.Info.Error) > 0 && string(m.Info.Error) != "null")
+		if m.ParentID == *runtimeID {
+			hasError := len(m.Error) > 0 && string(m.Error) != "null"
+			providerFailure = providerFailure || hasError
+			*completed = m.Time.Completed > 0 && (m.Finish != "" && m.Finish != "tool-calls" || hasError)
 			var runtimeError struct {
-				Name string `json:"name"`
+				Type string
 			}
-			_ = json.Unmarshal(m.Info.Error, &runtimeError)
+			_ = json.Unmarshal(m.Error, &runtimeError)
 			// An abort snapshot does not establish that child processes exited.
-			if runtimeError.Name == "MessageAbortedError" {
+			if runtimeError.Type == "aborted" {
 				*completed = false
 			}
-			for _, part := range m.Parts {
+			for _, part := range m.Content {
 				if part.Type == "tool" && part.State.Status != "completed" && part.State.Status != "error" {
 					*completed = false
 				}
 			}
 		}
 		hash := sha256.Sum256(raw)
-		if seen[m.Info.ID] == hash {
+		if seen[m.ID] == hash {
 			continue
 		}
 		var text strings.Builder
-		for _, p := range m.Parts {
+		if m.Type == "compaction" {
+			text.WriteString(m.Summary)
+		}
+		for _, p := range m.Content {
 			if p.Type == "text" {
 				text.WriteString(p.Text)
 			}
 		}
-		if err := s.Store.SaveRuntimeMessage(ctx, rand.Text(), storage.Message{ChatID: c.ID, RuntimeMessageID: m.Info.ID, Role: "assistant", Text: text.String(), Provider: m.Info.Provider, Model: m.Info.Model, Payload: raw}); err != nil {
+		if err := s.Store.SaveRuntimeMessage(ctx, rand.Text(), storage.Message{ChatID: c.ID, RuntimeMessageID: m.ID, Role: "assistant", Text: text.String(), Provider: m.Model.ProviderID, Model: m.Model.ID, Payload: raw}); err != nil {
 			return false, err
 		}
-		seen[m.Info.ID] = hash
+		seen[m.ID] = hash
 	}
 	return providerFailure, nil
 }
@@ -1018,21 +950,18 @@ func (s *Service) Reply(ctx context.Context, chatID, questionID string, answers 
 	if err := s.Store.AppendActivity(ctx, chatID, rand.Text(), "question.answer", redaction.JSON(payload, redaction.Values(ctx, s.Store, chatID, e.Password, e.ProviderKey)...)); err != nil {
 		return err
 	}
-	route := "/question/" + url.PathEscape(questionID) + "/reply"
-	body := map[string]any{"answers": answers}
-	if rt.endpoint.V2 {
-		route = sessionPath(c.SessionID) + "/form/" + url.PathEscape(questionID) + "/reply"
-		answer := map[string]any{}
-		for i, group := range answers {
-			key := "q" + strconv.Itoa(i)
-			if question.Questions[i].Multiple {
-				answer[key] = group
-			} else {
-				answer[key] = group[0]
-			}
+
+	route := sessionPath(c.SessionID) + "/form/" + url.PathEscape(questionID) + "/reply"
+	answer := map[string]any{}
+	for i, group := range answers {
+		key := "q" + strconv.Itoa(i)
+		if question.Questions[i].Multiple {
+			answer[key] = group
+		} else {
+			answer[key] = group[0]
 		}
-		body = map[string]any{"answer": answer}
 	}
+	body := map[string]any{"answer": answer}
 	if err := rt.call(ctx, "POST", route, body, nil); err != nil {
 		_ = s.transition(chatID, c.ActiveMessageID, storage.Waiting, "Question reply delivery is uncertain. Refresh the live questions before continuing.")
 		return errors.New("question reply uncertain; refresh before continuing")

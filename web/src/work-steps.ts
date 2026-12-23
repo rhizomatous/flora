@@ -103,7 +103,7 @@ export function parseReasoningSummary(text: string): { headline?: string; body: 
 
 /** Identifies `read` tool parts that inspect a directory rather than a single file. */
 export function isDirectoryRead(part: Part): boolean {
-  if (part.type !== "tool" || part.tool !== "read") return false;
+  if (part.type !== "tool" || part.name !== "read") return false;
   const output = part.state?.output ?? "";
   if (output.includes("<type>directory</type>") || output.includes("<entries>")) return true;
   const target = fileToolPath(part);
@@ -124,22 +124,22 @@ export function formatToolTitle(part: Part): string {
   const input = toolDisplayInputSchema.parse(part.state?.input);
   const rawTitle = part.state?.title?.trim() ?? "";
 
-  if (part.tool === "apply_patch") {
+  if (part.name === "apply_patch") {
     const edited = editedFilesFromPart(part);
     if (edited.length === 1 && edited[0] !== undefined) return `Edited ${edited[0]}`;
     if (edited.length > 1) return `Edited ${edited.length} files`;
     return rawTitle || "Edited files";
   }
 
-  if (part.tool === "edit" || part.tool === "write") {
-    const verb = part.tool === "write" ? "Wrote" : "Edited";
-    if (rawTitle !== "" && !isPathLikeTitle(rawTitle, input.filePath)) return rawTitle;
-    const target = formatWorkspacePath(input.filePath ?? rawTitle);
+  if (part.name === "edit" || part.name === "write") {
+    const verb = part.name === "write" ? "Wrote" : "Edited";
+    if (rawTitle !== "" && !isPathLikeTitle(rawTitle, input.path)) return rawTitle;
+    const target = formatWorkspacePath(input.path ?? rawTitle);
     return target === "" ? `${verb} file` : `${verb} ${target}`;
   }
 
-  if (part.tool === "read") {
-    const rawPath = input.filePath ?? input.path;
+  if (part.name === "read") {
+    const rawPath = input.path;
     if (rawTitle !== "" && !isPathLikeTitle(rawTitle, rawPath)) return rawTitle;
     const directory = isDirectoryRead(part);
     const target = formatWorkspacePath(rawPath ?? rawTitle);
@@ -148,7 +148,7 @@ export function formatToolTitle(part: Part): string {
     return directory ? "Listed directory" : "Read file";
   }
 
-  if (part.tool === "glob" || part.tool === "list") {
+  if (part.name === "glob" || part.name === "list") {
     if (
       rawTitle !== "" &&
       !isPathLikeTitle(rawTitle, input.path) &&
@@ -164,7 +164,7 @@ export function formatToolTitle(part: Part): string {
     return "Listed files";
   }
 
-  if (part.tool === "grep") {
+  if (part.name === "grep") {
     const pattern = input.pattern?.trim();
     if (pattern !== undefined && pattern !== "") {
       const target =
@@ -179,13 +179,13 @@ export function formatToolTitle(part: Part): string {
     return "Searched files";
   }
 
-  if (part.tool === "webfetch") {
+  if (part.name === "webfetch") {
     if (rawTitle !== "") return rawTitle;
     if (input.url !== undefined && input.url.trim() !== "") return `Fetched ${input.url.trim()}`;
     return "Fetched page";
   }
 
-  if (part.tool === "bash") {
+  if (part.name === "shell") {
     if (rawTitle !== "") return rawTitle;
     if (input.description !== undefined && input.description.trim() !== "") {
       return input.description.trim();
@@ -193,7 +193,7 @@ export function formatToolTitle(part: Part): string {
     return "Running command";
   }
 
-  if (part.tool === "task") {
+  if (part.name === "subagent") {
     if (rawTitle !== "") return rawTitle;
     if (input.description !== undefined && input.description.trim() !== "") {
       return input.description.trim();
@@ -201,18 +201,18 @@ export function formatToolTitle(part: Part): string {
     return "Subagent task";
   }
 
-  if (part.tool === "question") return rawTitle || "Waiting for your answer";
+  if (part.name === "question") return rawTitle || "Waiting for your answer";
   if (rawTitle !== "") return rawTitle;
   if (input.description !== undefined && input.description.trim() !== "") {
     return input.description.trim();
   }
-  return part.tool ?? "Tool";
+  return part.name ?? "Tool";
 }
 
 /** Extracts edited workspace-relative paths from `apply_patch`, `edit`, and `write` tool parts. */
 export function editedFilesFromPart(part: Part): string[] {
   if (part.type !== "tool") return [];
-  if (part.tool === "apply_patch") {
+  if (part.name === "apply_patch") {
     const source = `${part.state?.title ?? ""}\n${part.state?.output ?? ""}`;
     const files: string[] = [];
     for (const line of source.split("\n")) {
@@ -221,10 +221,10 @@ export function editedFilesFromPart(part: Part): string[] {
     }
     if (files.length > 0) return [...new Set(files)];
   }
-  if (part.tool === "edit" || part.tool === "write") {
-    const { filePath } = toolDisplayInputSchema.parse(part.state?.input);
-    if (filePath !== undefined && filePath.trim() !== "") {
-      return [formatWorkspacePath(filePath)];
+  if (part.name === "edit" || part.name === "write") {
+    const { path } = toolDisplayInputSchema.parse(part.state?.input);
+    if (path !== undefined && path.trim() !== "") {
+      return [formatWorkspacePath(path)];
     }
   }
   return [];
@@ -241,9 +241,9 @@ export function countEditedFiles(steps: readonly { part: Part }[]): number {
 }
 
 function fileToolPath(part: Part): string | undefined {
-  if (part.type !== "tool" || !fileTools.has(part.tool ?? "")) return undefined;
+  if (part.type !== "tool" || !fileTools.has(part.name ?? "")) return undefined;
   const input = toolDisplayInputSchema.parse(part.state?.input);
-  const candidate = input.filePath ?? input.path ?? part.state?.title;
+  const candidate = input.path ?? part.state?.title;
   if (candidate === undefined || candidate.trim() === "") return undefined;
   return resolveContainerPath(candidate);
 }
@@ -442,7 +442,7 @@ export function isEnvironmentSetupPart(part: Part): boolean {
   if (target !== undefined) {
     return containerSystemRoots.some((root) => target === root || target.startsWith(`${root}/`));
   }
-  if (part.tool === "bash") {
+  if (part.name === "shell") {
     const { command } = toolDisplayInputSchema.parse(part.state?.input);
     if (command !== undefined) return isEnvironmentBashCommand(command);
   }
@@ -453,8 +453,8 @@ export function isEnvironmentSetupPart(part: Part): boolean {
 export function workStepGroupKind(part: Part): WorkGroupKind | undefined {
   if (!isCompletedWithoutError(part)) return undefined;
   if (isEnvironmentSetupPart(part)) return "environment";
-  if (fileTools.has(part.tool ?? "")) return "exploration";
-  if (part.tool === "bash") {
+  if (fileTools.has(part.name ?? "")) return "exploration";
+  if (part.name === "shell") {
     const { command } = toolDisplayInputSchema.parse(part.state?.input);
     if (command === undefined) return undefined;
     if (isCheckBashCommand(command)) return "checks";
@@ -467,9 +467,9 @@ export function workGroupLabel(kind: WorkGroupKind, steps: readonly { part: Part
   if (kind === "environment") return "Environment setup";
   if (kind === "checks") return `Ran ${steps.length} checks`;
   if (kind === "git") return "Checked repository state";
-  const reads = steps.filter(({ part }) => part.tool === "read").length;
-  const globs = steps.filter(({ part }) => part.tool === "glob" || part.tool === "list").length;
-  const greps = steps.filter(({ part }) => part.tool === "grep").length;
+  const reads = steps.filter(({ part }) => part.name === "read").length;
+  const globs = steps.filter(({ part }) => part.name === "glob" || part.name === "list").length;
+  const greps = steps.filter(({ part }) => part.name === "grep").length;
   if (reads === steps.length) return `Read ${reads} files`;
   if (globs === steps.length) return `Listed ${globs} directories`;
   if (greps === steps.length) return `Searched ${greps} times`;

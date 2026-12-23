@@ -126,12 +126,7 @@ func (s *Store) AcceptMessageWithCommand(ctx context.Context, chatID, requestID,
 			payloadFields["references"], _ = json.Marshal(references)
 		}
 		if command != nil {
-			saved := *command
-			saved.MessageID, err = commandMessageID(ctx, tx, chatID)
-			if err != nil {
-				return err
-			}
-			payloadFields["command"], _ = json.Marshal(saved)
+			payloadFields["command"], _ = json.Marshal(command)
 		}
 		payloadFields["execution"] = json.RawMessage(selectionJSON(&execution))
 		payloadFields["selection"] = json.RawMessage(selectionJSON(selection))

@@ -14,7 +14,7 @@ func TestSetupCaptureGrowthIsBoundedAndFullLogRetained(t *testing.T) {
 	f := newFixture(t)
 	s, _, p := testService(t, f)
 	ctx := context.Background()
-	chat, err := s.Store.CreateChat(ctx, p.ID, "Setup", testImage, "1.2.27")
+	chat, err := s.Store.CreateChat(ctx, p.ID, "Setup", testImage, "2.5.1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +115,7 @@ func TestSetupPreviewHidesWindowFragmentsAfterReplacementShrinkage(t *testing.T)
 	f := newFixture(t)
 	s, _, p := testService(t, f)
 	ctx := context.Background()
-	chat, err := s.Store.CreateChat(ctx, p.ID, "Setup", testImage, "1.2.27")
+	chat, err := s.Store.CreateChat(ctx, p.ID, "Setup", testImage, "2.5.1")
 	if err != nil {
 		t.Fatal(err)
 	}

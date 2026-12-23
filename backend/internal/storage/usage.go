@@ -22,32 +22,9 @@ type UsageSummary struct {
 	Collection         string   `json:"collection"`
 }
 
-type usagePayload struct {
-	Info struct {
-		ID       string `json:"id"`
-		Role     string `json:"role"`
-		ParentID string `json:"parentID"`
-		Provider string `json:"providerID"`
-		Model    string `json:"modelID"`
-		Time     struct {
-			Created   int64 `json:"created"`
-			Completed int64 `json:"completed"`
-		} `json:"time"`
-	} `json:"info"`
-	Parts []struct {
-		ID     string   `json:"id"`
-		Type   string   `json:"type"`
-		Cost   *float64 `json:"cost"`
-		Tokens struct {
-			Input     *float64 `json:"input"`
-			Output    *float64 `json:"output"`
-			Reasoning *float64 `json:"reasoning"`
-			Cache     struct {
-				Read  *float64 `json:"read"`
-				Write *float64 `json:"write"`
-			} `json:"cache"`
-		} `json:"tokens"`
-	} `json:"parts"`
+type usageTokens struct {
+	Total, Input, Output, Reasoning *float64
+	Cache                           struct{ Read, Write *float64 }
 }
 
 func tokenCount(n *float64) *int64 {
@@ -74,10 +51,10 @@ func (s *Store) SaveUsageMessage(ctx context.Context, chatID, sessionID, turnID,
 	return s.write(ctx, func(tx *sql.Tx) error {
 		// Main transcript capture can advance while the background worker reads
 		// runtime history. Read its latest committed snapshot in this transaction.
-		var identity usagePayload
+		var identity RuntimeMessage
 		_ = json.Unmarshal(raw, &identity)
 		var latest string
-		err := tx.QueryRowContext(ctx, `SELECT m.payload FROM messages m JOIN chats c ON c.id=m.chat_id WHERE m.chat_id=? AND c.session_id=? AND m.runtime_message_id=? AND m.role='assistant' AND c.updated_at<>?`, chatID, sessionID, identity.Info.ID, revision).Scan(&latest)
+		err := tx.QueryRowContext(ctx, `SELECT m.payload FROM messages m JOIN chats c ON c.id=m.chat_id WHERE m.chat_id=? AND c.session_id=? AND m.runtime_message_id=? AND m.role='assistant' AND c.updated_at<>?`, chatID, sessionID, identity.ID, revision).Scan(&latest)
 		if err != nil && err != sql.ErrNoRows {
 			return err
 		}
@@ -89,45 +66,40 @@ func (s *Store) SaveUsageMessage(ctx context.Context, chatID, sessionID, turnID,
 }
 
 func saveUsageMessage(ctx context.Context, tx *sql.Tx, chatID, sessionID, turnID string, raw json.RawMessage) error {
-	var m usagePayload
-	// An incompatible optional accounting payload must not block transcript capture.
-	if err := json.Unmarshal(raw, &m); err != nil {
-		// Retain the identity even when optional counters are malformed.
-		var identity struct {
-			Info json.RawMessage `json:"info"`
-		}
-		if json.Unmarshal(raw, &identity) != nil || json.Unmarshal(identity.Info, &m.Info) != nil {
-			return nil
-		}
-		m.Parts = nil
+	var m RuntimeMessage
+	if json.Unmarshal(raw, &m) != nil {
+		return nil
 	}
-	if m.Info.Role != "assistant" || m.Info.ID == "" || sessionID == "" {
+	if (m.Type != "assistant" && m.Type != "compaction") || m.ID == "" || sessionID == "" {
 		return nil
 	}
 	if turnID == "" {
-		if err := tx.QueryRowContext(ctx, `SELECT id FROM messages WHERE chat_id=? AND runtime_message_id=? AND role='user' AND EXISTS(SELECT 1 FROM chats WHERE id=? AND session_id=?)`, chatID, m.Info.ParentID, chatID, sessionID).Scan(&turnID); err != nil && err != sql.ErrNoRows {
+		if err := tx.QueryRowContext(ctx, `SELECT id FROM messages WHERE chat_id=? AND runtime_message_id=? AND role='user' AND EXISTS(SELECT 1 FROM chats WHERE id=? AND session_id=?)`, chatID, m.ParentID, chatID, sessionID).Scan(&turnID); err != nil && err != sql.ErrNoRows {
 			return err
 		}
 	}
 	var previousRaw string
 	var previousTurn sql.NullString
-	err := tx.QueryRowContext(ctx, `SELECT payload,turn_id FROM usage_messages WHERE chat_id=? AND session_id=? AND message_id=?`, chatID, sessionID, m.Info.ID).Scan(&previousRaw, &previousTurn)
+	err := tx.QueryRowContext(ctx, `SELECT payload,turn_id FROM usage_messages WHERE chat_id=? AND session_id=? AND message_id=?`, chatID, sessionID, m.ID).Scan(&previousRaw, &previousTurn)
 	if err != nil && err != sql.ErrNoRows {
 		return err
 	}
 	if err == nil && previousRaw == string(raw) && (turnID == "" || previousTurn.String == turnID) {
 		return nil
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO usage_messages VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(chat_id,session_id,message_id) DO UPDATE SET turn_id=coalesce(excluded.turn_id,usage_messages.turn_id),provider=excluded.provider,model=excluded.model,created_ms=excluded.created_ms,payload=excluded.payload`, chatID, sessionID, m.Info.ID, nullString(turnID), m.Info.Provider, m.Info.Model, m.Info.Time.Created, string(raw))
+	_, err = tx.ExecContext(ctx, `INSERT INTO usage_messages VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(chat_id,session_id,message_id) DO UPDATE SET turn_id=coalesce(excluded.turn_id,usage_messages.turn_id),provider=excluded.provider,model=excluded.model,created_ms=excluded.created_ms,payload=excluded.payload`, chatID, sessionID, m.ID, nullString(turnID), m.Model.ProviderID, m.Model.ID, m.Time.Created, string(raw))
 	if err != nil {
 		return err
 	}
-	for _, p := range m.Parts {
-		if p.Type != "step-finish" || p.ID == "" {
-			continue
+	// One OpenCode assistant message identifies one call, including across retries of capture.
+	var tokens *usageTokens
+	if json.Unmarshal(m.Tokens, &tokens) == nil && tokens != nil {
+		var amount *float64
+		if json.Unmarshal(m.Cost, &amount) != nil {
+			amount = nil
 		}
-		cost := estimatedCost(p.Cost)
-		_, err = tx.ExecContext(ctx, `INSERT INTO usage_steps VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(chat_id,session_id,message_id,step_id) DO UPDATE SET cost_nanos=coalesce(excluded.cost_nanos,usage_steps.cost_nanos),input_tokens=excluded.input_tokens,output_tokens=excluded.output_tokens,reasoning_tokens=excluded.reasoning_tokens,cache_read_tokens=excluded.cache_read_tokens,cache_write_tokens=excluded.cache_write_tokens`, chatID, sessionID, m.Info.ID, p.ID, cost, tokenCount(p.Tokens.Input), tokenCount(p.Tokens.Output), tokenCount(p.Tokens.Reasoning), tokenCount(p.Tokens.Cache.Read), tokenCount(p.Tokens.Cache.Write))
+		cost := estimatedCost(amount)
+		_, err = tx.ExecContext(ctx, `INSERT INTO usage_steps VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(chat_id,session_id,message_id,step_id) DO UPDATE SET cost_nanos=coalesce(excluded.cost_nanos,usage_steps.cost_nanos),input_tokens=excluded.input_tokens,output_tokens=excluded.output_tokens,reasoning_tokens=excluded.reasoning_tokens,cache_read_tokens=excluded.cache_read_tokens,cache_write_tokens=excluded.cache_write_tokens`, chatID, sessionID, m.ID, m.ID, cost, tokenCount(tokens.Input), tokenCount(tokens.Output), tokenCount(tokens.Reasoning), tokenCount(tokens.Cache.Read), tokenCount(tokens.Cache.Write))
 		if err != nil {
 			return err
 		}

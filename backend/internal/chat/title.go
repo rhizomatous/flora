@@ -13,12 +13,12 @@ import (
 )
 
 func (s *Service) captureTitle(ctx context.Context, chatID, messageID string, raw json.RawMessage, secrets []string) {
-	var event struct{ Properties struct{ Title string } }
+	var event struct{ Data struct{ Title string } }
 	if json.Unmarshal(raw, &event) != nil {
 		return
 	}
 	if pending, _ := s.Store.ChatTitlePending(ctx, chatID, messageID); pending {
-		_ = s.Store.FinishChatTitle(ctx, chatID, cleanTitle(event.Properties.Title, secrets))
+		_ = s.Store.FinishChatTitle(ctx, chatID, cleanTitle(event.Data.Title, secrets))
 	}
 }
 
@@ -28,9 +28,7 @@ func (s *Service) completeTurn(ctx context.Context, c storage.Chat, messageID, r
 	if err := s.Store.CompleteTurn(ctx, c.ID, messageID, reason); err != nil {
 		return err
 	}
-	if !endpoint.V2 {
-		return nil
-	}
+
 	if pending, _ := s.Store.ChatTitlePending(ctx, c.ID, messageID); pending {
 		go s.readLateTitle(c, messageID, endpoint, secrets)
 	}
@@ -60,7 +58,7 @@ func (s *Service) readLateTitle(c storage.Chat, messageID string, endpoint provi
 }
 
 func CanRegenerateTitle(c storage.Chat) bool {
-	return c.SessionID != "" && c.Status != storage.Stopped && strings.TrimPrefix(c.HarnessVersion, "opencode/") == "2.5.1"
+	return c.SessionID != "" && c.Status != storage.Stopped && strings.TrimPrefix(c.HarnessVersion, "opencode/") == provisioning.RuntimeVersion
 }
 
 func (s *Service) RegenerateTitle(ctx context.Context, id string, revision int64) (storage.Chat, error) {
@@ -82,7 +80,7 @@ func (s *Service) RegenerateTitle(ctx context.Context, id string, revision int64
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 	endpoint, err := s.provisioner.Endpoint(ctx, c.ID)
-	if err != nil || !endpoint.V2 {
+	if err != nil {
 		return storage.Chat{}, unavailable
 	}
 	// Ignore rename events from this request. Only the revision-checked save

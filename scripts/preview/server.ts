@@ -27,23 +27,24 @@ export const previewFrameMs = 2500;
 // Shift only runtime timestamps; file ranges and tool inputs retain their recorded values.
 export function rebaseFrame(frame: Frame, offset: number): Frame {
   const rebased = structuredClone(frame);
-  for (const { info, parts } of rebased.history) {
+  for (const info of rebased.history) {
     info.time.created += offset;
-    if (info.role === "assistant" && info.time.completed !== undefined) {
+    if (info.type === "assistant" && info.time.completed !== undefined) {
       info.time.completed += offset;
     }
-    for (const part of parts) {
+    if (info.type === "user") continue;
+    for (const part of info.content) {
       if (part.type !== "tool") continue;
-      const { time } = part.state;
-      time.start += offset;
-      if (time.end !== undefined) time.end += offset;
+      const { time } = part;
+      time.created += offset;
+      if (time.completed !== undefined) time.completed += offset;
     }
   }
   return rebased;
 }
 
 function replayFrames(frames: Frame[]) {
-  const start = frames[0]?.history[0]?.info.time.created ?? Date.now();
+  const start = frames[0]?.history[0]?.time.created ?? Date.now();
   const offset = Date.now() - start;
   return frames.map((frame) => rebaseFrame(frame, offset));
 }
@@ -51,22 +52,19 @@ function replayFrames(frames: Frame[]) {
 const epoch = "2026-01-01T12:00:00.000Z";
 /** Projects captured OpenCode history into the same saved-message fields as captureHistory and AcceptMessage. */
 export function messages(frame: Frame, chatID: string) {
-  return frame.history.map(({ info, parts }) => {
-    const user = info.role === "user";
+  return frame.history.map((info) => {
+    const user = info.type === "user";
     return {
       ID: `saved-${info.id}`,
       ChatID: chatID,
       RequestID: user ? `request-${info.id}` : "",
       RuntimeMessageID: info.id,
-      Role: info.role,
-      Text: parts
-        .filter((p) => p.type === "text")
-        .map((p) => p.text)
-        .join(""),
-      Provider: user ? "" : info.providerID,
-      Model: user ? "" : info.modelID,
+      Role: info.type,
+      Text: user ? info.text : info.content.map((p) => (p.type === "text" ? p.text : "")).join(""),
+      Provider: user ? "" : info.model.providerID,
+      Model: user ? "" : info.model.id,
       CreatedAt: new Date(info.time.created).toISOString(),
-      Payload: user ? {} : { info, parts },
+      Payload: user ? {} : info,
     };
   });
 }
@@ -91,33 +89,43 @@ function subagentSnapshots(frame: Frame) {
     }
   >();
   for (const message of frame.history) {
-    for (const part of message.parts) {
+    if (message.type === "user") continue;
+    for (const part of message.content) {
       if (part.type !== "tool" || part.state.status === "pending") continue;
       const { state } = part;
-      const fixture = subagentFixtures.find((agent) => agent.id === state.metadata?.sessionId);
+      const childID =
+        typeof state.metadata === "object" &&
+        state.metadata !== null &&
+        "sessionID" in state.metadata
+          ? state.metadata.sessionID
+          : undefined;
+      const fixture = subagentFixtures.find((agent) => agent.id === childID);
       if (!fixture) continue;
       const finished = part.state.status === "completed";
       const child = present(fixture.frames[finished ? fixture.frames.length - 1 : 3]);
       const last = child.history.findLast(
-        ({ info }) => info.role === "assistant" && info.time.completed !== undefined,
-      )?.info;
-      const offset =
-        part.state.time.start - present(fixture.frames[0]?.history[0]).info.time.created;
+        (info) => info.type === "assistant" && info.time.completed !== undefined,
+      );
+      const offset = part.time.created - present(fixture.frames[0]?.history[0]).time.created;
       snapshots.set(fixture.id, {
         agent: {
           id: fixture.id,
           number: fixture.number,
-          parentID: message.info.sessionID,
+          parentID: message.sessionID,
           title: fixture.title,
-          ...(last?.role === "assistant" && {
-            model: { provider: last.providerID, model: last.modelID },
+          ...(last?.type === "assistant" && {
+            model: { provider: last.model.providerID, model: last.model.id },
           }),
-          ...(state.status === "completed" && { durationMs: state.time.end - state.time.start }),
+          ...(state.status === "completed" && {
+            durationMs: (part.time.completed ?? part.time.created) - part.time.created,
+          }),
           status: finished ? "idle" : "working",
           collection: "complete",
-          created: part.state.time.start,
+          created: part.time.created,
           updatedAt: new Date(
-            state.status === "completed" ? state.time.end : state.time.start,
+            state.status === "completed"
+              ? (part.time.completed ?? part.time.created)
+              : part.time.created,
           ).toISOString(),
         },
         frame: rebaseFrame(child, offset),
@@ -153,10 +161,10 @@ export function chatAt(scenario: (typeof demoScenarios)[number], frame: Frame, f
     ImageDigest: `flora-preview@sha256:${"0".repeat(64)}`,
     HarnessVersion: "2.5.1",
     ContainerID: "preview",
-    SessionID: frame.history[0]?.info.sessionID ?? "",
+    SessionID: frame.history[0]?.sessionID ?? "",
     Status: status,
     StatusReason: reason,
-    ActiveMessageID: status === "idle" ? "" : `saved-${frame.history[0]?.info.id}`,
+    ActiveMessageID: status === "idle" ? "" : `saved-${frame.history[0]?.id}`,
     CreatedAt: epoch,
     UpdatedAt: epoch,
     StartingCommits: Object.fromEntries(
@@ -229,14 +237,13 @@ export function chatPreview(): Plugin {
       ]),
     );
     const newFrame = present(frames.at(-1));
-    const messageID = `saved-${present(newFrame.history[0]).info.id}`;
+    const messageID = `saved-${present(newFrame.history[0]).id}`;
     if (existing) {
       const previous = present(playback.get(id));
       const previousFrame = present(previous.frames.at(-1));
-      const { sessionID } = present(previousFrame.history[0]).info;
+      const { sessionID } = present(previousFrame.history[0]);
       for (const message of newFrame.history) {
-        message.info.sessionID = sessionID;
-        for (const part of message.parts) part.sessionID = sessionID;
+        message.sessionID = sessionID;
       }
       newFrame.history.unshift(...previousFrame.history);
       existing.frames = [newFrame];
@@ -482,7 +489,7 @@ export function chatPreview(): Plugin {
         continuationBlockedReason: "",
         automationRuns: automations.forChat(id),
         contextUsage: frame.history.some(
-          ({ info }) => info.role === "assistant" && info.time.completed !== undefined,
+          (info) => info.type === "assistant" && info.time.completed !== undefined,
         )
           ? { tokens: 79_600, limit: 200_000, provider: "anthropic", model: "claude-sonnet-4-6" }
           : { tokens: null, limit: null, provider: "", model: "" },

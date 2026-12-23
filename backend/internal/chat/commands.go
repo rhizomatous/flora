@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/rhizomatous/flora/backend/internal/provisioning"
 	"github.com/rhizomatous/flora/backend/internal/storage"
 )
 
@@ -78,6 +79,9 @@ func (s *Service) resolveCommand(ctx context.Context, chatID, text string) (*sto
 	}
 	items, err := s.Commands(ctx, chatID)
 	if err != nil {
+		if errors.Is(err, provisioning.ErrRuntimeVersion) {
+			return nil, err
+		}
 		return nil, &ControlError{Reason: "Could not load OpenCode commands. Try again."}
 	}
 	for _, item := range items {

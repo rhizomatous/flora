@@ -66,22 +66,23 @@ func TestModelAdmissionDiscoveryAndDelivery(t *testing.T) {
 	original := f.server.Config.Handler
 	prompts := make(chan storage.Execution, 4)
 	f.server.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/provider" {
-			io.WriteString(w, `{"connected":["anthropic"],"all":[{"id":"anthropic","models":{"claude-sonnet-4-6":{"variants":{"low":{},"high":{}},"capabilities":{"toolcall":true}}}}]}`)
+		if r.URL.Path == "/api/model" {
+			io.WriteString(w, fixtureModels)
 			return
 		}
-		if r.Method == "POST" && r.URL.Path == "/session/ses_one/message" {
+		if r.Method == "POST" && r.URL.Path == "/api/session/ses_one/model" {
 			raw, _ := io.ReadAll(r.Body)
 			r.Body = io.NopCloser(bytes.NewReader(raw))
 			var body struct {
 				Model struct {
 					Provider string `json:"providerID"`
-					ID       string `json:"modelID"`
+					ID       string
+					Variant  string
 				} `json:"model"`
 				Variant string `json:"variant"`
 			}
 			_ = json.Unmarshal(raw, &body)
-			prompts <- storage.Execution{Provider: body.Model.Provider, Model: body.Model.ID, Variant: body.Variant}
+			prompts <- storage.Execution{Provider: body.Model.Provider, Model: body.Model.ID, Variant: body.Model.Variant}
 		}
 		original.ServeHTTP(w, r)
 	})
@@ -133,8 +134,8 @@ func TestAutomationExecutionPolicy(t *testing.T) {
 	s.provisioner.(*testProvisioner).metadata = (&attachmentCatalogTransport{status: 200, body: testModelCatalog}).read
 	original := f.server.Config.Handler
 	f.server.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/provider" {
-			io.WriteString(w, `{"connected":["anthropic"],"all":[{"id":"anthropic","models":{"claude-sonnet-4-6":{"variants":{"high":{}},"capabilities":{"toolcall":true}}}}]}`)
+		if r.URL.Path == "/api/model" {
+			io.WriteString(w, fixtureModels)
 			return
 		}
 		original.ServeHTTP(w, r)
@@ -229,13 +230,13 @@ func TestRunningChatUsesItsOwnModels(t *testing.T) {
 	_ = s.Models(ctx)
 	original := f.server.Config.Handler
 	f.server.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/provider" {
-			io.WriteString(w, `{"connected":["anthropic"],"all":[{"id":"anthropic","models":{"runtime-only-model":{"name":"Runtime model","variants":{"careful":{}},"capabilities":{"toolcall":true,"input":{"image":true}}}}}]}`)
+		if r.URL.Path == "/api/model" {
+			io.WriteString(w, `{"data":[{"providerID":"anthropic","id":"runtime-only-model","type":"chat","enabled":true,"variants":[{"id":"careful"}],"capabilities":{"tools":true,"input":["image"]}}]}`)
 			return
 		}
 		original.ServeHTTP(w, r)
 	})
-	c, err := s.Store.CreateChat(ctx, project.ID, "Existing", testImage, "1.2.27")
+	c, err := s.Store.CreateChat(ctx, project.ID, "Existing", testImage, "2.5.1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -395,7 +396,7 @@ func TestDiscoveryUsesSavedImageWithoutWakingChat(t *testing.T) {
 	recorder := &discoveryRecorder{testProvisioner: p}
 	s.provisioner = recorder
 	other := "agent@sha256:" + strings.Repeat("c", 64)
-	c, err := s.Store.CreateChat(ctx, project.ID, "Other image", other, "1.2.27")
+	c, err := s.Store.CreateChat(ctx, project.ID, "Other image", other, "2.5.1")
 	if err != nil {
 		t.Fatal(err)
 	}

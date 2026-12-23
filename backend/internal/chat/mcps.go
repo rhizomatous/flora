@@ -50,7 +50,7 @@ func (s *Service) checkMCPs(ctx context.Context, rt *runtime, chatID string) (st
 				pending = true
 			}
 		}
-		if !rt.endpoint.V2 || !pending {
+		if !pending {
 			break
 		}
 		select {

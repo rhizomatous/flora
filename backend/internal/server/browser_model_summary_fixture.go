@@ -14,7 +14,7 @@ import (
 func seedModelSummaries(ctx context.Context, store *storage.Store, project storage.Project) (string, string, error) {
 	var ids []string
 	for i, title := range []string{"Review keyboard navigation", "Plan the next task", "Check an older response", "Inspect a custom model"} {
-		c, err := store.CreateChat(ctx, project.ID, title, "flora@sha256:"+strings.Repeat("a", 64), "1.2.27")
+		c, err := store.CreateChat(ctx, project.ID, title, "flora@sha256:"+strings.Repeat("a", 64), "2.5.1")
 		if err != nil {
 			return "", "", err
 		}
@@ -23,7 +23,7 @@ func seedModelSummaries(ctx context.Context, store *storage.Store, project stora
 			return "", "", err
 		}
 		save := func(session, id, provider, model string, created int) error {
-			raw := json.RawMessage(fmt.Sprintf(`{"info":{"id":%q,"role":"assistant","providerID":%q,"modelID":%q,"time":{"created":%d,"completed":%d}},"parts":[{"type":"step-finish","id":"step"}]}`, id, provider, model, created, created+1))
+			raw := json.RawMessage(fmt.Sprintf(`{"id":%q,"time":{"created":%d,"completed":%d},"type":"assistant","model":{"providerID":%q,"id":%q},"content":[]}`, id, created, created+1, provider, model))
 			return store.SaveUsageMessage(ctx, c.ID, session, "", "", raw)
 		}
 		if i != 1 {
@@ -57,8 +57,8 @@ func seedModelSummaries(ctx context.Context, store *storage.Store, project stora
 			}
 			text := "The chat view keeps the task in focus, with secondary details available when you need them.\n\n### Keyboard navigation\n\n- Tab through the sidebar and chat controls in reading order.\n- Focus a chat title to see its model and saved state.\n- Press Escape to close a summary and keep your place.\n\n### Drafts stay with the chat\n\nYour follow-up stays in the composer when you switch views or reload. Model choices apply to the next message; the model shown with the chat matches the follow-up composer."
 			raw, marshalErr := json.Marshal(map[string]any{
-				"info":  map[string]any{"id": "preview-response", "role": "assistant", "providerID": "anthropic", "modelID": "claude-haiku-4-5", "time": map[string]int{"created": 5, "completed": 6}},
-				"parts": []map[string]any{{"type": "text", "text": text}},
+				"id": "preview-response", "type": "assistant", "model": map[string]string{"providerID": "anthropic", "id": "claude-haiku-4-5"}, "time": map[string]int{"created": 5, "completed": 6},
+				"content": []map[string]any{{"type": "text", "text": text}},
 			})
 			if marshalErr != nil {
 				return "", "", marshalErr

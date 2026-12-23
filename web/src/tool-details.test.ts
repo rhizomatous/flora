@@ -13,7 +13,7 @@ import {
 const tool = (name: string, state: NonNullable<Part["state"]>): Part => ({
   id: "tool-1",
   type: "tool",
-  tool: name,
+  name,
   state,
 });
 
@@ -109,7 +109,7 @@ test("extractPatchView reads apply_patch metadata.files and edit metadata.diff",
 
   const editPart = tool("edit", {
     status: "completed",
-    input: { filePath: "/workspace/app/page.tsx" },
+    input: { path: "/workspace/app/page.tsx" },
     metadata: {
       diff: [
         "Index: /workspace/app/page.tsx",
@@ -162,7 +162,7 @@ test("parseReadOutput strips XML wrappers and sequential line prefixes for files
   const fileRead = tool("read", {
     status: "completed",
     title: "package.json",
-    input: { filePath: "/workspace/package.json" },
+    input: { path: "/workspace/package.json" },
     output: [
       "<path>/workspace/package.json</path>",
       "<type>file</type>",
@@ -187,7 +187,7 @@ test("parseReadOutput strips XML wrappers and sequential line prefixes for files
   const dirRead = tool("read", {
     status: "completed",
     title: "",
-    input: { filePath: "/workspace" },
+    input: { path: "/workspace" },
     output: [
       "<path>/workspace</path>",
       "<type>directory</type>",
@@ -212,13 +212,13 @@ test("parseReadOutput strips XML wrappers and sequential line prefixes for files
 });
 
 test("parseTaskOutput extracts prompt and strips task_id and task_result tags", () => {
-  const taskPart = tool("task", {
+  const taskPart = tool("subagent", {
     status: "completed",
     title: "Map website styling",
     input: {
       description: "Map website styling",
       prompt: "Explore /workspace to map CSS tokens.",
-      subagent_type: "explore",
+      agent: "explore",
     },
     output: [
       "task_id: ses_dd1f5fdd6ffe1rADUVpUgBMbhw (for resuming to continue this task if needed)",
@@ -256,7 +256,7 @@ test("parseSearchOutput and parseWriteInput clean workspace paths and file conte
 
   const writePart = tool("write", {
     status: "completed",
-    input: { filePath: "/workspace/src/note.txt", content: "hello\nworld" },
+    input: { path: "/workspace/src/note.txt", content: "hello\nworld" },
   });
 
   expect(parseWriteInput(writePart)).toEqual({

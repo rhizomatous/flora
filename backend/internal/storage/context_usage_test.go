@@ -20,7 +20,7 @@ func TestContextUsesLatestMainCallAndMatchingLimit(t *testing.T) {
 		if !completed {
 			cacheRead, cacheWrite = 0, 0
 		}
-		raw := json.RawMessage(fmt.Sprintf(`{"info":{"id":%q,"role":"assistant","providerID":"provider","modelID":%q,"time":{"created":%d,"completed":%d},"tokens":{"total":%s,"input":%d,"output":%d,"reasoning":99,"cache":{"read":%d,"write":%d}}},"parts":[]}`, id, model, created, end, total, input, output, cacheRead, cacheWrite))
+		raw := json.RawMessage(fmt.Sprintf(`{"id":%q,"time":{"created":%d,"completed":%d},"tokens":{"total":%s,"input":%d,"output":%d,"reasoning":99,"cache":{"read":%d,"write":%d}},"type":"assistant","model":{"providerID":"provider","id":%q},"content":[]}`, id, created, end, total, input, output, cacheRead, cacheWrite, model))
 		must(t, s.SaveUsageMessage(ctx, c.ID, session, "", "", raw))
 	}
 	save("main", "old", "a", 1, "null", 800, 200, true)

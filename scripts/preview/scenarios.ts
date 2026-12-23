@@ -76,66 +76,47 @@ export function conversation(id: string, turns: Turn[]): Frame[] {
   const snapshot = () => frames.push(structuredClone({ history, questions: [] }));
   for (const turn of turns) {
     const parentID = `${id}-${history.length}`;
-    const user: Message = {
+    history.push({
       id: parentID,
       sessionID,
-      role: "user",
+      type: "user",
+      text: turn.user,
       time: { created: tick },
-      agent: "build",
-      model: { providerID: "anthropic", modelID: "claude-sonnet-4-6" },
-    };
-    history.push({
-      info: user,
-      parts: [
-        { id: `${parentID}-text`, messageID: parentID, sessionID, type: "text", text: turn.user },
-      ],
     });
     snapshot();
     for (const step of turn.steps) {
       tick += 4000;
       const messageID = `${id}-${history.length}`;
-      const info: Message = {
+      const part: Part =
+        "text" in step
+          ? { type: "text", text: step.text }
+          : {
+              id: `${messageID}-call`,
+              type: "tool",
+              name: step.tool,
+              time: { created: tick },
+              state: { status: "running", input: step.input, metadata: step.metadata ?? {} },
+            };
+      const message: Message = {
         id: messageID,
         sessionID,
         parentID,
-        role: "assistant",
+        type: "assistant",
         time: { created: tick },
-        providerID: "anthropic",
-        modelID: "claude-sonnet-4-6",
-        mode: "build",
-        agent: "build",
-        path: { cwd: "/workspace", root: "/workspace" },
-        cost: 0,
-        tokens: { input: 400, output: 120, reasoning: 0, cache: { read: 0, write: 0 } },
+        model: { providerID: "anthropic", id: "claude-sonnet-4-6" },
+        content: [part],
       };
-      const common = { id: `${messageID}-part`, messageID, sessionID };
-      const part: Part =
-        "text" in step
-          ? { ...common, type: "text", text: step.text }
-          : {
-              ...common,
-              type: "tool",
-              callID: `${messageID}-call`,
-              tool: step.tool,
-              state: {
-                status: "running",
-                input: step.input,
-                metadata: step.metadata ?? {},
-                time: { start: tick },
-              },
-            };
-      history.push({ info, parts: [part] });
+      history.push(message);
       snapshot();
       tick += 3000;
-      info.time.completed = tick;
+      message.time.completed = tick;
       if (part.type === "tool" && "tool" in step) {
+        part.time.completed = tick;
         part.state = {
+          ...part.state,
           status: "completed",
-          input: step.input,
-          output: step.output,
+          content: [{ type: "text", text: step.output }],
           title: typeof step.input.description === "string" ? step.input.description : step.tool,
-          metadata: step.metadata ?? {},
-          time: { start: tick - 3000, end: tick },
         };
       }
       snapshot();
@@ -144,15 +125,15 @@ export function conversation(id: string, turns: Turn[]): Frame[] {
   return frames;
 }
 
-function edit(filePath: string, oldString: string, newString: string): Step {
+function edit(path: string, oldString: string, newString: string): Step {
   return {
     tool: "edit",
-    input: { filePath, oldString, newString },
+    input: { path, oldString, newString },
     output: "Edit applied successfully.",
   };
 }
 function check(command: string, output: string): Step {
-  return { tool: "bash", input: { command, description: command }, output };
+  return { tool: "shell", input: { command, description: command }, output };
 }
 
 export const subagentFixtures = [
@@ -210,9 +191,9 @@ const subagentReviewFrames = conversation("subagents", [
         text: "I'll ask two subagents to review the UI and agent reliability, then bring their findings together.",
       },
       ...subagentFixtures.map((agent) => ({
-        tool: "task",
+        tool: "subagent",
         input: { description: agent.title, subagent_type: "general" },
-        metadata: { sessionId: agent.id },
+        metadata: { sessionID: agent.id },
         output: "Review complete. Open the subagent conversation to read its findings.",
       })),
       {

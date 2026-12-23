@@ -11,9 +11,9 @@ func TestReportedMainSessionModel(t *testing.T) {
 	s := openTest(t, root)
 	_, c := fixture(t, s)
 	must(t, s.BindRuntime(ctx, c.ID, "container", "main"))
-	save := func(session, id, provider, model string, created, completed int, parts string) {
+	save := func(session, id, provider, model string, created, completed int, tokens string) {
 		t.Helper()
-		raw := json.RawMessage(fmt.Sprintf(`{"info":{"id":%q,"role":"assistant","providerID":%q,"modelID":%q,"time":{"created":%d,"completed":%d}},"parts":%s}`, id, provider, model, created, completed, parts))
+		raw := json.RawMessage(fmt.Sprintf(`{"id":%q,"type":"assistant","model":{"providerID":%q,"id":%q},"time":{"created":%d,"completed":%d},"tokens":%s}`, id, provider, model, created, completed, tokens))
 		must(t, s.SaveUsageMessage(ctx, c.ID, session, "", "", raw))
 	}
 	check := func(provider, model string, count int, hasCall bool) {
@@ -25,21 +25,21 @@ func TestReportedMainSessionModel(t *testing.T) {
 		}
 	}
 	check("", "", 0, false)
-	save("child", "child", "other", "child-model", 99, 100, "[]")
+	save("child", "child", "other", "child-model", 99, 100, "null")
 	check("", "", 0, false)
-	save("main", "first", "provider", "a", 1, 2, "[]")
-	save("main", "pending", "provider", "b", 3, 0, "[]")
+	save("main", "first", "provider", "a", 1, 2, "null")
+	save("main", "pending", "provider", "b", 3, 0, "null")
 	check("provider", "a", 1, true)
 	// A step report counts even when optional usage counters are absent or invalid.
-	save("main", "second", "provider", "b", 4, 0, `[{"type":"step-finish","tokens":{"input":"unknown"}}]`)
+	save("main", "second", "provider", "b", 4, 0, `{"input":"unknown"}`)
 	check("provider", "b", 2, true)
-	save("main", "third", "provider", "a", 5, 6, "[]")
+	save("main", "third", "provider", "a", 5, 6, "null")
 	check("provider", "a", 2, true)
-	save("main", "z-tie", "other-provider", "a", 5, 6, "[]")
+	save("main", "z-tie", "other-provider", "a", 5, 6, "null")
 	check("other-provider", "a", 3, true)
-	save("main", "missing", "", "", 7, 8, "[]")
+	save("main", "missing", "", "", 7, 8, "null")
 	check("", "", 3, true)
-	save("main", "partial", "", "reported-model", 9, 10, "[]")
+	save("main", "partial", "", "reported-model", 9, 10, "null")
 	check("", "reported-model", 4, true)
 	must(t, s.Close())
 	s = openTest(t, root)
@@ -53,11 +53,11 @@ func TestPreviewUsageTracksLatestTaskOnVerifiedParent(t *testing.T) {
 	agents := []Subagent{{ID: "child", ParentID: "root"}, {ID: "nested", ParentID: "child"}}
 	save := func(session, id, model string, created, completed int, parts string) {
 		t.Helper()
-		raw := json.RawMessage(fmt.Sprintf(`{"info":{"id":%q,"role":"assistant","providerID":"provider","modelID":%q,"time":{"created":%d,"completed":%d}},"parts":[%s]}`, id, model, created, completed, parts))
+		raw := json.RawMessage(fmt.Sprintf(`{"id":%q,"type":"assistant","model":{"providerID":"provider","id":%q},"time":{"created":%d,"completed":%d},"content":[%s]}`, id, model, created, completed, parts))
 		must(t, s.SaveUsageMessage(ctx, c.ID, session, "", "", raw))
 	}
 	task := func(child string, start, end int) string {
-		return fmt.Sprintf(`{"type":"tool","tool":"task","state":{"metadata":{"sessionId":%q},"time":{"start":%d,"end":%d}}}`, child, start, end)
+		return fmt.Sprintf(`{"type":"tool","name":"subagent","state":{"metadata":{"sessionID":%q}},"time":{"created":%d,"completed":%d}}`, child, start, end)
 	}
 	save("root", "first", "parent", 1, 10, task("child", 2, 9))
 	save("child", "first", "old", 3, 7, task("nested", 4, 6))
@@ -77,7 +77,7 @@ func TestPreviewUsageTracksLatestTaskOnVerifiedParent(t *testing.T) {
 	if nested := children["nested"]; nested == nil || nested.Model == nil || nested.Model.Model != "inner" || nested.DurationMS == nil || *nested.DurationMS != 2 {
 		t.Fatalf("nested task used the wrong parent: %+v", nested)
 	}
-	save("child", "resume", "new", 22, 0, `{"type":"step-finish"}`)
+	save("child", "resume", "new", 22, 23, "")
 	save("root", "resume", "parent", 20, 27, task("child", 21, 26))
 	_, children, err = s.ChatPreviewUsage(ctx, c.ID, agents)
 	must(t, err)

@@ -43,14 +43,9 @@ func TestV2CompactionHistory(t *testing.T) {
 		if err != nil || len(history) != 1 {
 			t.Fatalf("unexpected history: %v, %v", history, err)
 		}
-		var input v2Message
-		if err := json.Unmarshal([]byte(row), &input); err != nil {
-			t.Fatal(err)
-		}
-		info := history[0]["info"].(object)
-		parts := history[0]["parts"].([]object)
-		if info["id"] != "checkpoint" || info["summary"] != true || info["compactionStatus"] != input.Status ||
-			(info["error"] != nil) != (input.Error != nil) || parts[0]["text"] != input.Summary {
+		var input, got runtimeMessage
+		raw, _ := json.Marshal(history[0])
+		if json.Unmarshal([]byte(row), &input) != nil || json.Unmarshal(raw, &got) != nil || got.Type != "compaction" || got.Status != input.Status || got.Summary != input.Summary || string(got.Error) != string(input.Error) {
 			t.Fatalf("lost compaction state: %v", history)
 		}
 	}
@@ -76,7 +71,7 @@ func TestV2HistoryAcrossPages(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	rt := newRuntime(provisioning.Endpoint{URL: server.URL, V2: true})
+	rt := newRuntime(provisioning.Endpoint{URL: server.URL})
 	defer rt.client.CloseIdleConnections()
 	var history []json.RawMessage
 	if err := rt.call(t.Context(), "GET", "/session/root/message", nil, &history); err != nil {
@@ -86,12 +81,12 @@ func TestV2HistoryAcrossPages(t *testing.T) {
 		t.Fatalf("wrong history: %s", history)
 	}
 	for _, raw := range history[1:] {
-		var m usageHistory
-		if err := json.Unmarshal(raw, &m); err != nil || m.Info.ParentID != "first" || m.Info.SessionID != "root" {
+		var m runtimeMessage
+		if err := json.Unmarshal(raw, &m); err != nil || m.ParentID != "first" || m.SessionID != "root" {
 			t.Fatalf("lost turn identity: %s", raw)
 		}
 	}
-	if !strings.Contains(string(history[1]), `"sessionId":"child"`) || !strings.Contains(string(history[3]), `"type":"step-finish"`) || !strings.Contains(string(history[3]), `"input":42`) {
+	if !strings.Contains(string(history[1]), `"sessionID":"child"`) || strings.Contains(string(history[3]), `"type":"step-finish"`) || !strings.Contains(string(history[3]), `"input":42`) {
 		t.Fatalf("missing usage: %s", history)
 	}
 }
@@ -110,7 +105,7 @@ func TestV2WaitFailureDoesNotRejectOrRepeatAcceptedPrompt(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	rt := newRuntime(provisioning.Endpoint{URL: server.URL, V2: true})
+	rt := newRuntime(provisioning.Endpoint{URL: server.URL})
 	defer rt.client.CloseIdleConnections()
 	err := rt.submitV2(t.Context(), "s", storage.Execution{Provider: "anthropic", Model: "fixture"}, nil, []map[string]string{{"type": "text", "text": "hello"}})
 	var rejected *responseError
@@ -120,19 +115,19 @@ func TestV2WaitFailureDoesNotRejectOrRepeatAcceptedPrompt(t *testing.T) {
 }
 
 func TestV2QuestionForm(t *testing.T) {
-	payload, err := eventV2([]byte(`{"type":"form.created","data":{"form":{"id":"form","sessionID":"s","metadata":{"kind":"question"},"fields":[{"type":"multiselect","key":"q0","title":"Choose","description":"Which?","options":[{"label":"Rose"}]},{"type":"string","key":"q1","custom":true}]}}}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var event struct {
-		Type       string
-		Properties Question
-	}
+	payload := []byte(`{"type":"form.created","data":{"form":{"id":"form","sessionID":"s","metadata":{"kind":"question"},"fields":[{"type":"multiselect","key":"q0","title":"Choose","description":"Which?","options":[{"label":"Rose"}]},{"type":"string","key":"q1","custom":true}]}}}`)
+	var event runtimeEvent
 	if err := json.Unmarshal(payload, &event); err != nil {
 		t.Fatal(err)
 	}
-	q := event.Properties
-	if event.Type != "question.asked" || q.SessionID != "s" || len(q.Questions) != 2 || !q.Questions[0].Multiple || q.Questions[1].Multiple || q.Questions[1].Custom == nil || !*q.Questions[1].Custom {
+	if keep, err := event.capture(); err != nil || !keep {
+		t.Fatal("question ignored", err)
+	}
+	q, err := event.Data.Form.question()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if event.Type != "form.created" || q.SessionID != "s" || len(q.Questions) != 2 || !q.Questions[0].Multiple || q.Questions[1].Multiple || q.Questions[1].Custom == nil || !*q.Questions[1].Custom {
 		t.Fatalf("incorrect question: %s", payload)
 	}
 }
@@ -173,7 +168,7 @@ func TestV2RegenerateTitle(t *testing.T) {
 				}
 			}))
 			defer server.Close()
-			rt := newRuntime(provisioning.Endpoint{URL: server.URL, V2: true})
+			rt := newRuntime(provisioning.Endpoint{URL: server.URL})
 			defer rt.client.CloseIdleConnections()
 			got := rt.generatedTitle(t.Context(), "root", "Preview", []string{"provider_SECRET"})
 			if got != tc.want || calls.Load() == 0 {
@@ -187,7 +182,6 @@ type titleProvisioner struct{ *testProvisioner }
 
 func (p titleProvisioner) Endpoint(ctx context.Context, id string) (provisioning.Endpoint, error) {
 	ep, err := p.testProvisioner.Endpoint(ctx, id)
-	ep.V2 = true
 	return ep, err
 }
 
@@ -275,5 +269,20 @@ func TestRegenerateTitlePreservesConcurrentRename(t *testing.T) {
 	got, err := s.Store.Chat(ctx, c.ID)
 	if err != nil || got.Title != "Mine" {
 		t.Fatalf("concurrent rename lost: %q, %v", got.Title, err)
+	}
+}
+
+func TestMissingActiveSessionsCannotConfirmIdle(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/session/active" {
+			t.Error("unexpected request", r.URL.Path)
+		}
+		io.WriteString(w, `{"data":null}`)
+	}))
+	defer server.Close()
+	rt := newRuntime(provisioning.Endpoint{URL: server.URL})
+	defer rt.client.CloseIdleConnections()
+	if err := rt.abort(t.Context(), "s"); err == nil {
+		t.Fatal("interrupted without execution state")
 	}
 }

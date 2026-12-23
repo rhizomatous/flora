@@ -79,7 +79,7 @@ export function interruptionHistory(
 
 /** Runtime bookkeeping stays in the saved payload but does not appear in the conversation. */
 export function isVisiblePart(part: Part) {
-  return !["step-start", "step-finish", "patch", "snapshot"].includes(part.type);
+  return !["patch", "snapshot"].includes(part.type);
 }
 
 export function isLivePart(part: Part) {
@@ -136,9 +136,9 @@ export function buildTranscript(messages: Message[], chatStatus: string): Transc
       turnStart = rows.length;
       continue;
     }
-    const { info } = message.Payload;
-    if (info?.summary === true && (info.error === undefined || info.error === null)) {
-      const status = info.compactionStatus;
+    const info = message.Payload;
+    if (info.type === "compaction" && (info.error === undefined || info.error === null)) {
+      const { status } = info;
       // A stopped turn can leave a running snapshot behind, even after a new turn starts.
       if (status === "running" && (!liveStatus || message !== messages.at(-1))) continue;
       if (status === "failed") continue;
@@ -197,12 +197,12 @@ export function buildTranscript(messages: Message[], chatStatus: string): Transc
         work.steps.push(step);
       }
     }
-    if (message.Payload.info?.error !== undefined && message.Payload.info.error !== null) {
+    if (message.Payload.error !== undefined && message.Payload.error !== null) {
       work = undefined;
       rows.push({
         kind: "message",
         id: `error:${message.ID}`,
-        message: { ...message, Text: "", Payload: { parts: [], info: message.Payload.info } },
+        message: { ...message, Text: "", Payload: { parts: [], error: message.Payload.error } },
       });
     }
   }

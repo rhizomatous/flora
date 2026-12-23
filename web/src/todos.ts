@@ -15,7 +15,7 @@ export type Todo = z.infer<typeof todosSchema>[number];
 export function readTodos(part: Part): Todo[] | undefined {
   if (
     part.type !== "tool" ||
-    (part.tool !== "todowrite" && part.tool !== "todoread") ||
+    (part.name !== "todowrite" && part.name !== "todoread") ||
     part.state?.status !== "completed" ||
     (part.state.error ?? "") !== ""
   ) {
@@ -31,7 +31,7 @@ export function readTodos(part: Part): Todo[] | undefined {
       // Some runtimes return a text acknowledgement; a successful write still has its saved input.
     }
   }
-  if (part.tool !== "todowrite") return;
+  if (part.name !== "todowrite") return;
   const input = todoInputSchema.safeParse(part.state.input);
   return input.success ? input.data.todos : undefined;
 }

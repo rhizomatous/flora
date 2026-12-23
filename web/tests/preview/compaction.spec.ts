@@ -22,9 +22,10 @@ test("compaction replaces the busy indicator and keeps its summary collapsed on 
   let completed = false;
   await page.route("**/api/chats/working", (route) => {
     const checkpoint = message("checkpoint", "assistant", completed ? summary : "");
-    checkpoint.Payload.info = {
-      summary: true,
-      compactionStatus: completed ? "completed" : "running",
+    checkpoint.Payload = {
+      ...checkpoint.Payload,
+      type: "compaction",
+      status: completed ? "completed" : "running",
     };
     const messages = [message("request", "user", "Run the failing test again."), checkpoint];
     if (completed) messages.push(message("answer", "assistant", answer));

@@ -63,7 +63,7 @@ func fixture(t *testing.T) (*Service, storage.Chat, *localExecutor) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	c, e := st.CreateChat(ctx, p.ID, "review", "flora@sha256:"+strings.Repeat("a", 64), "1.2.27")
+	c, e := st.CreateChat(ctx, p.ID, "review", "flora@sha256:"+strings.Repeat("a", 64), "2.5.1")
 	if e != nil {
 		t.Fatal(e)
 	}
