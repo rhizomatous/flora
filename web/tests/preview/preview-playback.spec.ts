@@ -12,9 +12,7 @@ test("preview navigation and pauseable chat replay", async ({ page }) => {
     await expect(page.getByRole("textbox", { name: "Project name", exact: true })).toHaveValue(
       name,
     );
-    await expect(
-      page.getByRole("textbox", { name: "Setup command (optional)", exact: true }),
-    ).not.toBeEmpty();
+    await expect(page.getByRole("textbox", { name: "Setup command", exact: true })).not.toBeEmpty();
     await expect(page.getByRole("alert")).toHaveCount(0);
   }
   for (const [id, title, pull] of [

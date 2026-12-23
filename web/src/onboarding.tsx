@@ -16,9 +16,9 @@ import {
 import { AccountSettings } from "./account-settings";
 import { ConnectionsPage } from "./connections";
 import { ModelsPage } from "./models-page";
+import { OnboardingProject } from "./onboarding-project";
 import { setupStep, setupSteps, type OnboardingState, type SetupStep } from "./onboarding-state";
 import { projectSchema, type Project } from "./project-schemas";
-import { Projects } from "./projects";
 import { errorMessage, request } from "./request";
 import type { Settings } from "./settings-schemas";
 import { WelcomeLayout } from "./welcome-layout";
@@ -248,12 +248,10 @@ export function Onboarding({
             </Button>
           )}
           {projects && !projectComplete && githubComplete && (
-            <Projects
-              embedded
+            <OnboardingProject
               active={step === "project"}
               onBusyChange={setProjectBusy}
               onReadyChange={setProjectReady}
-              path="projects/new"
               onExpired={onExpired}
               onCreated={async (project) => {
                 setProjects((current) => [...(current ?? []), project]);

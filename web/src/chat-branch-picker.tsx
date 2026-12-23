@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { z } from "zod";
 
 import {
   ChevronLeftIcon,
@@ -15,8 +14,7 @@ import {
 
 import { projectSchema, type Project, type Repository } from "./project-schemas";
 import { errorMessage, request } from "./request";
-
-const branchesSchema = z.object({ branches: z.array(z.string()), nextPage: z.number().int() });
+import { useRepositoryBranches } from "./use-repository-branches";
 
 export function ChatBranchPicker({
   projectID,
@@ -235,40 +233,10 @@ function RepositoryBranches({
   onChange: (branch?: string) => void;
   onBack: (() => void) | undefined;
 }) {
-  const [branches, setBranches] = useState<string[]>([]);
-  const [nextPage, setNextPage] = useState(1);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [revision, setRevision] = useState(0);
-  const [page, setPage] = useState(1);
-  useEffect(() => {
-    const abort = new AbortController();
-    async function load() {
-      setLoading(true);
-      setError("");
-      try {
-        const result = await request(
-          branchesSchema,
-          `projects/${encodeURIComponent(projectID)}/branches?repository=${encodeURIComponent(repository.name)}&page=${page}`,
-          { signal: abort.signal },
-        );
-        if (abort.signal.aborted) return;
-        setBranches((previous) => [
-          ...new Set([...(page === 1 ? [] : previous), ...result.branches]),
-        ]);
-        setNextPage(result.nextPage);
-      } catch (e) {
-        if (!abort.signal.aborted) setError(errorMessage(e, "Could not load branches. Try again."));
-      } finally {
-        if (!abort.signal.aborted) setLoading(false);
-      }
-    }
-    void load();
-    return () => {
-      abort.abort();
-    };
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Revision explicitly retries a failed request.
-  }, [projectID, repository.name, page, revision]);
+  const { branches, nextPage, loading, error, setRevision, setPage } = useRepositoryBranches(
+    projectID,
+    repository.name,
+  );
   const matches = (value: string) =>
     value.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase());
   const visible = branches.filter(

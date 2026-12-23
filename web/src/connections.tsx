@@ -621,7 +621,7 @@ export function ConnectionsPage({
                     Repositories
                   </Heading>
                   <ButtonLink variant="outline" href="#projects/new">
-                    Connect project
+                    New project
                     <ChevronRightIcon aria-hidden="true" />
                   </ButtonLink>
                 </div>
