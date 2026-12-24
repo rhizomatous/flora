@@ -230,9 +230,9 @@ type SetupError struct {
 
 func (e *SetupError) Error() string {
 	if e.ExitCode == 124 {
-		return "setup timed out; inspect saved setup output and dependencies, then retry. To change the setup timeout or command, create a new chat"
+		return "Setup timed out. Check the setup output and retry. You can edit the command in project settings"
 	}
-	return fmt.Sprintf("setup failed with exit %d; inspect saved setup output and fix workspace dependencies, then retry. To change the setup command, create a new chat", e.ExitCode)
+	return fmt.Sprintf("Setup failed with exit %d. Check the setup output and retry. You can edit the command in project settings", e.ExitCode)
 }
 
 // StoppedError reports that a container exited before the runtime became
@@ -379,6 +379,24 @@ func (m *Manager) start(ctx context.Context, chatID string, existingOnly bool) (
 	if err != nil {
 		return Endpoint{}, err
 	}
+	// Only the setup command follows project edits. Snapshot it before starting
+	// Docker so an edit during checkout or postCreate waits for the next start.
+	project, err := m.store.Project(ctx, chat.ProjectID)
+	if err != nil {
+		return Endpoint{}, err
+	}
+	command := project.Configuration.SetupCommand
+	prepareStart := func() error {
+		if err := m.prepareMCPs(ctx, paths, uid, gid); err != nil {
+			return err
+		}
+		root, err := os.OpenRoot(paths.RuntimeState)
+		if err != nil {
+			return err
+		}
+		defer root.Close()
+		return replaceRuntimeFile(root, ".flora-setup-command", []byte(command), uid, gid)
+	}
 	containerID := chat.ContainerID
 	if containerID == "" {
 		info, err := m.engine.ContainerInspect(ctx, containerName(chatID))
@@ -441,7 +459,7 @@ func (m *Manager) start(ctx context.Context, chatID string, existingOnly bool) (
 				return Endpoint{}, lockErr
 			}
 			if err = m.checkCapacity(ctx); err == nil {
-				if err = m.prepareMCPs(ctx, paths, uid, gid); err == nil {
+				if err = prepareStart(); err == nil {
 					if id, err = m.engine.ContainerCreate(ctx, spec); err == nil {
 						err = m.engine.ContainerStart(ctx, id)
 					}
@@ -476,7 +494,7 @@ func (m *Manager) start(ctx context.Context, chatID string, existingOnly bool) (
 		}
 		err = m.checkCapacity(ctx)
 		if err == nil {
-			err = m.prepareMCPs(ctx, paths, uid, gid)
+			err = prepareStart()
 		}
 		if err == nil {
 			err = m.engine.ContainerStart(ctx, containerID)
@@ -505,7 +523,7 @@ func (m *Manager) start(ctx context.Context, chatID string, existingOnly bool) (
 			return Endpoint{}, errors.Join(fmt.Errorf("checkout: %w", err), stopErr, revokeErr)
 		}
 	}
-	if chat.PostCreateCommand != "" || chat.Configuration.SetupCommand != "" {
+	if chat.PostCreateCommand != "" || command != "" {
 		preparation.Report(ctx, "Running setup", "")
 	} else {
 		preparation.Report(ctx, "Starting agent", "")
@@ -651,9 +669,6 @@ func (m *Manager) containerSpec(chat storage.Chat, paths storage.Paths, imageID,
 				break
 			}
 		}
-	}
-	if chat.Configuration.SetupCommand != "" {
-		env = append(env, "SETUP_COMMAND="+chat.Configuration.SetupCommand)
 	}
 	env = append(env, "SETUP_TIMEOUT_SECONDS="+strconv.Itoa(int(cfg.SetupTimeout.Seconds())))
 	env = append(env, "SETUP_KILL_GRACE_SECONDS="+strconv.Itoa(int(m.cfg.SetupKillGrace.Seconds())))

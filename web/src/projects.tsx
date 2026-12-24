@@ -527,7 +527,7 @@ export function Projects({
       )}
       {id === "" && (
         <Text tone="muted" className="mt-2">
-          Manage the GitHub repositories and setup command used by new chats in each project.
+          Manage each project’s GitHub repositories and setup command.
         </Text>
       )}
       {project && (
@@ -641,7 +641,7 @@ export function Projects({
             </Collapsible>
             {!embedded && (
               <Text tone="muted" id="setup-help">
-                Runs inside the machine before the agent starts.
+                Each setup attempt uses the current command, including retries in existing chats.
               </Text>
             )}
           </FieldSet>

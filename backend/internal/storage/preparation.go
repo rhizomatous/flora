@@ -125,7 +125,7 @@ func (s *Store) RetryPreparation(ctx context.Context, chatID, attempt string, us
 		var message string
 		err := tx.QueryRowContext(ctx, `SELECT p.message_id FROM chat_preparation p JOIN chats c ON c.id=p.chat_id
  WHERE c.id=? AND p.attempt=? AND p.outcome IN ('failed','stopped') AND c.active_message_id IS NULL
- AND c.status IN ('failed','stopped') AND c.session_id IS NULL
+ AND c.status IN ('failed','stopped') AND coalesce(c.session_id,'')=''
  AND (?=0 OR (p.image IS NULL AND c.container_id IS NULL))`, chatID, attempt, useDefault).Scan(&message)
 		if errors.Is(err, sql.ErrNoRows) {
 			return ErrStale

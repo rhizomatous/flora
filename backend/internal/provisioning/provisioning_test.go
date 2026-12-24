@@ -503,6 +503,9 @@ func TestStartCreatesIsolatedContainer(t *testing.T) {
 		}
 	}
 	env := strings.Join(spec.Env, "\n")
+	if strings.Contains(env, "SETUP_COMMAND=") {
+		t.Fatal("setup command frozen in Docker environment")
+	}
 	// The mapped identity comes from the storage directory's owner, with a
 	// root group (macOS wheel) replaced by a user-private group.
 	uid, gid, err := storageOwner(workspace)
@@ -514,7 +517,7 @@ func TestStartCreatesIsolatedContainer(t *testing.T) {
 	}
 	for _, want := range []string{
 		"OPENCODE_SERVER_PASSWORD=", "ANTHROPIC_API_KEY=test-key",
-		"SETUP_COMMAND=git init /workspace", "SETUP_TIMEOUT_SECONDS=600", "SETUP_KILL_GRACE_SECONDS=30",
+		"SETUP_TIMEOUT_SECONDS=600", "SETUP_KILL_GRACE_SECONDS=30",
 		fmt.Sprintf("FLORA_UID=%d", uid), fmt.Sprintf("FLORA_GID=%d", gid),
 	} {
 		if !strings.Contains(env, want) {
@@ -845,13 +848,31 @@ func TestSetupFailureBlocksStartupAndRetry(t *testing.T) {
 	if !found {
 		t.Fatal("setup failure was not recorded as activity")
 	}
-	// Explicit retry: the entrypoint reran setup and succeeded.
+	project, err := store.Project(t.Context(), chat.ProjectID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	project.Configuration.SetupCommand = "echo 'fixed'\nmake install"
+	if err := store.UpdateProject(t.Context(), project.ID, project.Name, project.Configuration); err != nil {
+		t.Fatal(err)
+	}
+	commandFile := filepath.Join(paths.RuntimeState, ".flora-setup-command")
+	checkCommand := func(want string) {
+		t.Helper()
+		raw, err := os.ReadFile(commandFile)
+		if err != nil || string(raw) != want {
+			t.Fatalf("setup command %q, want %q: %v", raw, want, err)
+		}
+	}
+	checkCommand(chat.Configuration.SetupCommand)
+	// Only an explicit retry should replace the command on the machine.
 	engine.mu.Lock()
 	engine.containers[endpoint.ContainerID].startExitCode = 0
 	engine.mu.Unlock()
 	if _, err := m.Start(context.Background(), chat.ID); err != nil {
 		t.Fatalf("explicit retry must succeed: %v", err)
 	}
+	checkCommand(project.Configuration.SetupCommand)
 }
 
 // An externally stopped or killed container without a recorded setup result

@@ -294,7 +294,7 @@ func TestProvisioningDocker(t *testing.T) {
 			},
 			SetupCommand: `test -f repos/example/app/created || exit 41
 echo setup >> /home/flora/setup/runs
-if [ ! -f tried ]; then touch tried; exit 23; fi`,
+exit 23`,
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -333,13 +333,59 @@ touch created`
 				t.Fatalf("want exit %d, got %v", want, err)
 			}
 		}
+		project.Configuration.SetupCommand = "echo fixed >> /home/flora/setup/runs"
+		if err = store.UpdateProject(ctx, project.ID, project.Name, project.Configuration); err != nil {
+			t.Fatal(err)
+		}
 		if _, err = m.Start(ctx, chat.ID); err != nil {
 			t.Fatal(err)
 		}
-		if got := setupRuns(chat.ID); got != "hook\nhook\nsetup\nsetup" {
+		if got := setupRuns(chat.ID); got != "hook\nhook\nsetup\nfixed" {
 			t.Fatalf("unexpected runs %q", got)
 		}
 		if err = m.Stop(ctx, chat.ID); err != nil {
+			t.Fatal(err)
+		}
+	})
+
+	t.Run("clear during checkout and edit after success", func(t *testing.T) {
+		chat := newChatWithSetup("clear setup", "echo original >> /home/flora/setup/runs; exit 23")
+		containers = append(containers, containerName(chat.ID))
+		update := func(command string) error {
+			config := storage.Configuration{Repositories: chat.Configuration.Repositories}
+			config.SetupCommand = command
+			return store.UpdateProject(ctx, chat.ProjectID, "clear setup", config)
+		}
+		duringCheckout := checkoutFunc(func(ctx context.Context, c storage.Chat, paths storage.Paths, id string) error {
+			if err := update(""); err != nil {
+				return err
+			}
+			return checkout(ctx, c, paths, id)
+		})
+		first, err := New(engine, store, cfg, duringCheckout)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = first.Start(ctx, chat.ID)
+		var failure *SetupError
+		if !errors.As(err, &failure) || failure.ExitCode != 23 {
+			t.Fatalf("edit changed in-flight setup: %v", err)
+		}
+		ready, err := m.Start(ctx, chat.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := m.Stop(ctx, chat.ID); err != nil {
+			t.Fatal(err)
+		}
+		if err := update("exit 42"); err != nil {
+			t.Fatal(err)
+		}
+		restarted, err := m.Start(ctx, chat.ID)
+		if err != nil || restarted.ContainerID != ready.ContainerID || setupRuns(chat.ID) != "original" {
+			t.Fatalf("completed setup did not survive restart: %v", err)
+		}
+		if err := m.Stop(ctx, chat.ID); err != nil {
 			t.Fatal(err)
 		}
 	})
