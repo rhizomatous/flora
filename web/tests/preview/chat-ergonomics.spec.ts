@@ -158,7 +158,7 @@ test("shared composer stays compact and preserves drafts", async ({ page }) => {
     const send = await page
       .getByRole("button", { name: "Send message", exact: true })
       .boundingBox();
-    for (const name of [/^Model:/, /^Reasoning effort:/, "Machine"]) {
+    for (const name of [/^Model:/, "Machine"]) {
       const offsets = await page.getByRole("button", { name, exact: true }).evaluate((button) => {
         const label = button.querySelector(".florets-control-label")?.getBoundingClientRect();
         if (!label) throw new Error("Missing composer label");

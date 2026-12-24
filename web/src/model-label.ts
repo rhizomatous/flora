@@ -21,3 +21,8 @@ export function modelChoiceLabel(choice?: Execution, name?: string) {
     label: `Chat model: ${choice.provider} / ${choice.model}`,
   };
 }
+
+export function effortLabel(value: string) {
+  if (!value) return "Default";
+  return value === "xhigh" ? "Extra high" : value.charAt(0).toUpperCase() + value.slice(1);
+}

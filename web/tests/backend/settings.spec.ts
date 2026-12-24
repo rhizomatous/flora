@@ -234,6 +234,7 @@ test("Models connects providers independently and saves a searchable default", a
   await page.getByRole("button", { name: /^Model:/ }).click();
   await page.getByRole("searchbox", { name: "Search models", exact: true }).fill("openai");
   await page.getByRole("menuitem", { name: "GPT-5", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Default", exact: true }).click();
   await expect(page.getByRole("button", { name: "Model: GPT-5", exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
