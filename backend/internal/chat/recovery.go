@@ -15,6 +15,7 @@ import (
 	"github.com/rhizomatous/flora/backend/internal/storage"
 )
 
+const queuedPrompt = "Message queued in OpenCode"
 const uncertainRecovery = "Execution cannot be confirmed. The accepted message will not be resent. External effects may already have happened. Interrupt current work or stop the machine before sending new input."
 const pendingRecoveryControl = "A previous execution control was not confirmed. Retry interrupt or stop the machine before continuing. External effects may already have happened."
 const missingContainerRecovery = "The saved machine is missing. Continuation is unavailable because Flora cannot recreate this machine. Workspace files and saved history are retained. Output may be missing and external effects are uncertain. Prior actions will not be replayed."
@@ -181,11 +182,13 @@ func (s *Service) observeRecovery(ctx context.Context, c storage.Chat) {
 		}
 	}
 	var runtimeID string
+	var accepted storage.Message
 	for _, m := range messages {
 		if m.Role == "user" {
 			known[m.RuntimeMessageID] = true
 		}
 		if m.ID == c.ActiveMessageID {
+			accepted = m
 			runtimeID = m.RuntimeMessageID
 		}
 		if m.Role == "assistant" {
@@ -291,7 +294,7 @@ func (s *Service) observeRecovery(ctx context.Context, c storage.Chat) {
 			}
 			var completed bool
 			var failure bool
-			failure, err = s.captureHistory(check, rt, c, secrets, c.ActiveMessageID, &runtimeID, &completed, known, seen)
+			failure, err = s.captureHistory(check, rt, c, secrets, accepted, &runtimeID, &completed, known, seen)
 			var statuses map[string]struct {
 				Type string `json:"type"`
 			}
@@ -332,7 +335,11 @@ func (s *Service) observeRecovery(ctx context.Context, c storage.Chat) {
 					}
 					if err == nil && !waiting {
 						reason, target := uncertainRecovery, storage.Waiting
-						if status == "busy" || status == "retry" {
+						if promptID := accepted.PromptID(); rt.endpoint.V2 && runtimeID == "" && promptID != "" {
+							if queued, _ := rt.promptQueued(check, c.SessionID, promptID); queued {
+								target, reason = storage.Working, queuedPrompt
+							}
+						} else if status == "busy" || status == "retry" {
 							target, reason = storage.Working, "Reconnected to existing execution; no message was resent"
 							if status == "retry" {
 								target, reason = storage.Waiting, "Waiting for the model provider to retry"

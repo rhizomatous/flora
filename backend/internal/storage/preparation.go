@@ -137,6 +137,19 @@ func (s *Store) RetryPreparation(ctx context.Context, chatID, attempt string, us
 		if err != nil {
 			return found(err)
 		}
+		// Older failed preparations may predate prompt IDs. This transaction
+		// requires an unbound session, so no runtime could have received it.
+		if MessageCommand(m) == nil && m.PromptID() == "" {
+			promptID, err := newRuntimeMessageID(ctx, tx, chatID)
+			if err != nil {
+				return err
+			}
+			var payload string
+			if err := tx.QueryRowContext(ctx, "UPDATE messages SET payload=json_set(payload,'$.promptID',?) WHERE id=? RETURNING payload", promptID, m.ID).Scan(&payload); err != nil {
+				return err
+			}
+			m.Payload = json.RawMessage(payload)
+		}
 		if useDefault {
 			if _, err = tx.ExecContext(ctx, "UPDATE chat_preparation SET image=(SELECT image_digest FROM chats WHERE id=?) WHERE chat_id=?", chatID, chatID); err != nil {
 				return err

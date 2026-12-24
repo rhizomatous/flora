@@ -135,7 +135,7 @@ func TestUsageFailureDoesNotFailCompletedTurn(t *testing.T) {
 	f.mu.Unlock()
 	id := ""
 	complete := false
-	failed, err := s.captureHistory(context.Background(), rt, c, nil, accepted.ID, &id, &complete, map[string]bool{}, map[string][32]byte{})
+	failed, err := s.captureHistory(context.Background(), rt, c, nil, accepted, &id, &complete, map[string]bool{}, map[string][32]byte{})
 	if err != nil || failed || !complete {
 		t.Fatalf("usage failure changed execution outcome: failed=%v complete=%v err=%v", failed, complete, err)
 	}
