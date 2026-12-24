@@ -38,7 +38,7 @@ func TestCapturePreservesUsageAcrossUpdatesAndTerminalOutcomes(t *testing.T) {
 				f.history = []json.RawMessage{user, snapshot}
 				f.mu.Unlock()
 				for range 2 {
-					if _, err := s.captureHistory(ctx, rt, c, nil, accepted.ID, &runtimeID, &completed, known, seen); err != nil {
+					if _, err := s.captureHistory(ctx, rt, c, nil, accepted, &runtimeID, &completed, known, seen); err != nil {
 						t.Fatal(err)
 					}
 					messages, err := s.Store.Messages(ctx, c.ID)

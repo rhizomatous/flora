@@ -2,9 +2,12 @@ package storage
 
 import (
 	"context"
+	"crypto/rand"
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -15,6 +18,33 @@ type Message struct {
 	Role, Text, Provider, Model, CreatedAt  string
 	Payload                                 json.RawMessage
 }
+
+// OpenCode compares its time-ordered message IDs lexically. Keep new IDs after
+// saved history even if the host clock moved back. An ID never authorizes resend.
+func newRuntimeMessageID(ctx context.Context, tx *sql.Tx, chatID string) (string, error) {
+	var previous string
+	if err := tx.QueryRowContext(ctx, "SELECT coalesce(max(runtime_message_id),'') FROM messages WHERE chat_id=?", chatID).Scan(&previous); err != nil {
+		return "", err
+	}
+	stamp := (uint64(time.Now().UnixMilli()) << 12) & ((1 << 48) - 1)
+	if len(previous) >= 16 {
+		if last, err := strconv.ParseUint(previous[4:16], 16, 64); err == nil && last >= stamp {
+			stamp = last + 1
+		}
+	}
+	return fmt.Sprintf("msg_%012x%s", stamp, rand.Text()[:14]), nil
+}
+
+// PromptID identifies the intended V2 prompt. RuntimeMessageID stays empty
+// until the runtime reports the delivered user message.
+func (m Message) PromptID() string {
+	var payload struct {
+		PromptID string `json:"promptID"`
+	}
+	_ = json.Unmarshal(m.Payload, &payload)
+	return payload.PromptID
+}
+
 type Acceptance struct {
 	Message   Message
 	Duplicate bool
@@ -125,13 +155,16 @@ func (s *Store) AcceptMessageWithCommand(ctx context.Context, chatID, requestID,
 		if len(references) > 0 {
 			payloadFields["references"], _ = json.Marshal(references)
 		}
+		runtimeID, err := newRuntimeMessageID(ctx, tx, chatID)
+		if err != nil {
+			return err
+		}
 		if command != nil {
 			saved := *command
-			saved.MessageID, err = commandMessageID(ctx, tx, chatID)
-			if err != nil {
-				return err
-			}
+			saved.MessageID = runtimeID
 			payloadFields["command"], _ = json.Marshal(saved)
+		} else {
+			payloadFields["promptID"], _ = json.Marshal(runtimeID)
 		}
 		payloadFields["execution"] = json.RawMessage(selectionJSON(&execution))
 		payloadFields["selection"] = json.RawMessage(selectionJSON(selection))

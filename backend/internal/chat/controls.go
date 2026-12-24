@@ -317,14 +317,16 @@ func (s *Service) captureControlHistory(ctx context.Context, c storage.Chat) {
 		return
 	}
 	var runtimeID string
+	var accepted storage.Message
 	for _, m := range messages {
 		if m.Role == "user" {
 			known[m.RuntimeMessageID] = true
 		}
 		if m.ID == c.ActiveMessageID {
+			accepted = m
 			runtimeID = m.RuntimeMessageID
 		}
 	}
 	var completed bool
-	_, _ = s.captureHistory(ctx, rt, c, redaction.Values(ctx, s.Store, c.ID, e.Password, e.ProviderKey), c.ActiveMessageID, &runtimeID, &completed, known, seen)
+	_, _ = s.captureHistory(ctx, rt, c, redaction.Values(ctx, s.Store, c.ID, e.Password, e.ProviderKey), accepted, &runtimeID, &completed, known, seen)
 }

@@ -103,6 +103,10 @@ func TestV2WaitFailureDoesNotRejectOrRepeatAcceptedPrompt(t *testing.T) {
 		case "/api/session/s/model":
 		case "/api/session/s/prompt":
 			prompts.Add(1)
+			var body struct{ ID string }
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.ID != "msg_test" {
+				t.Errorf("prompt identity: %q, %v", body.ID, err)
+			}
 		case "/api/experimental/session/s/wait":
 			http.Error(w, "unavailable", 404)
 		default:
@@ -112,7 +116,7 @@ func TestV2WaitFailureDoesNotRejectOrRepeatAcceptedPrompt(t *testing.T) {
 	defer server.Close()
 	rt := newRuntime(provisioning.Endpoint{URL: server.URL, V2: true})
 	defer rt.client.CloseIdleConnections()
-	err := rt.submitV2(t.Context(), "s", storage.Execution{Provider: "anthropic", Model: "fixture"}, nil, []map[string]string{{"type": "text", "text": "hello"}})
+	err := rt.submitV2(t.Context(), "s", storage.Execution{Provider: "anthropic", Model: "fixture"}, storage.Message{Payload: json.RawMessage(`{"promptID":"msg_test"}`)}, []map[string]string{{"type": "text", "text": "hello"}})
 	var rejected *responseError
 	if err == nil || errors.As(err, &rejected) || prompts.Load() != 1 {
 		t.Fatalf("prompts=%d error=%v", prompts.Load(), err)

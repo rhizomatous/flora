@@ -167,9 +167,22 @@ func (c *runtime) pages(ctx context.Context, path, query string) ([]json.RawMess
 	}
 }
 
+func (c *runtime) promptQueued(ctx context.Context, session, promptID string) (bool, error) {
+	var inbox struct{ Data []struct{ ID, Type string } }
+	if err := c.raw(ctx, "GET", "/api"+sessionPath(session)+"/inbox", nil, &inbox); err != nil {
+		return false, err
+	}
+	for _, item := range inbox.Data {
+		if item.Type == "user" && item.ID == promptID {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 // Prompt and command acknowledge enqueueing only. Wait for execution and
 // background subagents before the caller checks the saved terminal snapshot.
-func (c *runtime) submitV2(ctx context.Context, id string, e storage.Execution, cmd *storage.Command, parts []map[string]string) error {
+func (c *runtime) submitV2(ctx context.Context, id string, e storage.Execution, message storage.Message, parts []map[string]string) error {
 	path := "/api" + sessionPath(id)
 	model := object{"providerID": e.Provider, "id": e.Model}
 	if e.Variant != "" {
@@ -182,10 +195,13 @@ func (c *runtime) submitV2(ctx context.Context, id string, e storage.Execution, 
 	files := []object{}
 	body := object{}
 	route := "/prompt"
+	cmd := storage.MessageCommand(message)
 	if cmd != nil {
 		route = "/command"
 		body["name"] = cmd.Name
 		text = cmd.Arguments
+	} else {
+		body["id"] = message.PromptID()
 	}
 	for _, p := range parts {
 		if p["type"] == "file" {

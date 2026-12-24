@@ -334,6 +334,13 @@ func (s *Service) run(ctx context.Context, chatID string, message storage.Messag
 	s.provisioner.BeginActivity(endpoint.ContainerID)
 	s.turns[chatID] = activity
 	s.turnMu.Unlock()
+	// Join capture and release this activity before starting read-only recovery.
+	var recoverPrompt bool
+	defer func() {
+		if recoverPrompt && ctx.Err() == nil {
+			s.observeRecovery(ctx, c)
+		}
+	}()
 	keepActivity := false
 	defer func() {
 		if !keepActivity && ctx.Err() == nil {
@@ -430,9 +437,10 @@ func (s *Service) run(ctx context.Context, chatID string, message storage.Messag
 		fail("Attachments could not be delivered, or the selected model does not support their content. No message was delivered.")
 		return
 	}
-	// OpenCode generates time-ordered message IDs and compares them internally.
-	// Do not substitute Flora's random request IDs. Link the newly observed user
-	// record during capture; a missing link never authorizes automatic redelivery.
+	var promptID string
+	if rt.endpoint.V2 {
+		promptID = message.PromptID()
+	}
 	knownUsers := map[string]bool{}
 	seen := map[string][32]byte{}
 	savedMessages, err := s.Store.Messages(ctx, chatID)
@@ -447,17 +455,20 @@ func (s *Service) run(ctx context.Context, chatID string, message storage.Messag
 			seen[saved.RuntimeMessageID] = sha256.Sum256(saved.Payload)
 		}
 	}
-	var priorHistory []runtimeMessage
-	historyCtx, historyCancel := context.WithTimeout(ctx, 10*time.Second)
-	err = rt.call(historyCtx, "GET", sessionPath(c.SessionID)+"/message", nil, &priorHistory)
-	historyCancel()
-	if err != nil {
-		fail("Could not read existing agent context. No message was delivered.")
-		return
-	}
-	for _, prior := range priorHistory {
-		if prior.Info.Role == "user" {
-			knownUsers[prior.Info.ID] = true
+	// Only commands and legacy runtimes need a baseline of unfamiliar users.
+	if promptID == "" {
+		var priorHistory []runtimeMessage
+		historyCtx, historyCancel := context.WithTimeout(ctx, 10*time.Second)
+		err = rt.call(historyCtx, "GET", sessionPath(c.SessionID)+"/message", nil, &priorHistory)
+		historyCancel()
+		if err != nil {
+			fail("Could not read existing agent context. No message was delivered.")
+			return
+		}
+		for _, prior := range priorHistory {
+			if prior.Info.Role == "user" {
+				knownUsers[prior.Info.ID] = true
+			}
 		}
 	}
 	var runtimeID string
@@ -490,7 +501,12 @@ func (s *Service) run(ctx context.Context, chatID string, message storage.Messag
 		}
 		var event runtimeEvent
 		_ = json.Unmarshal(payload, &event)
-		if kind == "question.asked" && event.Properties.ID != "" || kind == "message.updated" && event.Properties.Info.Role == "user" && !priorUsers[event.Properties.Info.ID] {
+		info := event.Properties.Info
+		matches := info.ID == promptID
+		if promptID == "" {
+			matches = !priorUsers[info.ID]
+		}
+		if kind == "question.asked" && event.Properties.ID != "" || kind == "message.updated" && info.Role == "user" && matches {
 			runtimeAccepted.Store(true)
 		}
 		return s.runtimeActivity(chatID, activity, kind, payload)
@@ -534,12 +550,13 @@ func (s *Service) run(ctx context.Context, chatID string, message storage.Messag
 	var completionDeadline <-chan time.Time
 	var completed bool
 	transportCanceled := false
+	var wasQueued bool
 	var unreadableSince time.Time
 	job.attempted.Store(true)
 	go func() {
 		defer close(promptDone)
 		if rt.endpoint.V2 {
-			result <- rt.submitV2(promptCtx, c.SessionID, execution, storage.MessageCommand(message), parts)
+			result <- rt.submitV2(promptCtx, c.SessionID, execution, message, parts)
 			return
 		}
 		var response runtimeMessage
@@ -589,7 +606,7 @@ func (s *Service) run(ctx context.Context, chatID string, message storage.Messag
 	capture := func() (bool, error) {
 		snapshotCtx, cancel := context.WithTimeout(turnCtx, 10*time.Second)
 		defer cancel()
-		failure, err := s.captureHistory(snapshotCtx, rt, c, secrets, message.ID, &runtimeID, &completed, knownUsers, seen)
+		failure, err := s.captureHistory(snapshotCtx, rt, c, secrets, message, &runtimeID, &completed, knownUsers, seen)
 		if err != nil {
 			if unreadableSince.IsZero() {
 				unreadableSince = time.Now()
@@ -605,7 +622,19 @@ func (s *Service) run(ctx context.Context, chatID string, message storage.Messag
 		}
 		if err == nil && !transportCanceled {
 			if runtimeID != "" {
+				if wasQueued {
+					if current, err := s.Store.Chat(turnCtx, chatID); err == nil && current.StatusReason == queuedPrompt {
+						_ = s.transition(chatID, message.ID, storage.Working, "Message delivered to OpenCode")
+					}
+					wasQueued = false
+				}
 				runtimeAccepted.Store(true)
+			} else if promptID != "" && !runtimeAccepted.Load() {
+				if queued, _ := rt.promptQueued(snapshotCtx, c.SessionID, promptID); queued {
+					wasQueued = true
+					runtimeAccepted.Store(true)
+					_ = s.transition(chatID, message.ID, storage.Working, queuedPrompt)
+				}
 			}
 			if runtimeAccepted.Load() && admissionDeadline != nil {
 				admission.Stop()
@@ -701,6 +730,10 @@ func (s *Service) run(ctx context.Context, chatID string, message storage.Messag
 			if errors.As(err, &rejected) && rejected.status >= 400 && rejected.status < 500 && rejected.status != 409 {
 				fail(rejected.Error() + ". Check the installation model and agent configuration.")
 			} else if err != nil || captureErr != nil || runtimeID == "" || (rt.endpoint.V2 && !completed && !providerFailure) {
+				if promptID != "" {
+					recoverPrompt = true
+					return
+				}
 				keepActivity = true
 				_ = s.transition(chatID, message.ID, storage.Waiting, "Agent delivery or completion is uncertain. The accepted message will not be resent. Saved activity may be incomplete.")
 			} else if providerFailure || runtimeFailure.Load() {
@@ -720,23 +753,14 @@ func (s *Service) run(ctx context.Context, chatID string, message storage.Messag
 	}
 }
 
-func (s *Service) captureHistory(ctx context.Context, rt *runtime, c storage.Chat, secrets []string, messageID string, runtimeID *string, completed *bool, knownUsers map[string]bool, seen map[string][32]byte) (bool, error) {
+func (s *Service) captureHistory(ctx context.Context, rt *runtime, c storage.Chat, secrets []string, accepted storage.Message, runtimeID *string, completed *bool, knownUsers map[string]bool, seen map[string][32]byte) (bool, error) {
 	var history []json.RawMessage
 	if err := rt.call(ctx, "GET", sessionPath(c.SessionID)+"/message", nil, &history); err != nil {
 		return false, err
 	}
-	messages, err := s.Store.Messages(ctx, c.ID)
-	if err != nil {
-		return false, err
-	}
-	var accepted storage.Message
-	for _, saved := range messages {
-		if saved.ID == messageID {
-			accepted = saved
-			break
-		}
-	}
 	command := storage.MessageCommand(accepted)
+	v2Prompt := rt.endpoint.V2 && command == nil
+	promptID := accepted.PromptID()
 	parents := map[string]bool{}
 	if command != nil && !rt.endpoint.V2 {
 		// OpenCode adds synthetic user text after a command subtask. The parent
@@ -766,50 +790,48 @@ func (s *Service) captureHistory(ctx context.Context, rt *runtime, c storage.Cha
 	}
 	providerFailure := false
 	*completed = false
-	unknownUsers := 0
-	for _, raw := range history {
-		var m runtimeMessage
-		if err := json.Unmarshal(raw, &m); err != nil {
-			return false, err
-		}
-		if m.Info.Role == "user" && !knownUsers[m.Info.ID] {
-			unknownUsers++
-		}
-	}
-	// V2 assigns command IDs and expands the input itself. With one writer
-	// per machine, only a single unseen user message can match our command.
-	if unknownUsers > 1 {
-		return false, errors.New("ambiguous runtime message history")
-	}
 	var acceptedText string
 	var acceptedFiles []string
-	if unknownUsers == 1 {
-		for _, saved := range messages {
-			if saved.ID == messageID {
-				acceptedText = saved.Text
-				var payload struct {
-					Attachments []storage.Attachment       `json:"attachments"`
-					References  []storage.ContextReference `json:"references"`
-				}
-				_ = json.Unmarshal(saved.Payload, &payload)
-				for _, ref := range payload.References {
-					acceptedText += referenceText(ref, c.Configuration)
-				}
-				for _, file := range payload.Attachments {
-					if file.MIME != "text/plain" {
-						a, data, err := s.Store.Attachment(ctx, file.ID)
-						if err != nil {
-							return false, err
-						}
-						acceptedFiles = append(acceptedFiles, redaction.Text(a.Name+"\x00"+a.MIME+"\x00data:"+a.MIME+";base64,"+base64.StdEncoding.EncodeToString(data), secrets...))
+	if !v2Prompt {
+		unknownUsers := 0
+		for _, raw := range history {
+			var m runtimeMessage
+			if err := json.Unmarshal(raw, &m); err != nil {
+				return false, err
+			}
+			if m.Info.Role == "user" && !knownUsers[m.Info.ID] {
+				unknownUsers++
+			}
+		}
+		// V2 assigns command IDs and expands the input itself. With one writer
+		// per machine, only a single unseen user message can match our command.
+		if unknownUsers > 1 {
+			return false, errors.New("ambiguous runtime message history")
+		}
+		if unknownUsers == 1 && command == nil {
+			acceptedText = accepted.Text
+			var payload struct {
+				Attachments []storage.Attachment       `json:"attachments"`
+				References  []storage.ContextReference `json:"references"`
+			}
+			_ = json.Unmarshal(accepted.Payload, &payload)
+			for _, ref := range payload.References {
+				acceptedText += referenceText(ref, c.Configuration)
+			}
+			for _, file := range payload.Attachments {
+				if file.MIME != "text/plain" {
+					a, data, err := s.Store.Attachment(ctx, file.ID)
+					if err != nil {
+						return false, err
 					}
-					if file.MIME == "text/plain" {
-						a, data, err := s.Store.Attachment(ctx, file.ID)
-						if err != nil {
-							return false, err
-						}
-						acceptedText += "Attached document: " + a.Name + "\n\n" + string(data)
+					acceptedFiles = append(acceptedFiles, redaction.Text(a.Name+"\x00"+a.MIME+"\x00data:"+a.MIME+";base64,"+base64.StdEncoding.EncodeToString(data), secrets...))
+				}
+				if file.MIME == "text/plain" {
+					a, data, err := s.Store.Attachment(ctx, file.ID)
+					if err != nil {
+						return false, err
 					}
+					acceptedText += "Attached document: " + a.Name + "\n\n" + string(data)
 				}
 			}
 		}
@@ -819,6 +841,15 @@ func (s *Service) captureHistory(ctx context.Context, rt *runtime, c storage.Cha
 		var m runtimeMessage
 		if err := json.Unmarshal(raw, &m); err != nil {
 			return false, err
+		}
+		if v2Prompt && m.Info.Role == "user" {
+			if promptID != "" && m.Info.ID == promptID && *runtimeID == "" {
+				if err := s.Store.LinkRuntimeMessage(ctx, c.ID, accepted.ID, promptID); err != nil {
+					return false, err
+				}
+				*runtimeID = promptID
+			}
+			continue
 		}
 		if m.Info.Role == "user" && !knownUsers[m.Info.ID] {
 			var text strings.Builder
@@ -840,7 +871,7 @@ func (s *Service) captureHistory(ctx context.Context, rt *runtime, c storage.Cha
 			if *runtimeID != "" && *runtimeID != m.Info.ID {
 				return false, errors.New("unexpected concurrent runtime user message")
 			}
-			if err := s.Store.LinkRuntimeMessage(ctx, c.ID, messageID, m.Info.ID); err != nil {
+			if err := s.Store.LinkRuntimeMessage(ctx, c.ID, accepted.ID, m.Info.ID); err != nil {
 				return false, err
 			}
 			*runtimeID = m.Info.ID
