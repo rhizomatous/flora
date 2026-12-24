@@ -16,6 +16,7 @@ test("a failed model save preserves the choice and unsent message", async ({ pag
   });
   await page.getByRole("button", { name: "Model: Claude Haiku 4.5", exact: true }).click();
   await page.getByRole("menuitem", { name: "Claude Sonnet 4.6", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Default", exact: true }).click();
   await expect(page.getByRole("button", { name: "Resume", exact: true })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Model: Claude Haiku 4.5", exact: true })).toBeDisabled();
   failSave?.();
@@ -30,6 +31,7 @@ test("one saved chat model applies before sending and survives a fresh browser s
   await page.goto(`/#chats/${await publicChatID(page, backend.chatID)}`);
   await page.getByRole("button", { name: "Model: Claude Haiku 4.5", exact: true }).click();
   await page.getByRole("menuitem", { name: "Claude Sonnet 4.6", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Default", exact: true }).click();
   await expect(page.getByRole("button", { name: "Model: Claude Sonnet 4.6", exact: true })).toBeFocused();
   await page.getByLabel("Follow-up", { exact: true }).fill("Keep this follow-up draft");
   const title = page.getByRole("button", { name: "Review keyboard navigation", exact: true });
@@ -150,6 +152,7 @@ test("model selection restores focus while saving and stays disabled", async ({
     const trigger = page.getByRole("button", { name: "Model: Claude Haiku 4.5", exact: true });
     await trigger.click();
     await page.getByRole("menuitem", { name: "Claude Sonnet 4.6", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Default", exact: true }).click();
     await expect(trigger).toBeDisabled();
     await expect(trigger).toBeFocused();
     await trigger.press("Enter");

@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import {
-  CheckIcon,
   DropdownButton,
   DropdownMenu,
   DropdownMenuContent,
@@ -17,13 +16,10 @@ import type { Execution } from "./chat-schemas";
 import { resolveModelChoice, useModelChoice } from "./model-choice";
 import { useModelDiscovery } from "./model-discovery";
 import { ModelIcon } from "./model-icon";
-import { modelChoiceLabel } from "./model-label";
+import { effortLabel, modelChoiceLabel } from "./model-label";
 import { matchModel } from "./model-options";
 import { ModelPicker } from "./model-picker";
 import { errorMessage } from "./request";
-
-const effortLabel = (value: string) =>
-  value === "xhigh" ? "Extra high" : value.charAt(0).toUpperCase() + value.slice(1);
 
 /** Chat choices save immediately; controlled automation choices save with their form. */
 export function ModelControls({
@@ -69,8 +65,7 @@ export function ModelControls({
         : undefined,
     );
   }, [current, options, onPolicy]);
-  const reasoningAvailable =
-    (current?.variants.length ?? 0) > 0 || (effective?.variant ?? "") !== "";
+  const effort = effective && effective.variant !== "" ? effortLabel(effective.variant) : "";
   const label =
     effective !== undefined && effective.model !== ""
       ? modelChoiceLabel(effective, current?.name).text
@@ -116,11 +111,12 @@ export function ModelControls({
               size="compact"
               disabled={disabled || pending}
               focusableWhenDisabled
-              aria-label={`Model: ${label}`}
-              className="composer-model max-w-[min(220px,42vw)] min-w-0 aria-disabled:pointer-events-none aria-disabled:opacity-50"
+              aria-label={effort ? `Model: ${label} · ${effort}` : `Model: ${label}`}
+              className="composer-model max-w-[min(220px,55vw)] min-w-0 aria-disabled:pointer-events-none aria-disabled:opacity-50"
             >
               <ModelIcon provider={effective?.provider} model={effective?.model} />
               <span className="florets-control-label truncate">{label}</span>
+              {effort && <span className="shrink-0 text-muted-foreground">· {effort}</span>}
             </DropdownButton>
           }
         />
@@ -131,6 +127,7 @@ export function ModelControls({
           aria-label="Choose model"
         >
           <ModelPicker
+            withEffort
             models={options?.models ?? []}
             selected={effective}
             loading={loading}
@@ -146,8 +143,8 @@ export function ModelControls({
                   }
                 : undefined
             }
-            onSelect={(model) => {
-              void choose({ provider: model.provider, model: model.id, variant: "" });
+            onSelect={(model, variant) => {
+              void choose({ provider: model.provider, model: model.id, variant });
               setModelOpen(false);
             }}
           />
@@ -176,49 +173,6 @@ export function ModelControls({
           )}
         </DropdownMenuContent>
       </DropdownMenu>
-      {(!automation || effective) && (
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <DropdownButton
-                type="button"
-                variant="ghost"
-                size="compact"
-                disabled={disabled || pending || !effective || loading || !reasoningAvailable}
-                focusableWhenDisabled={pending || disabled}
-                className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
-                aria-label={`Reasoning effort: ${(effective?.variant ?? "") !== "" && effective ? effortLabel(effective.variant) : "Default"}`}
-              >
-                <span className="florets-control-label">
-                  {(effective?.variant ?? "") !== "" && effective
-                    ? effortLabel(effective.variant)
-                    : "Default"}
-                </span>
-              </DropdownButton>
-            }
-          />
-          <DropdownMenuContent align="start" side="top" className="composer-menu w-[200px]!">
-            <DropdownMenuItem
-              onClick={() => {
-                if (effective) void choose({ ...effective, variant: "" });
-              }}
-            >
-              Default{(effective?.variant ?? "") === "" && <CheckIcon className="ml-auto" />}
-            </DropdownMenuItem>
-            {current?.variants.map((variant) => (
-              <DropdownMenuItem
-                key={variant}
-                onClick={() => {
-                  if (effective) void choose({ ...effective, variant });
-                }}
-              >
-                {effortLabel(variant)}
-                {effective?.variant === variant && <CheckIcon className="ml-auto" />}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      )}
     </>
   );
 }

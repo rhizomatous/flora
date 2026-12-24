@@ -1,7 +1,16 @@
-import { DropdownMenuItem, DropdownMenuGroup, Spinner } from "@flora/florets";
+import {
+  CheckIcon,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuItem,
+  DropdownMenuGroup,
+  Spinner,
+} from "@flora/florets";
 
 import type { Execution } from "./chat-schemas";
 import { ModelIcon } from "./model-icon";
+import { effortLabel } from "./model-label";
 import type { ModelOption } from "./model-options";
 
 function providerName(provider: string) {
@@ -18,6 +27,7 @@ function rate(value: number) {
 /** Search stays visible while rows scroll, and matches names, IDs, and providers across groups. */
 export function ModelPicker({
   models,
+  withEffort = false,
   selected,
   loading,
   onSelect,
@@ -25,9 +35,10 @@ export function ModelPicker({
 }: {
   inherited?: { label: string; selected: boolean; onSelect: () => void } | undefined;
   models: ModelOption[];
+  withEffort?: boolean;
   selected: Execution | undefined;
   loading: boolean;
-  onSelect: (model: ModelOption) => void;
+  onSelect: (model: ModelOption, variant: string) => void;
 }) {
   const groups = new Map<string, ModelOption[]>();
   for (const model of models) {
@@ -46,7 +57,8 @@ export function ModelPicker({
       {inherited && (
         <DropdownMenuGroup className="border-b border-border p-1!">
           <DropdownMenuItem
-            value={inherited.label}
+            value="inherit"
+            label={inherited.label}
             data-checked={inherited.selected}
             onSelect={inherited.onSelect}
           >
@@ -74,21 +86,17 @@ export function ModelPicker({
               const description = priced
                 ? `Input ${rate(inputPrice)}, output ${rate(outputPrice)} per million tokens, USD.`
                 : "Pricing unavailable.";
-              return (
-                <DropdownMenuItem
-                  key={`${model.provider}/${model.id}`}
-                  value={`${model.provider}/${model.id}`}
-                  keywords={[model.name, model.id, model.provider, providerName(model.provider)]}
-                  aria-label={model.name}
-                  aria-description={description}
-                  data-checked={
-                    selected?.provider === model.provider && selected.model === model.id
-                  }
-                  className="gap-2 px-2 py-1 [&>svg:last-child]:ml-0 [&>svg:last-child]:size-3.5"
-                  onSelect={() => {
-                    onSelect(model);
-                  }}
-                >
+              const value = `${provider}/${model.id}`;
+              const checked = selected?.provider === provider && selected.model === model.id;
+              const keywords = [model.name, model.id, provider, providerName(provider)];
+              const row = {
+                "aria-label": model.name,
+                "aria-description": description,
+                "data-checked": checked,
+                className: "gap-2 px-2 py-1 [&>svg:last-child]:ml-0 [&>svg:last-child]:size-3.5",
+              };
+              const content = (
+                <>
                   <ModelIcon provider={model.provider} model={model.id} />
                   <span className="min-w-0 flex-1 truncate" title={model.name}>
                     {model.name}
@@ -100,6 +108,50 @@ export function ModelPicker({
                   >
                     {prices}
                   </span>
+                </>
+              );
+              if (withEffort && model.variants.length > 0) {
+                return (
+                  <DropdownMenuSub key={value}>
+                    <DropdownMenuSubTrigger
+                      {...row}
+                      data-value={value}
+                      label={[value, ...keywords].join(" ")}
+                    >
+                      {content}
+                      {checked && <CheckIcon aria-hidden="true" />}
+                    </DropdownMenuSubTrigger>
+                    <DropdownMenuSubContent
+                      aria-label={`Reasoning effort for ${model.name}`}
+                      className="w-40!"
+                    >
+                      {["", ...model.variants].map((variant) => (
+                        <DropdownMenuItem
+                          key={variant}
+                          value={`${value}/${variant || "default"}`}
+                          data-checked={checked && selected.variant === variant}
+                          onSelect={() => {
+                            onSelect(model, variant);
+                          }}
+                        >
+                          {effortLabel(variant)}
+                        </DropdownMenuItem>
+                      ))}
+                    </DropdownMenuSubContent>
+                  </DropdownMenuSub>
+                );
+              }
+              return (
+                <DropdownMenuItem
+                  {...row}
+                  key={value}
+                  value={value}
+                  keywords={keywords}
+                  onSelect={() => {
+                    onSelect(model, "");
+                  }}
+                >
+                  {content}
                 </DropdownMenuItem>
               );
             })}
