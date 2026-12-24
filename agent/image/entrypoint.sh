@@ -28,6 +28,7 @@ if [ "${FLORA_CHECKOUT_REQUIRED:-}" = "1" ]; then
     while [ ! -f /var/lib/flora-checkout.ready ]; do sleep 0.1; done
     # On retry, wait for checkout to refresh credentials before setup runs.
     rm -f /var/lib/flora-checkout.ready
+    FLORA_SETUP_FROM_FILE=1
     . /home/flora/.flora-github.env
 fi
 # The done marker lives on this container's writable layer, never on the
@@ -37,6 +38,11 @@ fi
 if [ ! -f /var/lib/flora-setup.done ]; then
     mkdir -p /var/lib /home/flora/setup
     chown "$FLORA_UID:$FLORA_GID" /home/flora/setup
+    # Docker keeps the original environment on restart. An empty file
+    # explicitly clears the command, even on a retry.
+    if [ -f /home/flora/.flora-setup-command ]; then
+        SETUP_COMMAND=$(cat /home/flora/.flora-setup-command)
+    fi
     set -- sh -c "${SETUP_COMMAND:-}"
     if [ -n "${FLORA_POST_CREATE_COMMAND:-}" ]; then
         # Keep the hook and project setup under one timeout. A successful
@@ -63,7 +69,7 @@ if [ ! -f /var/lib/flora-setup.done ]; then
     set -e
     printf '%s\n' "$status" > /home/flora/setup/exit-status
     if [ "$status" -ne 0 ]; then
-        printf 'Setup failed (exit %s). Output is saved in setup/output.log on the persisted home mount. Fix the setup command and start the container again to retry.\n' "$status" >&2
+        printf 'Setup failed (exit %s). Output is saved in setup/output.log on the persisted home mount. Check the setup output and retry in the chat.\n' "$status" >&2
         exit "$status"
     fi
     touch /var/lib/flora-setup.done

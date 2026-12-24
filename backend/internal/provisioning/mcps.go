@@ -113,7 +113,20 @@ func updateRuntimeFile(paths storage.Paths, uid, gid int, key string, value any)
 	if err = root.MkdirAll(".config/opencode", 0700); err != nil {
 		return err
 	}
-	temporary := ".config/opencode/config-" + rand.Text()
+	if os.Geteuid() == 0 {
+		if err = root.Chown(".config", uid, gid); err != nil {
+			return err
+		}
+		if err = root.Chown(".config/opencode", uid, gid); err != nil {
+			return err
+		}
+	}
+	return replaceRuntimeFile(root, storage.MCPRuntimeFile, raw, uid, gid)
+}
+
+// Replace the directory entry without following a previous agent-created symlink.
+func replaceRuntimeFile(root *os.Root, name string, raw []byte, uid, gid int) error {
+	temporary := name + "-" + rand.Text()
 	file, err := root.OpenFile(temporary, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 	if err != nil {
 		return err
@@ -128,14 +141,6 @@ func updateRuntimeFile(paths storage.Paths, uid, gid int, key string, value any)
 			file.Close()
 			return err
 		}
-		if err = root.Chown(".config", uid, gid); err != nil {
-			file.Close()
-			return err
-		}
-		if err = root.Chown(".config/opencode", uid, gid); err != nil {
-			file.Close()
-			return err
-		}
 	}
 	if err = file.Sync(); err != nil {
 		file.Close()
@@ -144,5 +149,5 @@ func updateRuntimeFile(paths storage.Paths, uid, gid int, key string, value any)
 	if err = file.Close(); err != nil {
 		return err
 	}
-	return root.Rename(temporary, storage.MCPRuntimeFile)
+	return root.Rename(temporary, name)
 }

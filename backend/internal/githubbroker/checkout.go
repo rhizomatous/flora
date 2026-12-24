@@ -128,10 +128,15 @@ func (a *Access) Checkout(ctx context.Context, chat storage.Chat, paths storage.
 		r := chat.Configuration.RuntimeDefaults()
 		authorName, authorEmail = r.AuthorName, r.AuthorEmail
 	}
+	// Already-created containers source this file before setup but their
+	// entrypoint only reads SETUP_COMMAND. Override the frozen Docker value.
+	const legacySetup = `if [ -z "${FLORA_SETUP_FROM_FILE:-}" ] && [ -f /home/flora/.flora-setup-command ]; then
+    SETUP_COMMAND=$(cat /home/flora/.flora-setup-command)
+fi`
 	config := "set -eu\numask 077\nmkdir -p /home/flora/.config/gh\n" +
 		"printf '%s\\n' " + quote(a.cfg.CACert) + " > /home/flora/.flora-github-ca.pem\n" +
 		"if [ -r /etc/ssl/certs/ca-certificates.crt ]; then cat /etc/ssl/certs/ca-certificates.crt >> /home/flora/.flora-github-ca.pem; fi\n" +
-		"printf '%s\\n' " + quote("export GH_HOST="+quote(a.cfg.Host)+"\nexport SSL_CERT_FILE=/home/flora/.flora-github-ca.pem\nexport GH_PROMPT_DISABLED=1\nexport GIT_TERMINAL_PROMPT=0") + " > /home/flora/.flora-github.env\n" +
+		"printf '%s\\n' " + quote("export GH_HOST="+quote(a.cfg.Host)+"\nexport SSL_CERT_FILE=/home/flora/.flora-github-ca.pem\nexport GH_PROMPT_DISABLED=1\nexport GIT_TERMINAL_PROMPT=0\n"+legacySetup) + " > /home/flora/.flora-github.env\n" +
 		"printf '%s\\n' " + quote(a.cfg.Host+":\n    user: flora\n    oauth_token: "+credential+"\n    git_protocol: https") + " > /home/flora/.config/gh/hosts.yml\n" +
 		"git config --global user.name " + quote(authorName) + "\n" +
 		"git config --global user.email " + quote(authorEmail) + "\n" +
