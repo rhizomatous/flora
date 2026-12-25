@@ -159,3 +159,10 @@ func TestResumedChildWithoutCurrentOutcome(t *testing.T) {
 		t.Fatalf("stale success on resume: %s", got)
 	}
 }
+
+func TestChildHistoryRejectsForeignSession(t *testing.T) {
+	rows := []json.RawMessage{json.RawMessage(`{"id":"prompt","type":"user","sessionID":"foreign","text":"unrelated"}`)}
+	if _, err := historyV2("child", rows); err == nil {
+		t.Fatal("accepted another session's message as child detail")
+	}
+}
