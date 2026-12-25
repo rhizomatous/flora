@@ -48,6 +48,7 @@ type Service struct {
 	questionPollInterval    time.Duration
 	questionPollTimeout     time.Duration
 	operations              sync.Map
+	compactionDefaults      sync.Map // compactionKey -> native trigger without a buffer
 	regenerating            sync.Map
 	wakes                   sync.Map
 	jobs                    map[string]*turnJob
