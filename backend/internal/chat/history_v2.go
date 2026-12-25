@@ -185,7 +185,9 @@ func eventV2(raw []byte) ([]byte, error) {
 		props["status"] = object{"type": "retry", "attempt": d.Attempt, "next": d.At}
 	case "session.execution.started", "session.step.started":
 		props["status"] = object{"type": "busy"}
-	case "session.execution.succeeded", "session.execution.interrupted":
+	case "session.execution.interrupted":
+		props["status"] = object{"type": "interrupted"}
+	case "session.execution.succeeded":
 		props["status"] = object{"type": "idle"}
 	case "session.execution.failed":
 		kind = "session.error"

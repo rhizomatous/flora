@@ -596,12 +596,37 @@ func TestChatDocker(t *testing.T) {
 		t.Fatal(err)
 	}
 	wait()
-	if err := svc.ReconcileUsage(ctx); err != nil {
+	// Reconnect without any of the live execution events in memory.
+	if err := New(ctx, store, manager).ReconcileUsage(ctx); err != nil {
 		t.Fatal(err)
 	}
 	children, err := store.Subagents(ctx, c.ID)
 	if err != nil || len(children) != 1 || children[0].ParentID != second.SessionID || children[0].Status != "idle" {
 		t.Fatal("missing child session", children, err)
+	}
+	parentMessages, err := store.Messages(ctx, c.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	linked := false
+	for _, message := range parentMessages {
+		var body struct {
+			Parts []struct {
+				Tool, CallID string
+				State        struct{ Metadata struct{ SessionID string } }
+			}
+		}
+		if json.Unmarshal(message.Payload, &body) != nil {
+			continue
+		}
+		for _, part := range body.Parts {
+			if part.Tool == "task" && part.CallID != "" && part.State.Metadata.SessionID == children[0].ID {
+				linked = true
+			}
+		}
+	}
+	if !linked {
+		t.Fatal("missing parent tool call for saved child")
 	}
 	usage, err := store.ChatUsage(ctx, c.ID)
 	if err != nil || usage.Collection != "complete" || usage.Input != 10*usage.Steps || usage.Output != 15*usage.Steps || usage.Steps < 1 {

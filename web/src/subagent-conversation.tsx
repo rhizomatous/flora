@@ -23,7 +23,8 @@ export function SubagentConversation({
   agent: Subagent;
   onExpired: () => void;
 }) {
-  const { chatID } = useSubagents();
+  const { chatID, agents } = useSubagents();
+  const parent = agents.find((item) => item.id === agent.parentID);
   const [messages, setMessages] = useState<Message[]>([]);
   const [error, setError] = useState("");
   const [loaded, setLoaded] = useState(false);
@@ -64,7 +65,10 @@ export function SubagentConversation({
           <MessageScrollerContent className="mx-auto w-full max-w-[900px] gap-6 px-4 py-6">
             <div className="space-y-2">
               <h2 className="text-sm font-medium">{agent.title || "Delegated task"}</h2>
-              <p className="text-xs text-muted-foreground">{subagentStatus(agent)}</p>
+              <p className="text-xs text-muted-foreground">
+                {parent && `From ${subagentLabel(parent)} · `}
+                {subagentStatus(agent)}
+              </p>
               {agent.collection !== "complete" && (
                 <p role="status" className="text-sm text-muted-foreground">
                   Showing saved messages. Some history may be missing.
