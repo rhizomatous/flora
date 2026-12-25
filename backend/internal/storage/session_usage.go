@@ -51,8 +51,9 @@ func (s *Store) SaveSessionUsage(ctx context.Context, chatID string, u SessionUs
 // A session includes its own calls. Report only the excess alongside those
 // calls, even when detail arrives after the total. OpenCode gives no time
 // or model for this remainder, so use session creation and no turn or model.
-// A NULL chat filter selects all chats for a historical report.
-const reportedUsage = `WITH reported_usage AS (
+// Callers select sessions first. Subtract all their steps before filtering
+// detail by time, including steps outside the requested reporting period.
+const reportedUsage = `, reported_usage AS (
  SELECT m.chat_id,m.created_ms,m.provider,m.model,1 AS steps,s.cost_nanos,
         s.input_tokens,s.output_tokens,s.reasoning_tokens,s.cache_read_tokens,s.cache_write_tokens
  FROM usage_messages m JOIN usage_steps s USING(chat_id,session_id,message_id)
@@ -67,8 +68,7 @@ const reportedUsage = `WITH reported_usage AS (
      max(0,u.cache_read_tokens-coalesce(sum(s.cache_read_tokens),0)) AS reads,
      max(0,u.cache_write_tokens-coalesce(sum(s.cache_write_tokens),0)) AS writes,
      count(s.cost_nanos) AS priced
-   FROM session_usage u LEFT JOIN usage_steps s USING(chat_id,session_id)
-   WHERE (?1 IS NULL OR u.chat_id=?1)
+   FROM sessions u LEFT JOIN usage_steps s USING(chat_id,session_id)
    GROUP BY u.chat_id,u.session_id
  ) WHERE cost+input+output+reasoning+reads+writes>0 OR priced=0
 ) `

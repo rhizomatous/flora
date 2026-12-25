@@ -49,11 +49,12 @@ type usageInvocation struct {
 func (s *Service) captureUsage(ctx context.Context, rt *runtime, c storage.Chat, history []json.RawMessage, secrets []string) {
 	captureCtx := ctx
 	complete := true
+	totalsComplete := true
 	defer func() {
 		// Recording a failed capture must still work when its network deadline expired.
 		saveCtx, done := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
 		defer done()
-		_ = s.Store.SetUsageCapture(saveCtx, c.ID, storage.UsageCapture{Complete: complete, Revision: c.UpdatedAt})
+		_ = s.Store.SetUsageCapture(saveCtx, c.ID, storage.UsageCapture{Complete: complete && totalsComplete, Revision: c.UpdatedAt})
 	}()
 	messages, err := s.Store.Messages(captureCtx, c.ID)
 	if err != nil {
@@ -143,7 +144,7 @@ func (s *Service) captureUsage(ctx context.Context, rt *runtime, c storage.Chat,
 			// The child listing carries the child's own cumulative counters,
 			// even when its transcript is temporarily unavailable.
 			if rt.endpoint.V2 && s.Store.SaveSessionUsage(ctx, c.ID, child) != nil {
-				ok = false
+				totalsComplete = false
 			}
 			if historyErr != nil || !collect(child.ID, childHistory, childrenTurns[child.ID]) {
 				ok = false
@@ -168,7 +169,7 @@ func (s *Service) captureUsage(ctx context.Context, rt *runtime, c storage.Chat,
 		_ = s.Store.MarkSubagentsUnavailable(ctx, c.ID, "history_unavailable")
 	}
 	if rt.endpoint.V2 && !s.captureRootUsage(ctx, rt, c) {
-		complete = false
+		totalsComplete = false
 	}
 }
 

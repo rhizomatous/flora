@@ -172,14 +172,15 @@ func (s *Store) ChatUsage(ctx context.Context, chatID string) (UsageSummary, err
 	var u UsageSummary
 	var nanos sql.NullInt64
 	var complete bool
-	err := s.db.QueryRowContext(ctx, reportedUsage+`SELECT coalesce(sum(steps),0),sum(cost_nanos),
+	err := s.db.QueryRowContext(ctx, `WITH sessions AS (SELECT * FROM session_usage WHERE chat_id=?1)`+reportedUsage+`
+        SELECT coalesce(sum(steps),0),sum(cost_nanos),
         coalesce(sum(input_tokens),0),coalesce(sum(output_tokens),0),coalesce(sum(reasoning_tokens),0),
         coalesce(sum(cache_read_tokens),0),coalesce(sum(cache_write_tokens),0),
         coalesce((SELECT complete FROM usage_capture WHERE chat_id=?1),0),
         coalesce((SELECT checked_at FROM usage_capture WHERE chat_id=?1),''),
         coalesce((SELECT reason FROM usage_capture WHERE chat_id=?1),''),
         coalesce((SELECT chat_revision FROM usage_capture WHERE chat_id=?1),''),
-        exists(SELECT 1 FROM session_usage WHERE chat_id=?1 AND pending_title)
+        exists(SELECT 1 FROM sessions WHERE pending_title)
         FROM reported_usage WHERE chat_id=?1`, chatID).Scan(&u.Steps, &nanos, &u.Input, &u.Output, &u.Reasoning, &u.CacheRead, &u.CacheWrite, &complete, &u.CheckedAt, &u.Collection, &u.ReconciledRevision, &u.PendingTitle)
 	if err != nil {
 		return u, err

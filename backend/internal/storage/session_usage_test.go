@@ -38,6 +38,11 @@ func TestSessionTotalsKeepTurnDetailAndSurviveReopen(t *testing.T) {
 	if attributed != 1 || total.Steps != 1 || !total.Incomplete || len(report.Chats) != 2 || len(report.Models) != 2 || total.CostUSD == nil || *total.CostUSD != 0.03 || total.Input != 300 || total.Output != 60 || total.Reasoning != 14 || total.CacheRead != 66 || total.CacheWrite != 84 {
 		t.Fatalf("attributed=%d report=%+v", attributed, report)
 	}
+	remainder, err := s.UsageReport(ctx, time.UnixMilli(0), time.UnixMilli(100))
+	must(t, err)
+	if remainder.Total.Steps != 0 || remainder.Total.Input != 200 || len(remainder.Models) != 1 || remainder.Models[0].Label != "Unattributed" || remainder.Total.CostUSD == nil || *remainder.Total.CostUSD != 0.02 {
+		t.Fatalf("incorrect session remainder: %+v", remainder)
+	}
 	calls, err := s.UsageReport(ctx, time.UnixMilli(100), time.UnixMilli(200))
 	must(t, err)
 	if calls.Total.Incomplete || calls.Total.Input != 100 || calls.Total.CostUSD == nil || *calls.Total.CostUSD != 0.01 {

@@ -80,12 +80,13 @@ func (s *Store) UsageReport(ctx context.Context, from, to time.Time) (UsageRepor
 		report.Bucket = "hour"
 		bucket = int64(time.Hour / time.Millisecond)
 	}
-	rows, err := s.db.QueryContext(ctx, reportedUsage+`SELECT (s.created_ms/?)*?,c.id,c.title,p.id,p.name,coalesce(s.provider,''),coalesce(s.model,''),max(s.created_ms),coalesce(uc.complete,0)=0,
+	rows, err := s.db.QueryContext(ctx, `WITH sessions AS (SELECT * FROM session_usage WHERE created_ms>=?1 AND created_ms<?2)`+reportedUsage+`
+ SELECT (s.created_ms/?3)*?3,c.id,c.title,p.id,p.name,coalesce(s.provider,''),coalesce(s.model,''),max(s.created_ms),coalesce(uc.complete,0)=0,
  sum(s.cost_nanos),sum(s.steps),coalesce(sum(s.input_tokens),0),coalesce(sum(s.output_tokens),0),coalesce(sum(s.reasoning_tokens),0),coalesce(sum(s.cache_read_tokens),0),coalesce(sum(s.cache_write_tokens),0)
  FROM reported_usage s LEFT JOIN usage_capture uc ON uc.chat_id=s.chat_id
  JOIN chats c ON c.id=s.chat_id JOIN projects p ON p.id=c.project_id
- WHERE s.created_ms>=? AND s.created_ms<?
- GROUP BY 1,c.id,p.id,s.provider,s.model`, nil, bucket, bucket, from.UnixMilli(), to.UnixMilli())
+ WHERE s.created_ms>=?1 AND s.created_ms<?2
+ GROUP BY 1,c.id,p.id,s.provider,s.model`, from.UnixMilli(), to.UnixMilli(), bucket)
 	if err != nil {
 		return report, err
 	}
