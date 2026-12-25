@@ -172,7 +172,7 @@ func TestFinishedChatUsageReconcilesAndRetriesWithoutSubmitting(t *testing.T) {
 	}
 	var fail atomic.Bool
 	fail.Store(true)
-	var reads atomic.Int32
+	var reads, windows atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		reads.Add(1)
 		if r.Method != "GET" {
@@ -181,8 +181,12 @@ func TestFinishedChatUsageReconcilesAndRetriesWithoutSubmitting(t *testing.T) {
 			return
 		}
 		switch r.URL.Path {
-		case "/provider":
-			fmt.Fprint(w, `{"all":[]}`)
+		case "/experimental/session/ses_one/context/usage":
+			if windows.Add(1) <= 2 {
+				w.WriteHeader(503)
+				return
+			}
+			fmt.Fprint(w, `{"sessionID":"ses_one","window":{"measured":100,"lastOutput":2,"lastReasoning":0,"limit":1000,"model":{"providerID":"p","id":"m"}}}`)
 		case "/session/ses_one/message":
 			fmt.Fprintf(w, "[%s]", usageMessage("ses_one", "user", 0.01, ""))
 		case "/session/ses_one/children":
@@ -218,6 +222,14 @@ func TestFinishedChatUsageReconcilesAndRetriesWithoutSubmitting(t *testing.T) {
 		t.Fatalf("idle history was not reconciled: %+v %v", u, err)
 	}
 	before := reads.Load()
+	if err := s.ReconcileUsage(ctx); err != nil {
+		t.Fatal(err)
+	}
+	window, err := s.Store.ChatContext(ctx, c.ID)
+	if err != nil || window.Tokens == nil || *window.Tokens != 102 || reads.Load() != before+1 {
+		t.Fatalf("expected only the missing window to be retried: %+v, %v", window, err)
+	}
+	before = reads.Load()
 	if err := s.ReconcileUsage(ctx); err != nil {
 		t.Fatal(err)
 	}

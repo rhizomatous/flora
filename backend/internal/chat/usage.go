@@ -239,20 +239,17 @@ func (s *Service) reconcileChatUsage(ctx context.Context, c storage.Chat) {
 	if err != nil {
 		return
 	}
-	contextUsage, err := s.Store.ChatContext(ctx, c.ID)
-	if err != nil {
-		return
-	}
-	needsLimit := contextUsage.Tokens != nil && contextUsage.Limit == nil
-	if !needsLimit && c.ActiveMessageID == "" && usage.Collection == "complete" && usage.ReconciledRevision == c.UpdatedAt {
-		return
-	}
 	// Failed endpoints are retried without inspecting every stopped container on
 	// each live-usage tick. A newly changed chat bypasses this delay.
 	checked, _ := time.Parse(time.RFC3339Nano, usage.CheckedAt)
 	if (usage.Collection != "complete" || c.ActiveMessageID == "") && usage.ReconciledRevision == c.UpdatedAt && time.Since(checked) < s.usageRetryInterval {
 		return
 	}
+	if c.ActiveMessageID == "" && usage.Collection == "complete" && usage.ReconciledRevision == c.UpdatedAt {
+		s.retryContext(ctx, c)
+		return
+	}
+	s.contextRetry.Delete(c.ID)
 	endpointCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	endpoint, err := s.provisioner.Endpoint(endpointCtx, c.ID)
 	cancel()
@@ -270,6 +267,7 @@ func (s *Service) reconcileChatUsage(ctx context.Context, c storage.Chat) {
 	}
 	rt := newRuntime(endpoint)
 	defer rt.client.CloseIdleConnections()
+	s.captureContext(ctx, rt, c)
 	var history []json.RawMessage
 	if err := usageCall(ctx, rt, "GET", sessionPath(c.SessionID)+"/message", nil, &history); err != nil {
 		if ctx.Err() == nil {
@@ -279,7 +277,6 @@ func (s *Service) reconcileChatUsage(ctx context.Context, c storage.Chat) {
 		return
 	}
 	s.captureUsage(ctx, rt, c, history, redaction.Values(ctx, s.Store, c.ID, endpoint.Password, endpoint.ProviderKey))
-	s.captureContextLimit(ctx, rt, c)
 }
 
 // A completed task invocation can be resumed later. Derive status from the latest
