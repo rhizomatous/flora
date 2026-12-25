@@ -1,8 +1,6 @@
 package chat
 
 import (
-	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -11,33 +9,49 @@ import (
 	"github.com/rhizomatous/flora/backend/internal/provisioning"
 )
 
-func TestContextLimitRetriesAndCachesRuntimeModel(t *testing.T) {
-	f := newFixture(t)
-	s, _, project := testService(t, f)
+func TestContextUsesOnlyMeasuredRootWindow(t *testing.T) {
+	s, _, project := testService(t, newFixture(t))
 	c, _ := savedRecoveryTurn(t, s, project)
-	raw := json.RawMessage(`{"info":{"id":"context","role":"assistant","providerID":"provider","modelID":"model","time":{"created":1,"completed":2},"tokens":{"total":1200}}}`)
-	if err := s.Store.SaveUsageMessage(context.Background(), c.ID, c.SessionID, "", "", raw); err != nil {
-		t.Fatal(err)
-	}
-	requests := 0
+	ctx := t.Context()
+	const valid = `{"sessionID":"ses_one","window":{"measured":1500,"lastOutput":20,"lastReasoning":30,"limit":90000,"model":{"providerID":"p","id":"large"}},"cache":{"last":{"cacheRead":500}},"estimatedTotal":9999}`
+	replies := []string{"", valid, valid,
+		`{"sessionID":"child","window":{"measured":80000,"lastOutput":2,"lastReasoning":1,"limit":90000,"model":{"providerID":"p","id":"large"}}}`,
+		`{"sessionID":"ses_one","window":{"measured":500,"lastOutput":20,"lastReasoning":30,"model":{"providerID":"p","id":"small"}}}`,
+		`{"sessionID":"ses_one","window":{"measured":0,"lastOutput":0,"lastReasoning":0,"limit":16001,"model":{"providerID":"p","id":"small"}}}`,
+		`{"sessionID":"ses_one","window":{"measured":100,"lastOutput":2,"limit":16001,"model":{"providerID":"p","id":"small"}}}`, "",
+		`{"sessionID":"ses_one","window":{"measured":100,"lastOutput":2,"lastReasoning":0,"limit":16001,"model":{"providerID":"p","id":"small"}}}`}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		requests++
-		if r.Method != "GET" || r.URL.Path != "/provider" {
-			t.Errorf("unexpected runtime request %s %s", r.Method, r.URL.Path)
+		if r.Method != "GET" || r.URL.RequestURI() != "/api/experimental/session/ses_one/context/usage?includeText=false&topItems=1" {
+			t.Errorf("unexpected request %s %s", r.Method, r.URL)
 		}
-		if requests == 1 {
+		reply := replies[0]
+		replies = replies[1:]
+		if reply == "" {
 			w.WriteHeader(503)
 			return
 		}
-		fmt.Fprint(w, `{"all":[{"id":"wrong","models":{"model":{"limit":{"context":999}}}},{"id":"provider","models":{"model":{"limit":{"context":200000}}}}]}`)
+		fmt.Fprintf(w, `{"data":%s}`, reply)
 	}))
 	defer server.Close()
-	rt := newRuntime(provisioning.Endpoint{URL: server.URL})
-	for range 3 {
-		s.captureContextLimit(context.Background(), rt, c)
-	}
-	u, err := s.Store.ChatContext(context.Background(), c.ID)
-	if err != nil || u.Limit == nil || *u.Limit != 200000 || requests != 2 {
-		t.Fatalf("runtime limit was not matched, retried and cached: %+v, requests=%d err=%v", u, requests, err)
+	rt := newRuntime(provisioning.Endpoint{URL: server.URL, V2: true})
+	for i := range len(replies) {
+		s.captureContext(ctx, rt, c)
+		u, err := s.Store.ChatContext(ctx, c.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if i == 0 {
+			if u.Tokens != nil || u.Limit != nil {
+				t.Fatal("expected unknown")
+			}
+			continue
+		}
+		tokens, limit, model := int64(1550), int64(90000), "large"
+		if i == 8 {
+			tokens, limit, model = 102, 16001, "small"
+		}
+		if u.Tokens == nil || *u.Tokens != tokens || u.Limit == nil || *u.Limit != limit || u.Model != model {
+			t.Fatalf("reply %d: %+v", i, u)
+		}
 	}
 }

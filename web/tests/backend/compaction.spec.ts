@@ -17,6 +17,7 @@ test("compaction row opens a focused dialog with saved settings and draft recove
   const dialog = page.getByRole("dialog", { name: "Compact at", exact: true });
   const field = page.getByRole("textbox", { name: "Tokens", exact: true });
   await trigger.click();
+  await expect(page.getByText("45.8K / 90K (51%)", { exact: true })).toBeVisible();
   await expect(row).toHaveText("Compact at82K / 82K");
   await expect(page.getByRole("button", { name: "Save", exact: true })).toHaveCount(0);
   await page.screenshot({ animations: "disabled", path: testInfo.outputPath("compaction-popover-desktop.png") });

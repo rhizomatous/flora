@@ -304,6 +304,13 @@ func TestChatDetailIncludesUsageWithoutLeakingChildTranscript(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	c.SessionID = "root"
+	if err := store.BindRuntime(ctx, c.ID, "browser-container", c.SessionID); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SaveChatContext(ctx, c, "fixture", "large", 45800, 90000); err != nil {
+		t.Fatal(err)
+	}
 	raw := json.RawMessage(`{"info":{"id":"child-message","role":"assistant","time":{"completed":1}},"parts":[{"id":"step","type":"step-finish","cost":0.025,"tokens":{"input":12,"output":34,"reasoning":0,"cache":{"read":0,"write":0}}},{"type":"text","text":"child-only-transcript"}]}`)
 	if err := store.SaveUsageMessage(ctx, c.ID, "child", "", "", raw); err != nil {
 		t.Fatal(err)
@@ -323,11 +330,20 @@ func TestChatDetailIncludesUsageWithoutLeakingChildTranscript(t *testing.T) {
 	}
 	defer response.Body.Close()
 	var detail struct {
-		Usage    storage.UsageSummary `json:"usage"`
-		Messages []storage.Message    `json:"messages"`
+		ContextUsage storage.ContextUsage
+		Usage        storage.UsageSummary `json:"usage"`
+		Messages     []storage.Message    `json:"messages"`
 	}
 	if err := json.NewDecoder(response.Body).Decode(&detail); err != nil {
 		t.Fatal(err)
+	}
+	saved, err := store.Chat(ctx, c.ID)
+	if err != nil || saved.Status != storage.Stopped {
+		t.Fatalf("opening chat changed machine state: %s, %v", saved.Status, err)
+	}
+	u := detail.ContextUsage
+	if u.Tokens == nil || *u.Tokens != 45800 || u.Limit == nil || *u.Limit != 90000 {
+		t.Fatalf("unexpected offline context: %+v", u)
 	}
 	if response.StatusCode != 200 || detail.Usage.CostUSD == nil || *detail.Usage.CostUSD != 0.025 || detail.Usage.Input != 12 || len(detail.Messages) != 0 {
 		t.Fatalf("incorrect usage detail: %+v", detail)

@@ -142,7 +142,8 @@ func NewBrowserInstance(scenario string) (_ *BrowserInstance, err error) {
 		if e = store.SaveRuntimeMessage(ctx, "compaction-preview-assistant", storage.Message{ChatID: c.ID, Role: "assistant", Provider: "anthropic", Model: "compaction-fixture", RuntimeMessageID: "compaction-preview-assistant", Text: "We will plant marigolds along the sunny border, then water the seedlings.", Payload: raw}); e != nil {
 			return nil, e
 		}
-		if e = store.SaveContextLimit(ctx, c.ID, "anthropic", "compaction-fixture", 100000); e != nil {
+		c.SessionID = "ses_browser"
+		if e = store.SaveChatContext(ctx, c, "anthropic", "compaction-fixture", 45800, 90000); e != nil {
 			return nil, e
 		}
 		if e = store.Transition(ctx, c.ID, accepted.Message.ID, storage.Idle, "Ready for input"); e != nil {

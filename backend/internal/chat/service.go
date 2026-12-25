@@ -40,6 +40,7 @@ type Service struct {
 	provisioner             Provisioner
 	ctx                     context.Context
 	usageMu                 sync.Mutex
+	contextRetry            sync.Map
 	usageRetryInterval      time.Duration
 	turnMu                  sync.Mutex
 	turns                   map[string]*turnActivity
