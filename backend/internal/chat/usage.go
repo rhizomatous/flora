@@ -49,11 +49,12 @@ type usageInvocation struct {
 func (s *Service) captureUsage(ctx context.Context, rt *runtime, c storage.Chat, history []json.RawMessage, secrets []string) {
 	captureCtx := ctx
 	complete := true
+	totalsComplete := true
 	defer func() {
 		// Recording a failed capture must still work when its network deadline expired.
 		saveCtx, done := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
 		defer done()
-		_ = s.Store.SetUsageCapture(saveCtx, c.ID, storage.UsageCapture{Complete: complete, Revision: c.UpdatedAt})
+		_ = s.Store.SetUsageCapture(saveCtx, c.ID, storage.UsageCapture{Complete: complete && totalsComplete, Revision: c.UpdatedAt})
 	}()
 	messages, err := s.Store.Messages(captureCtx, c.ID)
 	if err != nil {
@@ -107,14 +108,7 @@ func (s *Service) captureUsage(ctx context.Context, rt *runtime, c storage.Chat,
 				}
 			}
 		}
-		var children []struct {
-			Title string `json:"title"`
-			Time  struct {
-				Created int64 `json:"created"`
-			} `json:"time"`
-			ID       string `json:"id"`
-			ParentID string `json:"parentID"`
-		}
+		var children []storage.SessionUsage
 		if err := usageCall(captureCtx, rt, "GET", sessionPath(session)+"/children", nil, &children); err != nil {
 			return false
 		}
@@ -129,15 +123,15 @@ func (s *Service) captureUsage(ctx context.Context, rt *runtime, c storage.Chat,
 			}
 			agent := storage.Subagent{ID: child.ID, ParentID: session, Title: redaction.Text(child.Title, secrets...), Created: child.Time.Created, Status: "unknown", Collection: "history_unavailable"}
 			var childHistory []json.RawMessage
-			if err := usageCall(captureCtx, rt, "GET", sessionPath(child.ID)+"/message", nil, &childHistory); err != nil {
-				ok = false
-				_ = s.Store.SaveSubagent(captureCtx, c.ID, agent, nil)
-				continue
-			}
-			agent.Collection = "complete"
-			agent.Status = subagentStatus(childHistory)
-			if c.ActiveMessageID == "" && agent.Status == "working" {
-				agent.Status = "unknown"
+			historyErr := usageCall(captureCtx, rt, "GET", sessionPath(child.ID)+"/message", nil, &childHistory)
+			if historyErr == nil {
+				agent.Collection = "complete"
+				agent.Status = subagentStatus(childHistory)
+				if c.ActiveMessageID == "" && agent.Status == "working" {
+					agent.Status = "unknown"
+				}
+			} else {
+				childHistory = nil
 			}
 			clean := make([]json.RawMessage, len(childHistory))
 			for i, raw := range childHistory {
@@ -147,16 +141,44 @@ func (s *Service) captureUsage(ctx context.Context, rt *runtime, c storage.Chat,
 				ok = false
 				continue
 			}
-			if !collect(child.ID, childHistory, childrenTurns[child.ID]) {
+			// The child listing carries the child's own cumulative counters,
+			// even when its transcript is temporarily unavailable.
+			if rt.endpoint.V2 && s.Store.SaveSessionUsage(ctx, c.ID, child) != nil {
+				totalsComplete = false
+			}
+			if historyErr != nil || !collect(child.ID, childHistory, childrenTurns[child.ID]) {
 				ok = false
 			}
 		}
 		return ok
 	}
 	complete = collect(c.SessionID, history, nil)
+	if rt.endpoint.V2 {
+		// A successful but truncated listing can omit a previously seen branch.
+		known, err := s.Store.Subagents(ctx, c.ID)
+		if err != nil {
+			complete = false
+		}
+		for _, agent := range known {
+			if !visited[agent.ID] {
+				complete = false
+			}
+		}
+	}
 	if !complete {
 		_ = s.Store.MarkSubagentsUnavailable(ctx, c.ID, "history_unavailable")
 	}
+	if rt.endpoint.V2 && !s.captureRootUsage(ctx, rt, c) {
+		totalsComplete = false
+	}
+}
+
+func (s *Service) captureRootUsage(ctx context.Context, rt *runtime, c storage.Chat) bool {
+	var root storage.SessionUsage
+	if usageCall(ctx, rt, "GET", sessionPath(c.SessionID), nil, &root) != nil || root.ID != c.SessionID || root.ParentID != "" {
+		return false
+	}
+	return s.Store.SaveSessionUsage(ctx, c.ID, root) == nil
 }
 
 // Child sessions can be resumed by later turns. Match the child user message's
@@ -168,7 +190,7 @@ func invocationTurn(created int64, invocations []usageInvocation) string {
 		if inv.start <= 0 || created < inv.start || (inv.end != 0 && created > inv.end) {
 			continue
 		}
-		if turn != "" && turn != inv.turn {
+		if inv.turn == "" || (turn != "" && turn != inv.turn) {
 			return ""
 		}
 		turn = inv.turn
@@ -244,7 +266,8 @@ func (s *Service) reconcileChatUsage(ctx context.Context, c storage.Chat) {
 		return
 	}
 	needsLimit := contextUsage.Tokens != nil && contextUsage.Limit == nil
-	if !needsLimit && c.ActiveMessageID == "" && usage.Collection == "complete" && usage.ReconciledRevision == c.UpdatedAt {
+	settled := !needsLimit && c.ActiveMessageID == "" && usage.Collection == "complete" && usage.ReconciledRevision == c.UpdatedAt
+	if settled && !usage.PendingTitle {
 		return
 	}
 	// Failed endpoints are retried without inspecting every stopped container on
@@ -270,8 +293,18 @@ func (s *Service) reconcileChatUsage(ctx context.Context, c storage.Chat) {
 	}
 	rt := newRuntime(endpoint)
 	defer rt.client.CloseIdleConnections()
+	// A fast reply can finish before the title call. Only reread session
+	// metadata while waiting for that charge, including after restart.
+	if settled && endpoint.V2 {
+		ok := s.captureRootUsage(ctx, rt, c)
+		_ = s.Store.SetUsageCapture(ctx, c.ID, storage.UsageCapture{Complete: ok, Revision: c.UpdatedAt})
+		return
+	}
 	var history []json.RawMessage
 	if err := usageCall(ctx, rt, "GET", sessionPath(c.SessionID)+"/message", nil, &history); err != nil {
+		if endpoint.V2 {
+			s.captureRootUsage(ctx, rt, c)
+		}
 		if ctx.Err() == nil {
 			_ = s.Store.MarkSubagentsUnavailable(ctx, c.ID, "history_unavailable")
 			_ = s.Store.SetUsageCapture(ctx, c.ID, storage.UsageCapture{Reason: "history_unavailable", Revision: c.UpdatedAt})

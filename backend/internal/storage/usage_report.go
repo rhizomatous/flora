@@ -8,6 +8,7 @@ import (
 )
 
 type UsageTotals struct {
+	Incomplete bool     `json:"incomplete"`
 	CostUSD    *float64 `json:"costUSD"`
 	Tokens     int64    `json:"tokens"`
 	Input      int64    `json:"input"`
@@ -40,6 +41,7 @@ type UsageReport struct {
 }
 
 func (u *UsageTotals) add(v UsageTotals) {
+	u.Incomplete = u.Incomplete || v.Incomplete
 	u.nanos += v.nanos
 	u.priced = u.priced || v.priced
 	if u.priced {
@@ -65,9 +67,8 @@ func usageGroups(groups map[string]*UsageGroup) []UsageGroup {
 	return result
 }
 
-// UsageReport selects runtime message timestamps in [from,to), independently of
-// chat creation and collection time. Each persisted step joins its message once,
-// so child sessions contribute to their owning chat without duplicating totals.
+// UsageReport uses message times in [from,to) for known calls and session
+// creation for spending without a message timestamp.
 // Buckets use UTC and the same interval as every breakdown in this snapshot.
 func (s *Store) UsageReport(ctx context.Context, from, to time.Time) (UsageReport, error) {
 	report := UsageReport{From: from.UTC().Format(time.RFC3339), To: to.UTC().Format(time.RFC3339), Bucket: "day"}
@@ -79,12 +80,13 @@ func (s *Store) UsageReport(ctx context.Context, from, to time.Time) (UsageRepor
 		report.Bucket = "hour"
 		bucket = int64(time.Hour / time.Millisecond)
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT (m.created_ms/?)*?,c.id,c.title,p.id,p.name,m.provider,m.model,max(m.created_ms),
- sum(s.cost_nanos),count(*),coalesce(sum(s.input_tokens),0),coalesce(sum(s.output_tokens),0),coalesce(sum(s.reasoning_tokens),0),coalesce(sum(s.cache_read_tokens),0),coalesce(sum(s.cache_write_tokens),0)
- FROM usage_messages m JOIN usage_steps s ON s.chat_id=m.chat_id AND s.session_id=m.session_id AND s.message_id=m.message_id
- JOIN chats c ON c.id=m.chat_id JOIN projects p ON p.id=c.project_id
- WHERE m.created_ms>=? AND m.created_ms<?
- GROUP BY 1,c.id,p.id,m.provider,m.model`, bucket, bucket, from.UnixMilli(), to.UnixMilli())
+	rows, err := s.db.QueryContext(ctx, `WITH sessions AS (SELECT * FROM session_usage WHERE created_ms>=?1 AND created_ms<?2)`+reportedUsage+`
+ SELECT (s.created_ms/?3)*?3,c.id,c.title,p.id,p.name,coalesce(s.provider,''),coalesce(s.model,''),max(s.created_ms),coalesce(uc.complete,0)=0,
+ sum(s.cost_nanos),sum(s.steps),coalesce(sum(s.input_tokens),0),coalesce(sum(s.output_tokens),0),coalesce(sum(s.reasoning_tokens),0),coalesce(sum(s.cache_read_tokens),0),coalesce(sum(s.cache_write_tokens),0)
+ FROM reported_usage s LEFT JOIN usage_capture uc ON uc.chat_id=s.chat_id
+ JOIN chats c ON c.id=s.chat_id JOIN projects p ON p.id=c.project_id
+ WHERE s.created_ms>=?1 AND s.created_ms<?2
+ GROUP BY 1,c.id,p.id,s.provider,s.model`, from.UnixMilli(), to.UnixMilli(), bucket)
 	if err != nil {
 		return report, err
 	}
@@ -99,7 +101,7 @@ func (s *Store) UsageReport(ctx context.Context, from, to time.Time) (UsageRepor
 		var chat, title, project, name, provider, model string
 		var cost sql.NullInt64
 		var totals UsageTotals
-		if err = rows.Scan(&ms, &chat, &title, &project, &name, &provider, &model, &last, &cost, &totals.Steps, &totals.Input, &totals.Output, &totals.Reasoning, &totals.CacheRead, &totals.CacheWrite); err != nil {
+		if err = rows.Scan(&ms, &chat, &title, &project, &name, &provider, &model, &last, &totals.Incomplete, &cost, &totals.Steps, &totals.Input, &totals.Output, &totals.Reasoning, &totals.CacheRead, &totals.CacheWrite); err != nil {
 			return report, err
 		}
 		totals.nanos = cost.Int64
@@ -108,6 +110,9 @@ func (s *Store) UsageReport(ctx context.Context, from, to time.Time) (UsageRepor
 		stamp := time.UnixMilli(ms).UTC().Format(time.RFC3339)
 		lastActivity := time.UnixMilli(last).UTC().Format("2006-01-02T15:04:05.000Z")
 		modelID := provider + "/" + model
+		if totals.Steps == 0 {
+			modelID = "Unattributed"
+		}
 		for _, target := range []struct {
 			groups             map[string]*UsageGroup
 			id, label, project string

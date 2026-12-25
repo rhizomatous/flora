@@ -10,6 +10,7 @@ import (
 // UsageSummary contains reported tokens and runtime-estimated USD, not provider bills.
 // Reasoning is kept separate because provider output totals may already include it.
 type UsageSummary struct {
+	PendingTitle       bool     `json:"-"`
 	ReconciledRevision string   `json:"-"`
 	CostUSD            *float64 `json:"costUSD"`
 	Steps              int64    `json:"steps"`
@@ -171,14 +172,16 @@ func (s *Store) ChatUsage(ctx context.Context, chatID string) (UsageSummary, err
 	var u UsageSummary
 	var nanos sql.NullInt64
 	var complete bool
-	err := s.db.QueryRowContext(ctx, `SELECT count(*),sum(cost_nanos),
+	err := s.db.QueryRowContext(ctx, `WITH sessions AS (SELECT * FROM session_usage WHERE chat_id=?1)`+reportedUsage+`
+        SELECT coalesce(sum(steps),0),sum(cost_nanos),
         coalesce(sum(input_tokens),0),coalesce(sum(output_tokens),0),coalesce(sum(reasoning_tokens),0),
         coalesce(sum(cache_read_tokens),0),coalesce(sum(cache_write_tokens),0),
-        coalesce((SELECT complete FROM usage_capture WHERE chat_id=?),0),
-        coalesce((SELECT checked_at FROM usage_capture WHERE chat_id=?),''),
-        coalesce((SELECT reason FROM usage_capture WHERE chat_id=?),''),
-        coalesce((SELECT chat_revision FROM usage_capture WHERE chat_id=?),'')
-        FROM usage_steps WHERE chat_id=?`, chatID, chatID, chatID, chatID, chatID).Scan(&u.Steps, &nanos, &u.Input, &u.Output, &u.Reasoning, &u.CacheRead, &u.CacheWrite, &complete, &u.CheckedAt, &u.Collection, &u.ReconciledRevision)
+        coalesce((SELECT complete FROM usage_capture WHERE chat_id=?1),0),
+        coalesce((SELECT checked_at FROM usage_capture WHERE chat_id=?1),''),
+        coalesce((SELECT reason FROM usage_capture WHERE chat_id=?1),''),
+        coalesce((SELECT chat_revision FROM usage_capture WHERE chat_id=?1),''),
+        exists(SELECT 1 FROM sessions WHERE pending_title)
+        FROM reported_usage WHERE chat_id=?1`, chatID).Scan(&u.Steps, &nanos, &u.Input, &u.Output, &u.Reasoning, &u.CacheRead, &u.CacheWrite, &complete, &u.CheckedAt, &u.Collection, &u.ReconciledRevision, &u.PendingTitle)
 	if err != nil {
 		return u, err
 	}
