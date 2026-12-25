@@ -20,6 +20,7 @@ type v2Part struct {
 }
 
 type v2Message struct {
+	SessionID                                       string
 	ID, Type, Text, Agent, Finish, Summary, Outcome string
 	Status                                          string
 	Model                                           struct{ ProviderID, ID, Variant string }
@@ -94,8 +95,8 @@ func historyV2(session string, rows []json.RawMessage) ([]object, error) {
 		if err := json.Unmarshal(row, &m); err != nil {
 			return nil, err
 		}
-		if m.ID == "" {
-			return nil, errors.New("missing message identity")
+		if m.ID == "" || (m.SessionID != "" && m.SessionID != session) {
+			return nil, errors.New("invalid runtime message identity")
 		}
 		timing := object{"created": m.Time.Created}
 		if m.Time.Completed != 0 {
@@ -185,7 +186,9 @@ func eventV2(raw []byte) ([]byte, error) {
 		props["status"] = object{"type": "retry", "attempt": d.Attempt, "next": d.At}
 	case "session.execution.started", "session.step.started":
 		props["status"] = object{"type": "busy"}
-	case "session.execution.succeeded", "session.execution.interrupted":
+	case "session.execution.interrupted":
+		props["status"] = object{"type": "interrupted"}
+	case "session.execution.succeeded":
 		props["status"] = object{"type": "idle"}
 	case "session.execution.failed":
 		kind = "session.error"

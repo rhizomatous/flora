@@ -50,7 +50,10 @@ export function SubagentList() {
       <ListGroup label="Subagents" count={agents.length} listLabel="Subagents">
         {agents.map((agent) => {
           const title = agent.title || "Delegated task";
-          const label = subagentLabel(agent);
+          const parent = agents.find((item) => item.id === agent.parentID);
+          const label = parent
+            ? `${subagentLabel(parent)} › ${subagentLabel(agent)}`
+            : subagentLabel(agent);
           const status = subagentStatus(agent);
           return (
             <li key={agent.id} className="min-w-0">
@@ -84,7 +87,11 @@ export function SubagentList() {
 export function SubagentLink({ part }: { part: Part }) {
   const [previewOpen, setPreviewOpen] = useState(false);
   const { agents, open } = useSubagents();
-  const agent = agents.find((item) => item.id === subagentSession(part));
+  const childID = subagentSession(part);
+  const agent = agents.find(
+    (item) =>
+      item.id === childID && (part.sessionID === undefined || item.parentID === part.sessionID),
+  );
   if (!agent) return <span>Subagent</span>;
   const time = part.state?.time;
   return (

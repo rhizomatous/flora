@@ -170,6 +170,8 @@ func (s *Store) CaptureSubagentEvent(ctx context.Context, chatID, sessionID, kin
 			switch event.Properties.Status.Type {
 			case "busy", "retry":
 				status = "working"
+			case "interrupted":
+				status = "stopped"
 			case "idle":
 				status = "idle"
 			}

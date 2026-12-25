@@ -18,8 +18,8 @@ export function subagentStatus(agent: Subagent) {
     waiting: "Waiting",
     idle: "Finished",
     failed: "Failed",
-    stopped: "Stopped",
-    unknown: "Status unknown",
+    stopped: "Interrupted",
+    unknown: "Status unavailable",
   }[agent.status];
 }
 export function openMainSubagent(state: ChatPanelState, id: string) {
@@ -49,6 +49,7 @@ export function subagentSession(part: Part): string | undefined {
   const metadata = part.state?.metadata;
   if (
     part.type !== "tool" ||
+    part.tool !== "task" ||
     metadata === null ||
     metadata === undefined ||
     typeof metadata !== "object" ||

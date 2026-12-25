@@ -318,3 +318,38 @@ test("subagent tabs follow their pane and close like Diffs", async ({ page }) =>
   );
   await expect(side.getByRole("tablist")).toHaveCSS("scrollbar-width", "none");
 });
+
+test("nested subagents show their parent and outcome without a reply", async ({ page }) => {
+  const parent = await publicChatID(page, "completed");
+  await page.route("**/api/chats/completed", async (route) => {
+    const response = await route.fetch();
+    const detail = detailSchema.parse(await response.json());
+    const agent: Subagent = {
+      id: "child",
+      number: 1,
+      parentID: "root",
+      title: "Review",
+      status: "idle",
+      collection: "complete",
+      created: 1,
+      updatedAt: "1",
+    };
+    detail.subagents = [
+      agent,
+      { ...agent, id: "nested", number: 2, parentID: "child", title: "Inspect", status: "stopped" },
+    ];
+    await route.fulfill({ json: detail });
+  });
+  await page.route("**/api/chats/completed/subagents/nested", (route) =>
+    route.fulfill({ json: { messages: [] } }),
+  );
+  await page.goto(`/#chats/${parent}`);
+  await page.getByRole("button", { name: "Hide controls", exact: true }).click();
+  await page.getByRole("button", { name: "Chat views", exact: true }).click();
+  await page.getByRole("menuitem", { name: /Subagent 2/ }).click();
+  const main = page.locator(".chat-main-pane");
+  await expect(main.getByText("From Subagent 1 · Interrupted")).toBeVisible();
+  await expect(main.getByText("No saved messages")).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(main.getByText("From Subagent 1 · Interrupted")).toBeVisible();
+});
